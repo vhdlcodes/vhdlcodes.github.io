@@ -1,6 +1,9 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/pcb.css';
+import { BOARDS } from '../lab/boards';
+import { renderBoardPcb } from '../lab/pcb';
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
@@ -84,6 +87,15 @@ const fmt = (d: Date) =>
           partners for UART, SPI, QSPI, I2C, and I2S — and a waveform viewer with protocol
           decode. Every tutorial on this site is meant to run there.
         </p>
+        <div class="home-pcbs" aria-hidden="true">
+          <div set:html={renderBoardPcb(BOARDS.zybo20, { interactive: false })} />
+          <div set:html={renderBoardPcb(BOARDS.de1, { interactive: false })} />
+        </div>
+        <style>
+          .home-pcbs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0 6px;pointer-events:none}
+          .home-pcbs :global(.pcb-svg){height:auto;margin-top:0}
+          @media(max-width:760px){.home-pcbs{grid-template-columns:1fr}}
+        </style>
         <div class="meta"><span>STATUS: PREVIEW BENCH LIVE</span><span>→</span></div>
       </a>
     </section>

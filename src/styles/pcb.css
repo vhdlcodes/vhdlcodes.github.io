@@ -1,0 +1,27 @@
+/* Virtual board = detailed PCB artwork (src/lab/pcb.ts) */
+.board-wrap{padding:18px;background:radial-gradient(120% 90% at 50% 0%,rgba(45,212,191,.07),transparent 60%),repeating-linear-gradient(0deg,rgba(148,197,216,.045) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(148,197,216,.045) 0 1px,transparent 1px 34px),#060b10}
+.pcb-svg{width:100%;height:auto;display:block;filter:drop-shadow(0 34px 54px rgba(0,0,0,.62))}
+.pcb-title{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:34px;font-weight:800;letter-spacing:.06em}
+.pcb-subtitle{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.24em}
+.pcb-silk-sm{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.14em}
+.pcb-chip-name{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:24px;font-weight:800;fill:#e2e8f0;letter-spacing:.04em}
+.pcb-chip-sub{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;letter-spacing:.22em;fill:#94a3b8}
+.pcb-mem-name{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;font-weight:700;fill:#e2e8f0;letter-spacing:.08em}
+.pcb-mem-sub{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;letter-spacing:.16em}
+.pcb-hex-digit{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:52px;font-weight:800;fill:#f87171;filter:drop-shadow(0 0 9px rgba(248,113,113,.9))}
+.pcb-hex-digit.off{fill:rgba(248,113,113,.15);filter:none}
+.pcb-led .led-lens{fill:#1c2b22;stroke:rgba(255,255,255,.3);stroke-width:1.4;transition:fill .15s,filter .15s}
+.pcb-led.on .led-lens{fill:var(--led,#4ade80);filter:drop-shadow(0 0 10px var(--led,#4ade80)) drop-shadow(0 0 22px var(--led,#4ade80))}
+.pcb-rgb .rgb-lens{filter:drop-shadow(0 0 12px rgba(244,114,182,.75));animation:pcb-rgb-pulse 2.6s ease-in-out infinite alternate}
+@keyframes pcb-rgb-pulse{from{opacity:.72}to{opacity:1}}
+.pcb-sw{cursor:pointer;outline:none}
+.pcb-sw .sw-act{fill:#cbd5e1;transition:transform .18s ease,fill .18s ease}
+.pcb-sw:hover .sw-body{stroke:#e2e8f0}
+.pcb-sw.on .sw-act{transform:translateY(-24px);fill:#2dd4bf;filter:drop-shadow(0 0 7px rgba(45,212,191,.8))}
+.pcb-sw:focus-visible .sw-body,.pcb-key:focus-visible .key-body{stroke:#5eead4;stroke-width:2.6}
+.pcb-key{cursor:pointer;outline:none}
+.pcb-key .key-cap{transition:transform .08s ease}
+.pcb-key:hover .key-body{stroke:#e2e8f0}
+.pcb-key:active .key-cap{transform:translateY(3px)}
+.ports{display:flex;gap:10px;flex-wrap:wrap;position:relative;margin-top:14px}
+.port{font-family:ui-monospace,monospace;font-size:11px;color:#bae6fd;border:1px solid rgba(125,211,252,.4);padding:7px 11px;border-radius:8px;background:rgba(2,20,34,.55)}

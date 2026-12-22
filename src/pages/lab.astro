@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/lab.css';
+import '../styles/pcb.css';
 import { BOARDS, DEFAULT_BOARD } from '../lab/boards';
 
 const boardOptions = Object.values(BOARDS);
@@ -61,7 +62,7 @@ const boardOptions = Object.values(BOARDS);
 
       <section class="panel" aria-label="Virtual board">
         <div class="panel-head"><span><b>02</b> · Virtual board</span><span id="sim-state">● running · clock scaled</span></div>
-        <div class="board-wrap"><div class="board zybo" id="board"></div></div>
+        <div class="board-wrap"><div class="board" id="board"></div></div>
       </section>
 
       <div class="rightcol">
@@ -216,6 +217,7 @@ const boardOptions = Object.values(BOARDS);
     import { BOARDS, DEFAULT_BOARD, type BoardDef } from '../lab/boards';
     import { EXAMPLES } from '../lab/examples';
     import { DemoEngine } from '../lab/demo-engine';
+    import { renderBoardPcb } from '../lab/pcb';
     import { SparseMemory, seedDemoMemory } from '../lab/memory';
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -276,72 +278,40 @@ const boardOptions = Object.values(BOARDS);
       examplesEl.appendChild(b);
     });
 
-    // ---------- Board rendering ----------
+    // ---------- Board rendering (detailed PCB artwork, src/lab/pcb.ts) ----------
     const boardEl = $('board');
     function renderBoard() {
-      boardEl.className = 'board' + (board.family === 'xilinx' ? ' zybo' : board.family === 'lattice' ? ' lattice' : board.family === 'gowin' ? ' gowin' : '');
-      const hexDigits =
-        board.sevenSegDigits > 0
-          ? `<p class="board-label">HEX${board.sevenSegDigits - 1} – HEX0 · seven-segment</p>
-             <div class="sevenseg">${Array.from({ length: board.sevenSegDigits }, (_, i) => {
-               const idx = board.sevenSegDigits - 1 - i;
-               return `<div class="digit${idx > 1 ? ' off' : ''}" id="hex${idx}">${idx > 1 ? '8' : '0'}</div>`;
-             }).join('')}</div>`
-          : '';
-      boardEl.innerHTML = `
-        <div class="board-top">
-          <div class="silk"><b>${board.name.toUpperCase()}</b><br>${board.chipSub}<br>vhdlcodes virtual lab</div>
-          <div class="chip">${board.chip}<br>${board.chipSub.toUpperCase()}<br><span style="color:#5eead4">● CONFIGURED</span></div>
-        </div>
-        ${hexDigits}
-        <p class="board-label">${board.ledPrefix}[${board.leds - 1}:0] · LEDs${board.rgbLeds ? ' · RGB' : ''}</p>
-        <div class="leds" id="leds"></div>
-        ${board.switches > 0 ? `<p class="board-label">SW[${board.switches - 1}:0] · slide switches — click to flip</p>
-        <div class="switches" id="switches"></div>` : '<div id="switches"></div>'}
-        <p class="board-label">${board.keyPrefix}[${board.keys - 1}:0] · push buttons</p>
-        <div class="keys" id="keys"></div>
-        <div class="ports">${board.ports.map((p) => `<span class="port">${p}</span>`).join('')}</div>`;
-
-      const leds = $('leds');
-      for (let i = board.leds - 1; i >= 0; i--) {
-        const d = document.createElement('div');
-        d.className = 'led';
-        d.id = `led${i}`;
-        leds.appendChild(d);
-      }
-      for (let i = 0; i < board.rgbLeds; i++) {
-        const d = document.createElement('div');
-        d.className = 'rgb';
-        d.style.background =
-          i === 0
-            ? 'linear-gradient(135deg,#f43f5e,#f59e0b)'
-            : 'linear-gradient(135deg,#38bdf8,#a78bfa)';
-        d.style.boxShadow = i === 0 ? '0 0 18px rgba(244,63,94,.8)' : '0 0 18px rgba(56,189,248,.8)';
-        leds.appendChild(d);
-      }
-      const sws = $('switches');
+      boardEl.className = 'board';
+      boardEl.innerHTML =
+        renderBoardPcb(board) +
+        `<div class="ports">${board.ports.map((p) => `<span class="port">${p}</span>`).join('')}</div>`;
       swVal = 0;
-      for (let i = board.switches - 1; i >= 0; i--) {
-        const s = document.createElement('button');
-        s.type = 'button';
-        s.className = 'sw';
-        s.setAttribute('aria-label', `Switch SW${i}`);
-        s.innerHTML = `<i></i><span>SW${i}</span>`;
-        s.addEventListener('click', () => {
-          s.classList.toggle('on');
+      boardEl.querySelectorAll<SVGGElement>('[data-sw]').forEach((el) => {
+        const i = Number(el.dataset.sw);
+        const flip = () => {
+          const on = el.classList.toggle('on');
+          el.setAttribute('aria-checked', String(on));
           swVal ^= 1 << i;
+        };
+        el.addEventListener('click', flip);
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            flip();
+          }
         });
-        sws.appendChild(s);
-      }
-      const keys = $('keys');
-      for (let i = board.keys - 1; i >= 0; i--) {
-        const k = document.createElement('button');
-        k.type = 'button';
-        k.className = 'key';
-        k.textContent = `${board.keyPrefix}${i}`;
-        if (i === 0) k.addEventListener('click', () => resetSim());
-        keys.appendChild(k);
-      }
+      });
+      boardEl.querySelectorAll<SVGGElement>('[data-key]').forEach((el) => {
+        const i = Number(el.dataset.key);
+        if (i !== 0) return;
+        el.addEventListener('click', () => resetSim());
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            resetSim();
+          }
+        });
+      });
       $('shelf-board').textContent = board.shelfName;
       $('shelf-board-sub').textContent = board.shelfSub;
     }
