@@ -345,3 +345,9 @@ canvas.wave:focus-visible{outline:2px solid rgba(46,230,200,.7);outline-offset:-
   .wave-readout{margin-left:0;width:100%}
   .wave-range-num{width:46px;padding:3px 4px}
 }
+.console .err{color:#fb7185}
+.console .dim{color:#7e97a1}
+.advanced{margin-top:10px}
+.advanced summary{cursor:pointer;color:#7e97a1;font-size:12px;letter-spacing:.06em}
+.advanced-body{margin-top:8px;font-size:12.5px;line-height:1.55;color:#93aeb8}
+.advanced-body a{color:#2ee6c8}

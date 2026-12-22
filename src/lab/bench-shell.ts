@@ -81,7 +81,7 @@ export class BenchShell {
     this.line = '';
     this.bootTime = Date.now();
     this.out(`${C.accent}vhdlcodes bench firmware${C.reset} · ${this.io.boardName} (${this.io.chip}) · ${reason}`);
-    this.out(`${C.dim}demo firmware on the emulated board — WASM engine lands in Lab v1. Type 'help'.${C.reset}`);
+    this.out(`${C.dim}bench shell (demo firmware). Build a real design and this terminal talks to it. Type help for the shell.${C.reset}`);
     this.bus.write(this.prompt());
   }
 

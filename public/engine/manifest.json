@@ -1,0 +1,43 @@
+{
+  "name": "vhdlcodes Lab simulation engine pack",
+  "engine": "Icarus Verilog 12",
+  "license": "GPL-2.0-or-later",
+  "sourceRepository": "https://github.com/AlexMercer12138/iverilog",
+  "sourceRevision": "75c777c993c2bbc6ffe7f9138f25a76e14db5325",
+  "localPatch": "ENVIRONMENT=node -> ENVIRONMENT=web,worker in Makefile.in, vvp/Makefile.in, ivlpp/Makefile.in (commit 463e401 on top of sourceRevision in the build clone)",
+  "toolchain": "Emscripten 6.0.6 (emsdk), autoconf, flex 2.6.4, bison 3.8.2, gperf 3.3",
+  "buildCommand": "bash wasm/build.sh release",
+  "totalBytes": 3342304,
+  "files": [
+    {
+      "name": "ivlpp.mjs",
+      "bytes": 58738,
+      "sha256": "b73af57408bff05b5caecbee28c4878ee6adb0fe28984dee9027b3bcec49525a"
+    },
+    {
+      "name": "ivlpp.wasm",
+      "bytes": 100885,
+      "sha256": "27582ae0b2c3c5b232c0b90ea8045633a8c60ae17d78678e462057612e5706b7"
+    },
+    {
+      "name": "ivl.mjs",
+      "bytes": 65027,
+      "sha256": "b98e5d63398df9fcdc4ff9949f879cfe8d2800ef71271d7b732ac844e881ca7b"
+    },
+    {
+      "name": "ivl.wasm",
+      "bytes": 1865229,
+      "sha256": "87fb6cef078f9fa9287da9d473c99028ea748630cecf24b1e010cad2e279ced9"
+    },
+    {
+      "name": "vvp.mjs",
+      "bytes": 63600,
+      "sha256": "8c30a37defce2fd6eca7d6bd9d7e3d2bcdb37c77b2c1cd5978c4fe5f2d503056"
+    },
+    {
+      "name": "vvp.wasm",
+      "bytes": 1188825,
+      "sha256": "f34c50019fa6427690b59f71f162f7f798de7f18fa62af8cb6b799aeacadbb02"
+    }
+  ]
+}

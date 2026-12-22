@@ -1,1 +1,11 @@
-{"exclude":["dist"],"extends":"astro/tsconfigs/strict","include":[".astro/types.d.ts","**/*"]}
+{
+  "exclude": [
+    "dist",
+    "public/engine"
+  ],
+  "extends": "astro/tsconfigs/strict",
+  "include": [
+    ".astro/types.d.ts",
+    "**/*"
+  ]
+}

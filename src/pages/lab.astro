@@ -18,8 +18,9 @@ const boardOptions = Object.values(BOARDS);
       <h1>Write HDL. Run the board. <span class="grad">Probe everything.</span></h1>
       <p class="lede">
         Emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards in your browser —
-        no physical board to program; the emulation is the showcase. Preview bench:
-        demo logic today, WASM simulation engine next.
+        no physical board to program; the emulation is the showcase.
+        Verilog/SystemVerilog examples <b>compile and simulate for real</b> in your
+        browser; VHDL is demo-labelled until its engine phase.
       </p>
     </div>
 
@@ -36,12 +37,13 @@ const boardOptions = Object.values(BOARDS);
       </label>
       <label class="ctl"><span>Engine</span>
         <select class="lab-select" id="engine-select" aria-label="Select engine">
+          <option value="real">Real simulation · Verilog/SystemVerilog</option>
           <option value="demo">Demo (JS preview)</option>
-          <option value="icarus" disabled>Verilog — Icarus WASM (Lab v1)</option>
-          <option value="ghdl" disabled>VHDL — GHDL WASM (Lab v2)</option>
+          <option value="vhdl" disabled>VHDL engine · coming</option>
         </select>
       </label>
       <div class="ctl-btns">
+        <button class="lab-btn run" id="btn-build" type="button">⚒ Build</button>
         <button class="lab-btn warn" id="btn-reset" type="button">⟲ Reset</button>
         <button class="lab-btn" id="btn-step" type="button">Step ⏭</button>
         <button class="lab-btn run" id="btn-run" type="button">⏸ Pause</button>
@@ -55,7 +57,7 @@ const boardOptions = Object.values(BOARDS);
 
     <div class="bench">
       <section class="panel panel-board" aria-label="Virtual board">
-        <div class="panel-head"><span><b>01</b> · Virtual board — click ports to plug in instruments</span><span id="engine-label">demo engine</span></div>
+        <div class="panel-head"><span><b>01</b> · Virtual board — click ports to plug in instruments</span><span id="engine-label">real simulation · press Build</span></div>
         <div class="board-wrap"><div class="board" id="board"></div><div class="port-status" id="port-status" role="status"></div></div>
       </section>
 
@@ -70,10 +72,9 @@ const boardOptions = Object.values(BOARDS);
             <textarea class="editor" id="editor" spellcheck="false" aria-label="HDL source editor" wrap="off"></textarea>
           </div>
         </div>
-        <div class="console" id="console">
-          <div><span class="ok">✓</span> elaborated · top = clock_divider · 0 errors (demo)</div>
-          <div><span class="ok">✓</span> pins mapped · SW · KEY/BTN · LEDR/LD · HEX · VGA · AUD · LCD · UART</div>
-          <div><span class="warn">⚠</span> preview bench: demo logic, sim clock scaled for viewing</div>
+        <div class="console" id="console" aria-live="polite">
+          <div>Press <b>Build</b> to compile this design in your browser, then <b>Run</b>.</div>
+          <div class="dim">First build downloads the engine pack (~1.1 MB, cached after).</div>
         </div>
       </section>
 
@@ -92,7 +93,7 @@ const boardOptions = Object.values(BOARDS);
       </section>
 
       <section class="panel panel-term" aria-label="Terminal and protocols" data-instrument-panel="terminal">
-        <div class="panel-head"><span><b>04</b> · Terminal &amp; protocols</span><span id="transport-label">UART · 115200 8N1</span></div>
+        <div class="panel-head"><span><b>04</b> · Terminal &amp; protocols</span><span id="transport-label">UART · bench link</span></div>
         <div style="padding:18px">
           <div class="transport-bar" role="group" aria-label="Console transport cable">
             <span class="transport-cap">Cable</span>
@@ -105,7 +106,7 @@ const boardOptions = Object.values(BOARDS);
             <div class="term term-screen" id="term-screen" aria-live="polite" aria-label="Board terminal. Click and type help."></div>
             <input class="term-hidden" id="term-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type into the board terminal" />
           </div>
-          <div class="term-hint">Click the terminal and type <b>help</b> — same session on the VGA monitor. Demo firmware; WASM engine in Lab v1.</div>
+          <div class="term-hint" id="term-hint">Click the terminal and type <b>help</b> — same session on the VGA monitor.</div>
           <div class="proto-log">
             <div><b>SPI</b> CS↓ MOSI <span class="addr">0x9F</span> MISO EF 40 18 <span class="dim">· flash JEDEC ID</span></div>
             <div><b>QSPI</b> CMD 0x6B · addr <span class="addr">0x001000</span> · 256 B read</div>
@@ -118,12 +119,26 @@ const boardOptions = Object.values(BOARDS);
       </section>
 
       <section class="panel panel-stats" aria-label="Run statistics">
-        <div class="panel-head"><span><b>05</b> · Run stats</span><span>demo</span></div>
+        <div class="panel-head"><span><b>05</b> · Run stats</span><span id="stat-mode">real sim</span></div>
         <div class="console" style="border-top:none">
-          <div>engine&nbsp;&nbsp;&nbsp;<span id="stat-engine">JS demo · WASM in Lab v1</span></div>
-          <div>clock&nbsp;&nbsp;&nbsp;&nbsp;scaled for viewing</div>
-          <div>share&nbsp;&nbsp;&nbsp;&nbsp;code + board state in URL (planned)</div>
-          <div>flow&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;RTL → emulate → GDSII showcase</div>
+          <div>engine&nbsp;&nbsp;&nbsp;<span id="stat-engine">real simulation · in-browser</span></div>
+          <div>clock&nbsp;&nbsp;&nbsp;&nbsp;<span id="stat-clock">10 MHz bench clock · scaled for viewing</span></div>
+          <div>speed&nbsp;&nbsp;&nbsp;&nbsp;<span id="stat-speed">—</span></div>
+          <div>epoch&nbsp;&nbsp;&nbsp;&nbsp;<span id="stat-epoch">1 · live inputs recorded</span></div>
+          <details class="advanced">
+            <summary>Advanced · engine credits</summary>
+            <div class="advanced-body">
+              Simulation engine: Icarus Verilog 12 (GPL-2.0-or-later), compiled to
+              WebAssembly from source for this site. Corresponding source:
+              github.com/AlexMercer12138/iverilog at
+              <span class="mono">75c777c</span> plus a browser-environment patch;
+              build manifest with hashes at
+              <a href="/engine/manifest.json">/engine/manifest.json</a>,
+              licence at <a href="/engine/LICENSE">/engine/LICENSE</a>,
+              source notes at <a href="/engine/SOURCE.md">/engine/SOURCE.md</a>.
+              The engine pack is a separate work, lazy-loaded on first Build.
+            </div>
+          </details>
         </div>
         <div class="net-pane">
           <h4>Virtual LAN · Ethernet</h4>
@@ -140,7 +155,7 @@ const boardOptions = Object.values(BOARDS);
       </section>
 
       <section class="panel panel-wave" aria-label="Waveform viewer">
-        <div class="panel-head"><span><b>06</b> · Waveform viewer</span><span>signals · analog step · cursors A/B · demo timebase scaled</span></div>
+        <div class="panel-head"><span><b>06</b> · Waveform viewer</span><span id="wave-timebase-label">signals · analog step · cursors A/B</span></div>
         <div class="wave-toolbar" role="toolbar" aria-label="Waveform controls">
           <button class="wave-tool" id="wave-browser-toggle" type="button" aria-expanded="true">☰ Signals</button>
           <span class="wave-tool-sep"></span>
@@ -224,9 +239,9 @@ const boardOptions = Object.values(BOARDS);
         <div class="panel-head"><span><b>10</b> · RTL → GDSII flow</span><span>ASIC stages phased in</span></div>
         <div style="padding:20px">
           <div class="flow-strip lab-flow">
-            <div class="flow-stage on"><b>RTL</b><span>editor · demo</span></div>
+            <div class="flow-stage on"><b>RTL</b><span>editor · Build</span></div>
             <div class="flow-arrow">→</div>
-            <div class="flow-stage on"><b>Simulate</b><span>emulated board · waveform · demo</span></div>
+            <div class="flow-stage on"><b>Simulate</b><span>emulated board · waveform · real</span></div>
             <div class="flow-arrow">→</div>
             <div class="flow-stage"><b>Synthesize</b><span>netlist · coming</span></div>
             <div class="flow-arrow">→</div>
@@ -287,9 +302,16 @@ const boardOptions = Object.values(BOARDS);
     import { ConsoleBus, type TransportId } from '../lab/console-bus';
     import { BenchShell, type BenchIO } from '../lab/bench-shell';
     import { WaveformViewer } from '../lab/waveform';
+    import { RealEngine } from '../lab/real-engine';
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const engine = new DemoEngine();
+    const real = new RealEngine();
+    let engineMode: 'demo' | 'real' = 'real';
+    let realBuilt = false;
+    let realDirty = false;
+    let sliceInFlight = false;
+    let lastRealHex = 0;
     let board: BoardDef = BOARDS[DEFAULT_BOARD];
     let swVal = 0;
     let keyVal = 0;
@@ -329,7 +351,14 @@ const boardOptions = Object.values(BOARDS);
       const line = upto.split('\n').length - 1;
       lineBand.style.transform = `translateY(${18 + line * LINE_H - editor.scrollTop}px)`;
     }
-    editor.addEventListener('input', refreshEditor);
+    editor.addEventListener('input', () => {
+      refreshEditor();
+      if (engineMode === 'real' && realBuilt && !realDirty) {
+        realDirty = true;
+        $('console').innerHTML =
+          '<div><span class="warn">⚠</span> edited — press <b>Build</b> to compile the new code. The board keeps running the previous build.</div>';
+      }
+    });
     editor.addEventListener('scroll', syncEditorScroll);
     editor.addEventListener('click', refreshEditor);
     editor.addEventListener('keyup', refreshEditor);
@@ -374,14 +403,27 @@ const boardOptions = Object.values(BOARDS);
         el.classList.toggle('on', (el as HTMLElement).dataset.id === ex.id),
       );
       waveViewer?.setExample(ex.id, ex.topModule, board, waveUrlIds);
-      engine.compile({ files: ex.files, topModule: ex.topModule, boardId: board.id }).then((r) => {
-        $('console').innerHTML = r.diagnostics
-          .map(
-            (d) =>
-              `<div><span class="${d.severity === 'warning' ? 'warn' : 'ok'}">${d.severity === 'warning' ? '⚠' : '✓'}</span> ${d.message}</div>`,
-          )
-          .join('');
-      });
+      realBuilt = false;
+      realDirty = false;
+      engineMode = ex.engine;
+      ($('engine-select') as HTMLSelectElement).value = ex.engine;
+      syncEngineLabels();
+      if (ex.engine === 'real') {
+        $('console').innerHTML =
+          `<div>Press <b>Build</b> to compile <b>${ex.topModule}</b> in your browser, then <b>Run</b>.</div>` +
+          '<div class="dim">First build downloads the engine pack (~1.1 MB, cached after). ' +
+          'Switches, buttons, UART and the waveform are driven by the real simulation.</div>';
+      } else {
+        engine.compile({ files: ex.files, topModule: ex.topModule, boardId: board.id }).then((r) => {
+          if (currentExample.id !== ex.id) return;
+          $('console').innerHTML = r.diagnostics
+            .map(
+              (d) =>
+                `<div><span class="${d.severity === 'warning' ? 'warn' : 'ok'}">${d.severity === 'warning' ? '⚠' : '✓'}</span> ${d.message}</div>`,
+            )
+            .join('');
+        });
+      }
     }
 
     const exampleSelect = $<HTMLSelectElement>('example-select');
@@ -430,7 +472,7 @@ const boardOptions = Object.values(BOARDS);
           );
         });
         $('port-status').innerHTML = names.length
-          ? `<b>● CONNECTED</b> ${names.join(' · ')} — click any port on the board to plug/unplug its instrument (demo bench).`
+          ? `<b>● CONNECTED</b> ${names.join(' · ')} — click any port on the board to plug/unplug its instrument.`
           : '○ No instruments connected — click a port on the board (UART, HDMI, Ethernet…) to plug one in.';
         chipsEl.querySelectorAll('.port-chip').forEach((chip, i) => {
           chip.classList.toggle('on', ports[i].classList.contains('connected'));
@@ -471,6 +513,7 @@ const boardOptions = Object.values(BOARDS);
           const on = el.classList.toggle('on');
           el.setAttribute('aria-checked', String(on));
           swVal ^= 1 << i;
+          if (engineMode === 'real') real.setInputs(swVal, keyVal);
         };
         el.addEventListener('click', flip);
         el.addEventListener('keydown', (e) => {
@@ -488,12 +531,14 @@ const boardOptions = Object.values(BOARDS);
           el.classList.add('pressed');
           el.setAttribute('aria-pressed', 'true');
           keyVal |= 1 << i;
+          if (engineMode === 'real') real.setInputs(swVal, keyVal);
           if (i === 0) resetSim();
         };
         const release = () => {
           el.classList.remove('pressed');
           el.setAttribute('aria-pressed', 'false');
           keyVal &= ~(1 << i);
+          if (engineMode === 'real') real.setInputs(swVal, keyVal);
         };
         el.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
         el.addEventListener('pointerup', release);
@@ -592,6 +637,12 @@ const boardOptions = Object.values(BOARDS);
       ledOverrideMask = 0;
       ledOverrideVal = 0;
       hexOverride = null;
+      if (engineMode === 'real' && realBuilt) {
+        real.epoch++;
+        real.resetEpoch(swVal, keyVal);
+        lastEngineLed = 0;
+        paintLeds();
+      }
     }
     const runBtn = $<HTMLButtonElement>('btn-run');
     runBtn.addEventListener('click', () => {
@@ -600,7 +651,156 @@ const boardOptions = Object.values(BOARDS);
       $('sim-state').textContent = running ? '● running · clock scaled' : '○ paused';
     });
     $('btn-reset').addEventListener('click', resetSim);
-    $('btn-step').addEventListener('click', () => stepOnce(1024));
+    $('btn-step').addEventListener('click', () => {
+      if (engineMode === 'real') { void doRealSlice(500_000); }
+      else stepOnce(1024);
+    });
+    $('btn-build').addEventListener('click', () => { void buildCurrent(); });
+    $<HTMLSelectElement>('engine-select').addEventListener('change', (e) => {
+      const want = (e.target as HTMLSelectElement).value as 'demo' | 'real';
+      if (want === 'real' && currentExample.engine !== 'real') {
+        (e.target as HTMLSelectElement).value = 'demo';
+        $('console').innerHTML =
+          '<div><span class="warn">⚠</span> This example is VHDL — it runs on the demo engine until the VHDL engine phase. Pick a Verilog/SystemVerilog example for real simulation.</div>';
+        return;
+      }
+      engineMode = want;
+      syncEngineLabels();
+      if (want === 'real' && !realBuilt) {
+        $('console').innerHTML =
+          '<div>Press <b>Build</b> to compile in your browser, then <b>Run</b>.</div>';
+      }
+    });
+
+    function syncEngineLabels() {
+      const realMode = engineMode === 'real';
+      $('engine-label').textContent = realMode
+        ? (realBuilt ? 'real simulation · running' : 'real simulation · press Build')
+        : 'demo engine';
+      $('stat-mode').textContent = realMode ? 'real sim' : 'demo';
+      $('stat-engine').textContent = realMode
+        ? 'real simulation · in-browser'
+        : 'JS demo preview';
+      $('wave-timebase-label').textContent = realMode
+        ? 'signals · analog step · cursors A/B · simulator time'
+        : 'signals · analog step · cursors A/B · demo timebase scaled';
+      $('term-hint').innerHTML = realMode
+        ? (realBuilt && real.hasUart
+          ? 'Terminal is wired to the design UART — type and the design answers. Same session on the VGA monitor.'
+          : 'Build a design with a UART port and this terminal talks to it. Same session on the VGA monitor.')
+        : 'Click the terminal and type <b>help</b> — same session on the VGA monitor. Demo firmware.';
+    }
+
+    const escHtml = (t: string) =>
+      t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    async function buildCurrent() {
+      if (engineMode !== 'real') {
+        $('console').innerHTML =
+          '<div><span class="ok">✓</span> demo engine — nothing to compile. Switch Engine to Real simulation for a true build.</div>';
+        return;
+      }
+      const btn = $<HTMLButtonElement>('btn-build');
+      btn.disabled = true;
+      btn.textContent = '⚒ Building…';
+      $('console').innerHTML =
+        '<div>Building in your browser… <span class="dim">first build downloads the engine pack (~1.1 MB, cached after)</span></div>';
+      try {
+        const file = currentExample.files[0];
+        const result = await real.build(editor.value, file?.name ?? 'design.v',
+          currentExample.topModule, {
+            switches: board.switches, keys: board.keys, leds: board.leds,
+            sevenSegDigits: board.sevenSegDigits, family: board.family,
+          });
+        realBuilt = result.ok;
+        realDirty = false;
+        const lines = result.diagnostics.map((d) =>
+          `<div><span class="${d.severity === 'error' ? 'err' : d.severity === 'warning' ? 'warn' : 'ok'}">${d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓'}</span> ` +
+          `${d.file ? `<b>${escHtml(d.file)}${d.line ? ':' + d.line : ''}</b> ` : ''}${escHtml(d.message)}</div>`);
+        if (result.ok) {
+          lines.unshift(`<div><span class="ok">✓</span> Build succeeded · top = ${escHtml(currentExample.topModule)} · ${Math.round(result.compileMs)} ms in your browser</div>`);
+          lines.push(`<div class="dim">pins bound: ${result.boundPorts.map(escHtml).join(' · ') || 'none'}` +
+            (result.unboundPorts.length
+              ? ` · observed only: ${result.unboundPorts.map(escHtml).join(' · ')}`
+              : '') + '</div>');
+          if (result.engineBytes) {
+            lines.push(`<div class="dim">engine pack ${(result.engineBytes / 1048576).toFixed(1)} MB on disk (~1.1 MB download) · cached for next time</div>`);
+          }
+          benchNote(`Build succeeded — ${currentExample.topModule} is simulating for real. ` +
+            (result.hasUart ? 'This terminal is wired to the design UART.' : 'Flip switches, press buttons, probe the waveform.'));
+        } else {
+          lines.unshift('<div><span class="err">✗</span> Build failed — fix the errors below and press Build again.</div>');
+        }
+        $('console').innerHTML = lines.join('');
+      } catch (err) {
+        realBuilt = false;
+        $('console').innerHTML =
+          '<div><span class="err">✗</span> Build timed out or the engine failed to load. Check your connection and press Build again.</div>';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚒ Build';
+        syncEngineLabels();
+      }
+      if (realBuilt && running) void doRealSlice();
+    }
+
+    const SEG_TO_CHAR: Record<number, string> = {
+      0x40: '0', 0x79: '1', 0x24: '2', 0x30: '3', 0x19: '4',
+      0x12: '5', 0x02: '6', 0x78: '7', 0x00: '8', 0x10: '9',
+      0x08: 'A', 0x03: 'b', 0x46: 'C', 0x21: 'd', 0x06: 'E', 0x0e: 'F',
+      0x7f: ' ',
+    };
+    function paintRealHex() {
+      for (let d = 0; d < 4; d++) {
+        const el = document.getElementById(`hex${d}`);
+        if (el) el.textContent = SEG_TO_CHAR[(lastRealHex >> (d * 7)) & 0x7f] ?? '·';
+      }
+    }
+
+    async function doRealSlice(advanceNs?: number) {
+      if (!realBuilt || sliceInFlight) return;
+      sliceInFlight = true;
+      try {
+        real.setInputs(swVal, keyVal);
+        const out = await real.runSlice(advanceNs);
+        lastEngineLed = out.led;
+        lastRealHex = out.hex;
+        paintLeds();
+        if (hexOverride) paintHex(); else paintRealHex();
+        cycles = Math.round(real.simTimeNs / 100);
+        $('stat-cycles').textContent = cycles.toLocaleString();
+        $('stat-time').textContent =
+          real.simTimeNs >= 1_000_000
+            ? `${(real.simTimeNs / 1_000_000).toFixed(2)} ms sim`
+            : `${Math.round(real.simTimeNs).toLocaleString()} ns sim`;
+        $('stat-speed').textContent = real.speedClass;
+        $('stat-epoch').textContent = `${real.epoch} · live inputs recorded`;
+        for (const line of out.newDisplayLines) bus.write(line + '\n');
+        if (out.newUartTx.length) {
+          bus.write(new TextDecoder().decode(
+            new Uint8Array(out.newUartTx.map((b) => b.byte)))
+            .replace(/\r\n?/g, '\n'));
+        }
+        if (out.signals.length) {
+          waveViewer.setExternalSignals(currentExample.id, out.signals);
+        }
+        if (out.epochRestarted) {
+          benchNote('Simulation epoch restarted to keep the bench responsive — inputs carried over.');
+        }
+        if (!out.ok) {
+          $('console').innerHTML =
+            '<div><span class="warn">⚠</span> Simulation stopped early — the design may have finished or hit a $finish. Press Reset, then Run.</div>';
+        }
+      } catch (err) {
+        realBuilt = false;
+        syncEngineLabels();
+        $('console').innerHTML =
+          '<div><span class="err">✗</span> Simulation took too long and was stopped — check for zero-delay loops (always @* with no delay, or a clock that never advances). Press Build to try again.</div>';
+        benchNote('Simulation stopped (runaway protection). Press Build to restart the engine.');
+      } finally {
+        sliceInFlight = false;
+      }
+    }
 
     // ---------- Interactive bench: ConsoleBus + demo firmware ----------
     const bus = new ConsoleBus();
@@ -642,7 +842,28 @@ const boardOptions = Object.values(BOARDS);
       openBoardWeb: (html) => showBoardWeb(html),
     };
     shell = new BenchShell(bus, benchIO);
-    bus.onInput((text) => shell.handleInput(text, bus.inputTransport ?? 'uart'));
+    function handleConsoleInput(text: string) {
+      if (engineMode === 'real') {
+        if (realBuilt && real.hasUart && bus.inputTransport === 'uart') {
+          real.queueUart(new TextEncoder().encode(text.replace(/\r/g, '\r')));
+          if (!running) {
+            // Flush queued bytes through a few slices so echo returns.
+            void (async () => {
+              for (let i = 0; i < 8 && real.uartPendingUntilNs > real.simTimeNs; i++) {
+                await doRealSlice(500_000);
+              }
+            })();
+          }
+        } else if (realBuilt) {
+          benchNote('This design has no UART port wired to the terminal. Its $display output still lands here; switch Engine to Demo for the bench shell.');
+        } else {
+          benchNote('Press Build first — then this terminal talks to your design.');
+        }
+        return;
+      }
+      shell.handleInput(text, bus.inputTransport ?? 'uart');
+    }
+    bus.onInput((text) => handleConsoleInput(text));
 
     function paintLeds() {
       const led = benchIO.getLeds();
@@ -676,7 +897,7 @@ const boardOptions = Object.values(BOARDS);
     bus.attach({ onUpdate: renderTerminal });
 
     function transportName(t: TransportId | null): string {
-      return t === 'uart' ? 'UART · 115200 8N1'
+      return t === 'uart' ? 'UART · bench link'
         : t === 'ethernet' ? 'Ethernet telnet · 192.168.7.10:23'
         : t === 'ps2' ? 'PS/2 keyboard'
         : 'no cable';
@@ -838,7 +1059,7 @@ const boardOptions = Object.values(BOARDS);
       bus.plugged.add('uart');
       bus.setInputTransport('uart');
       shell = new BenchShell(bus, benchIO);
-      bus.onInput((text) => shell.handleInput(text, bus.inputTransport ?? 'uart'));
+      bus.onInput((text) => handleConsoleInput(text));
       $('board-web').hidden = true;
       $('ps2-log').hidden = true;
       $('ps2-codes').textContent = '';
@@ -858,6 +1079,12 @@ const boardOptions = Object.values(BOARDS);
       lan: () => ({ ...shell.lan }),
       leds: () => benchIO.getLeds(),
       vgaMode: () => vgaMode,
+      engineMode: () => engineMode,
+      realBuilt: () => realBuilt,
+      simTimeNs: () => real.simTimeNs,
+      build: () => buildCurrent(),
+      slice: (ns?: number) => doRealSlice(ns),
+      example: () => currentExample.id,
     };
 
     // ---------- Simulation tick ----------
@@ -879,8 +1106,10 @@ const boardOptions = Object.values(BOARDS);
       $('lcd-count').textContent = String((cycles >> 8) & 0xffff).padStart(4, '0');
     }
     setInterval(() => {
-      if (running) stepOnce(4096);
-    }, 50);
+      if (!running) return;
+      if (engineMode === 'real') { if (realBuilt) void doRealSlice(); }
+      else stepOnce(4096);
+    }, 110);
 
     // ---------- Speaker bars ----------
     $('bars').innerHTML = Array.from(
@@ -1007,7 +1236,7 @@ const boardOptions = Object.values(BOARDS);
       markerEl: $('wave-markers'),
       readoutEl: $('wave-readout'),
       getContext: () => ({ sw: swVal, key: keyVal, led: benchIO.getLeds(), cycles }),
-      getTimeNs: () => cycles * 2, // scaled demo timebase: 2 ns per cycle
+      getTimeNs: () => (engineMode === 'real' && realBuilt ? real.simTimeNs : cycles * 2),
       isRunning: () => running,
     });
     $('wave-search').addEventListener('input', (e) =>
@@ -1124,6 +1353,6 @@ const boardOptions = Object.values(BOARDS);
     }
     initBench();
     loadExample(params.get('example') ?? EXAMPLES[0].id);
-    stepOnce(4096);
+    if (engineMode !== 'real') stepOnce(4096);
   </script>
 </BaseLayout>

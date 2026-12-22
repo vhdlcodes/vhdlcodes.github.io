@@ -41,7 +41,25 @@ export interface WaveSignalDef {
   defaultMode: RenderMode;
   defaultRadix: Radix;
   /** Demo source: value at waveform time t (ns, scaled timebase). */
-  valueAt: (tNs: number, ctx: WaveContext) => LogicState;
+  valueAt?: (tNs: number, ctx: WaveContext) => LogicState;
+  /** Real-engine source: recorded transitions from the simulator. */
+  transitions?: WaveTransition[];
+}
+
+/** Value of a signal at time t, from transitions or the demo source. */
+export function valueOf(def: WaveSignalDef, tNs: number, ctx: WaveContext): LogicState {
+  if (def.transitions) {
+    const tr = def.transitions;
+    if (!tr.length) return 'x';
+    let lo = 0, hi = tr.length - 1, ans = 0;
+    if (tNs < tr[0].timeNs) return tr[0].value;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (tr[mid].timeNs <= tNs) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return tr[ans].value;
+  }
+  return def.valueAt ? def.valueAt(tNs, ctx) : 'x';
 }
 
 /** Materialise transitions for a window — the shape the WASM engine
@@ -54,18 +72,27 @@ export function materializeTransitions(
   ctx: WaveContext,
   maxPoints = 900,
 ): WaveTransition[] {
+  if (def.transitions) {
+    const out: WaveTransition[] = [{ timeNs: t0, value: valueOf(def, t0, ctx) }];
+    for (const tr of def.transitions) {
+      if (tr.timeNs <= t0) continue;
+      if (tr.timeNs > t1) break;
+      if (out[out.length - 1].value !== tr.value) out.push(tr);
+    }
+    return out;
+  }
   const span = Math.max(1, t1 - t0);
   const step = Math.max(1, span / maxPoints);
   const out: WaveTransition[] = [];
   let prev: LogicState | undefined;
   for (let t = t0; t <= t1; t += step) {
-    const v = def.valueAt(t, ctx);
+    const v = valueOf(def, t, ctx);
     if (v !== prev) {
       out.push({ timeNs: t, value: v });
       prev = v;
     }
   }
-  if (!out.length) out.push({ timeNs: t0, value: def.valueAt(t0, ctx) });
+  if (!out.length) out.push({ timeNs: t0, value: valueOf(def, t0, ctx) });
   return out;
 }
 
@@ -326,6 +353,8 @@ export class WaveformViewer {
   private search = '';
   private collapsed = new Set<string>();
   private lastDrawKey = '';
+  private dataVersion = 0;
+  external = false;
   private drag: { x: number; start: number; moved: boolean } | null = null;
 
   constructor(private opts: WaveViewerOpts) {
@@ -335,6 +364,7 @@ export class WaveformViewer {
   /* ----- catalog / selection ----- */
 
   setExample(exampleId: string, topModule: string, board: BoardWaveInfo, urlIds?: string[] | null) {
+    this.external = false;
     this.exampleId = exampleId;
     this.catalog = buildSignalCatalog(exampleId, topModule, board);
     this.byId = new Map(this.catalog.map((d) => [d.id, d]));
@@ -350,6 +380,64 @@ export class WaveformViewer {
     this.cursorB = this.viewStart + this.viewSpan * 0.7;
     this.renderBrowser();
     this.renderRows();
+    this.invalidate();
+  }
+
+  /**
+   * Feed real simulator signals (VCD transitions) into the viewer.
+   * First call for an example builds the catalog + default rows; later
+   * calls update transitions in place, preserving the user's rows.
+   */
+  setExternalSignals(
+    exampleId: string,
+    signals: { path: string; name: string; group: string; width: number;
+               transitions: WaveTransition[] }[],
+  ) {
+    const colors = [C.teal, C.amber, C.violet, C.sky, C.green, C.rose, C.orange, C.cyan];
+    const defs: WaveSignalDef[] = signals.map((sig, i) => {
+      const analog = sig.width >= 8 && /count|hcount|vcount|addr|data|phase|sample/i.test(sig.name);
+      return {
+        id: sig.path,
+        path: sig.path,
+        name: sig.name,
+        group: sig.group,
+        width: sig.width,
+        color: colors[i % colors.length],
+        defaultMode: analog ? 'analog' : 'digital',
+        defaultRadix: analog ? 'dec' : sig.width > 1 ? 'hex' : 'bin',
+        transitions: sig.transitions,
+      };
+    });
+    const sameCatalog = this.external && this.exampleId === exampleId
+      && defs.length === this.catalog.length
+      && defs.every((d) => this.byId.has(d.id));
+    this.external = true;
+    this.exampleId = exampleId;
+    if (sameCatalog) {
+      for (const d of defs) this.byId.get(d.id)!.transitions = d.transitions;
+      this.catalog = this.catalog.map((d) => this.byId.get(d.id)!);
+    } else {
+      this.catalog = defs;
+      this.byId = new Map(defs.map((d) => [d.id, d]));
+      const want = [/count/i, /^(ld|ledr|led)$/i, /uart_?tx|^tx$/i, /^sw$/i, /hcount/i, /^seg$/i, /^clk/i];
+      const ids: string[] = [];
+      for (const re of want) {
+        const hit = defs.find((d) => re.test(d.name) && !ids.includes(d.id));
+        if (hit) ids.push(hit.id);
+        if (ids.length >= 5) break;
+      }
+      if (!ids.length) ids.push(...defs.slice(0, 4).map((d) => d.id));
+      this.rows = ids.map((id) => this.freshRow(this.byId.get(id)!));
+      this.follow = true;
+      this.viewSpan = 2_000_000;
+      const now = this.opts.getTimeNs();
+      this.viewStart = Math.max(0, now - this.viewSpan);
+      this.cursorA = this.viewStart + this.viewSpan * 0.35;
+      this.cursorB = this.viewStart + this.viewSpan * 0.7;
+      this.renderBrowser();
+      this.renderRows();
+    }
+    this.dataVersion++;
     this.invalidate();
   }
 
@@ -475,7 +563,7 @@ export class WaveformViewer {
 
   valueAt(id: string, tNs: number): LogicState {
     const def = this.byId.get(id);
-    return def ? def.valueAt(tNs, this.opts.getContext()) : 'x';
+    return def ? valueOf(def, tNs, this.opts.getContext()) : 'x';
   }
   formattedAt(id: string, tNs: number): string {
     const def = this.byId.get(id);
@@ -492,7 +580,7 @@ export class WaveformViewer {
     let min = Infinity, max = -Infinity;
     const N = 240;
     for (let i = 0; i <= N; i++) {
-      const v = def.valueAt(this.viewStart + (this.viewSpan * i) / N, ctx);
+      const v = valueOf(def, this.viewStart + (this.viewSpan * i) / N, ctx);
       if (typeof v !== 'number') continue;
       const n = row.radix === 'signed' && def.width > 1 && v & (1 << (def.width - 1))
         ? v - (1 << def.width) : v;
@@ -822,7 +910,7 @@ export class WaveformViewer {
       this.viewStart | 0, this.viewSpan | 0, this.cursorA | 0, this.cursorB | 0,
       this.rows.map((r) => `${r.id}:${r.mode}:${r.radix}:${r.color}:${r.height}:${r.autoRange}:${r.min}:${r.max}`).join('|'),
       this.opts.canvas.clientWidth,
-      this.opts.getContext().sw, this.opts.getContext().key,
+      this.opts.getContext().sw, this.opts.getContext().key, this.dataVersion,
     ].join(';');
     if (key === this.lastDrawKey) return;
     this.lastDrawKey = key;
@@ -922,7 +1010,7 @@ export class WaveformViewer {
     let prevY: number | null = null;
     for (let px = 0; px <= W; px += 2) {
       const t = t0 + (px / W) * this.viewSpan;
-      const v = def.valueAt(t, ctx);
+      const v = valueOf(def, t, ctx);
       const yy = v === 1 ? hi : v === 0 ? lo : (hi + lo) / 2;
       if (prevY === null) g.moveTo(px, yy);
       else {
@@ -1025,7 +1113,7 @@ export class WaveformViewer {
     const points: { x: number; y: number }[] = [];
     for (let px = 0; px <= W; px += stepPx) {
       const t = t0 + (px / W) * this.viewSpan;
-      const n = num(def.valueAt(t, ctx));
+      const n = num(valueOf(def, t, ctx));
       if (n === null) continue;
       points.push({ x: px, y: yOf(Math.max(min, Math.min(max, n))) });
     }
