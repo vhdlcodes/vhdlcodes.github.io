@@ -1,0 +1,97 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Processors — RISC-V + Linux in the browser · vhdlcodes"
+  description="Showcasing WASM: a RISC-V processor running on the website itself, Linux booting in the web simulator — emulator path for speed, RTL-simulated core for cycle-true hardware."
+>
+  <main class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">// processors · wasm showcase</p>
+      <h1>RISC-V, running<br /><span class="grad">in this tab.</span></h1>
+      <p class="lede">
+        The point of the bench, pushed to its limit: a processor running on the
+        website itself, Linux booting in the web simulator. Run anything in the
+        web itself — with honest labels on how.
+      </p>
+      <div class="cta">
+        <a class="btn solid" href="/lab/">Open the Lab console →</a>
+        <a class="btn" href="/ips/riscv-linux/">Catalog entry</a>
+      </div>
+    </div>
+
+    <section class="block reveal" style="padding-top:36px">
+      <div class="sec-head">
+        <span class="no">01</span><h2 style="font-size:32px">Two paths, labelled honestly</h2>
+        <p>Same console, same memory and peripherals — different engines underneath.</p>
+      </div>
+      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+        <article class="card">
+          <span class="tag">Path A · WASM CPU emulator</span>
+          <h3>Linux at usable speed</h3>
+          <p>
+            An instruction-level RISC-V emulator compiled to WebAssembly executes
+            guest code directly in the tab — fast enough to boot Linux, reach a
+            shell, and run real programs interactively. This is the path for
+            <em>using</em> the machine: console, filesystem, networking demos.
+          </p>
+          <div class="meta"><span>STAGE: SHOWCASE BUILD</span><span>●</span></div>
+        </article>
+        <article class="card">
+          <span class="tag">Path B · RTL-simulated core</span>
+          <h3>The actual hardware, cycle by cycle</h3>
+          <p>
+            The RISC-V core as RTL, simulated event-by-event on an emulated board
+            (Arty A7 / Zybo class): every pipeline stage, cache access, and bus
+            transaction visible in the waveform viewer. Far slower than the
+            emulator — and that is the point. This path showcases the
+            <em>design</em>, not just the software.
+          </p>
+          <div class="meta"><span>STAGE: AFTER LAB V1 ENGINE</span><span>●</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="block reveal" style="padding-top:36px">
+      <div class="sec-head">
+        <span class="no">02</span><h2 style="font-size:32px">Boot console (preview)</h2>
+        <p>What the Lab panel shows today; the live console replaces the demo log.</p>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="mono" style="background:#05090d;color:#a7f3ea;padding:22px 24px;font-size:13.5px;line-height:1.9;overflow:auto">
+          <div style="color:#5b7484">riscv64 · Linux boot console (demo log — emulator path)</div>
+          <div>[&nbsp;&nbsp;&nbsp;0.000000] Linux version 6.x (riscv64) — booting in your browser tab</div>
+          <div>[&nbsp;&nbsp;&nbsp;0.412308] Memory: 256MB available (emulated DDR3L)</div>
+          <div>[&nbsp;&nbsp;&nbsp;1.208551] Run /init as init process</div>
+          <div><span style="color:#5eead4">vhdlcodes login:</span> root</div>
+          <div><span style="color:#5eead4">#</span> uname -a</div>
+          <div>Linux vhdlcodes 6.x riscv64 GNU/Linux</div>
+          <div><span style="color:#5eead4">#</span> <span style="color:#fbbf24">_</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block reveal" style="padding-top:36px;margin-bottom:84px">
+      <div class="sec-head">
+        <span class="no">03</span><h2 style="font-size:32px">Why it matters</h2>
+      </div>
+      <div class="prose" style="padding-bottom:0;max-width:860px">
+        <p>
+          A browser tab is now a credible computer lab: WASM gives near-native
+          execution, workers keep the UI alive, and the same harness that drives
+          switches and LEDs can drive a processor's UART, memory, and Ethernet.
+          Students and engineers can boot an operating system on hardware that
+          exists only as RTL — then flip to the waveform viewer and watch the
+          cycles that made it happen.
+        </p>
+        <p>
+          No physical board, nothing to program: the emulation is the showcase.
+          Boards in the roster — DE1, Zybo, Arty A7, iCE40, ECP5, Gowin — are
+          targets to emulate and learn from, each with its real memory map and
+          peripherals modelled in the bench.
+        </p>
+      </div>
+    </section>
+  </main>
+</BaseLayout>

@@ -1,7 +1,7 @@
 # vhdlcodes.com
 
 Prasad Pandit's hardware site: a landing page, an in-browser HDL Lab
-(virtual Altera DE1 / Xilinx Zybo boards), writing, projects, and an
+(emulated Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, and Gowin boards; emulation-first, no physical board required), writing, projects, and an
 IP & protocol catalog — on the road from RTL to GDSII.
 
 AI agents: start at `/llms.txt` (short guide) or `/llms-full.txt`
@@ -43,4 +43,4 @@ deployable to GitHub Pages via `.github/workflows/deploy.yml`
    UART, LCD, waveform + VCD export.
 2. SystemVerilog hardening; VHDL via GHDL-WASM; SPI/QSPI/I2C/I2S
    partners with decode; matrix; camera; inline tutorial embeds.
-3. ASIC stages: synthesis, place-and-route, GDSII viewer.
+3. ASIC stages: synthesis, visual place-and-route, GDSII layout showcase (visualization, not fabrication output).

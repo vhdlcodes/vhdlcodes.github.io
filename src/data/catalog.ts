@@ -43,7 +43,7 @@ export const IPS: IpEntry[] = [
     detail:
       'Counts input cycles and toggles an output at a programmed ratio (24 MHz in, 1 Hz out on the DE1). The Lab preview bench runs this design today: flip the switches and watch LEDR and HEX respond.',
     languages: ['VHDL'],
-    boards: ['DE1', 'DE1-SoC', 'Zybo'],
+    boards: ['DE1', 'DE1-SoC', 'Zybo', 'iCE40', 'ECP5', 'Gowin'],
     status: 'lab-preview',
     labExample: 'clock-divider',
     interfaces: ['CLOCK_50', 'SW', 'LEDR', 'HEX'],
@@ -282,12 +282,24 @@ export const IPS: IpEntry[] = [
     interfaces: ['ADDR', 'DATA', 'CE/OE/WE'],
   },
   {
+    id: 'riscv-linux',
+    name: 'RISC-V + Linux in the Browser',
+    kind: 'flow',
+    summary: 'A RISC-V processor running on the website itself — Linux booting in the web simulator.',
+    detail:
+      'Two honest paths, labelled as such: (a) a WASM CPU emulator (instruction-level) boots Linux at usable speed in the tab; (b) an RTL-simulated RISC-V core (cycle-level) showcases the actual hardware design running, slower but true to the RTL. The Processors page explains both; the Lab hosts the console.',
+    languages: ['SystemVerilog', 'C'],
+    boards: ['Arty A7', 'Zybo', 'DE1'],
+    status: 'planned',
+    interfaces: ['UART console', 'DDR', 'Ethernet'],
+  },
+  {
     id: 'rtl-to-gdsii',
     name: 'RTL → GDSII Flow',
     kind: 'flow',
     summary: 'Beyond FPGA: synthesis, floorplan, place-and-route, and a GDSII layout viewer.',
     detail:
-      'The ASIC half of the vision: take a design from RTL through synthesis and physical implementation to a viewable GDSII layout, in the browser. Stages are being structured into the Lab now; engines land phase by phase.',
+      'The ASIC half of the vision: take a design from RTL through synthesis and visual place-and-route to a GDSII layout showcase, in the browser. This is emulation and visualization, not fabrication output. Stages are being structured into the Lab now; engines land phase by phase.',
     languages: ['Verilog', 'SystemVerilog'],
     boards: ['ASIC'],
     status: 'planned',

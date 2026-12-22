@@ -118,3 +118,15 @@ footer.site{border-top:1px solid var(--line-teal);padding:34px 0 46px;color:var(
   .status{display:none}
   .about-strip{padding:28px}
 }
+
+/* RTL -> GDSII flow strip (home + lab) */
+.flow-strip{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.flow-stage{flex:1;min-width:150px;border:1px solid var(--line);border-radius:16px;padding:20px;background:linear-gradient(180deg,var(--panel),var(--panel2));text-align:center}
+.flow-stage b{display:block;font-family:ui-monospace,monospace;font-size:17px;color:var(--bright);letter-spacing:.06em}
+.flow-stage span{font-size:13px;color:var(--faint)}
+.flow-stage.on{border-color:rgba(45,212,191,.55);box-shadow:0 14px 36px rgba(13,148,136,.16)}
+.flow-stage.on b{color:var(--teal)}
+.flow-arrow{align-self:center;color:var(--amber);font-size:20px}
+.flow-note{margin-top:16px;color:var(--faint);font-size:14.5px;text-align:center}
+.flow-note a{color:var(--teal)}
+@media (min-height:1400px){.reveal{opacity:1;transform:none}}

@@ -15,9 +15,9 @@ interface Project {
 const boardProjects: Project[] = [
   {
     id: 'hdl-lab',
-    tag: 'DE1 · Zybo · In-browser',
+    tag: 'DE1 · Zybo · Arty · iCE40 · ECP5 · Gowin',
     title: 'HDL Lab',
-    body: 'Compile and simulate Verilog, SystemVerilog, and VHDL in the browser on virtual Altera DE1 and Xilinx Zybo boards — SRAM/DRAM/flash memory, VGA/HDMI, LCD, LED matrix, speaker, camera, UART/SPI/QSPI/I2C/I2S protocol partners, and a waveform viewer with decode. The bench every project below runs on.',
+    body: 'Compile and emulate Verilog, SystemVerilog, and VHDL in the browser on Altera DE1, Xilinx Zybo and Digilent Arty A7, Lattice iCE40/ECP5, and Gowin boards — no physical board required; the emulation itself showcases the design. SRAM/DRAM/flash memory, VGA/HDMI, LCD, LED matrix, speaker, camera, UART/SPI/QSPI/I2C/I2S protocol partners, and a waveform viewer with decode. The bench every project below runs on.',
     meta: 'PREVIEW BENCH LIVE',
     href: '/lab/',
     stroke: '#2dd4bf',
@@ -44,6 +44,16 @@ const boardProjects: Project[] = [
     path: 'M0 44 H90 V12 H150 V44 H210 V12 H300',
   },
   {
+    id: 'processors',
+    tag: 'Arty · Zybo · RISC-V · Linux',
+    title: 'Processors in the browser',
+    body: 'Showcasing what WASM makes possible: a RISC-V processor running on the website itself, Linux booting in the web simulator. Emulator path for usable speed, RTL-simulated core for cycle-true hardware showcase — labelled honestly, console in the Lab.',
+    meta: 'SHOWCASE · STAGED',
+    href: '/processors/',
+    stroke: '#f472b6',
+    path: 'M0 30 H50 V12 H110 V44 H170 V12 H230 V44 H300',
+  },
+  {
     id: 'tutorials',
     tag: 'DE1 · VHDL Tutorials',
     title: 'vhdlcodes tutorials',
@@ -60,7 +70,7 @@ const asicProjects: Project[] = [
     id: 'rtl-to-gdsii',
     tag: 'ASIC · Synthesis → Layout',
     title: 'RTL → GDSII showcase',
-    body: 'Beyond FPGA: take a design from RTL through synthesis, floorplanning, and place-and-route to a viewable GDSII layout — in the browser. The Lab flow strip and GDS viewer panel are structured for these stages now; engines land phase by phase.',
+    body: 'Beyond FPGA: take a design from RTL through synthesis and visual floorplanning/place-and-route to a GDSII layout showcase — in the browser, as visualization rather than fabrication output. The Lab flow strip and GDS viewer panel are structured for these stages now; engines land phase by phase.',
     meta: 'FLOW STRUCTURED · ENGINES PHASED',
     href: '/ips/rtl-to-gdsii/',
     stroke: '#38bdf8',
@@ -82,7 +92,7 @@ const sections = [
   {
     no: '01',
     title: 'Board-aligned projects',
-    blurb: 'Built for the DE1 and Zybo boards you can run in the Lab.',
+    blurb: 'Built for the DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards emulated in the Lab.',
     projects: boardProjects,
   },
   {
@@ -96,7 +106,7 @@ const sections = [
 
 <BaseLayout
   title="Projects — vhdlcodes"
-  description="Projects by Prasad Pandit: an in-browser HDL lab for DE1/Zybo boards, open simulation acceleration on Zynq, protocol emulation in RTL, VHDL tutorials, and an RTL-to-GDSII ASIC showcase."
+  description="Projects by Prasad Pandit: an in-browser HDL lab emulating DE1/Zybo/iCE40/ECP5/Gowin boards, open simulation acceleration on Zynq, protocol emulation in RTL, VHDL tutorials, and an RTL-to-GDSII ASIC showcase."
 >
   <main class="wrap">
     <div class="page-head">

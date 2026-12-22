@@ -34,6 +34,7 @@ export async function GET(_context: APIContext) {
 - /lab/ — HDL Lab bench (preview): editor with VHDL/Verilog/SystemVerilog example tabs, board selector, clickable switches/keys, LEDs/HEX, VGA/HDMI canvas, speaker + camera panels, peripheral shelf (LCD 16x2, 64x64 matrix, VGA/HDMI, speaker, camera), UART terminal (type to send, echo demo), SPI/QSPI/I2C/I2S transaction log, SRAM/DRAM/flash hex viewer with watch address, waveform strip with protocol-decode chips, RTL-to-GDSII flow strip, GDSII viewer placeholder.
 - /blog/ — Read: writing archive. Posts live at /post/<id>/ (URLs preserved from the 2016 Hugo site) with Markdown twins at /post/<id>.md.
 - /projects/ — Board-aligned projects (DE1/Zybo), ASIC-flow showcase, tools (tbengy, protocol emulation, tutorials).
+- /processors/ — RISC-V + Linux showcase: WASM CPU emulator (Linux at usable speed) vs RTL-simulated core (cycle-true, slower); staged, console in the Lab.
 - /ips/ — IP & protocol catalog index; /ips/<id>/ per block with status, boards, languages, interfaces, Lab deep-link.
 - /about/ — Biography (draft pending owner review).
 - /contact/ — GitHub + email. No form.
@@ -59,7 +60,7 @@ Pin naming follows real board conventions (DE1: SW[9:0], KEY[3:0] active-low, LE
 - Phase 0 (current preview): Astro static site; Lab UI shell with JS demo logic behind a typed SimEngine interface (compile/step/uartSend/waveform). Board and memory definitions are data, not UI code.
 - Phase 1 (Lab v1): Icarus Verilog compiled to WASM in a Web Worker (batched pin-vector steps; GitHub Pages cannot set COOP/COEP, so no SharedArrayBuffer — message-based by design). DE1/Zybo cores, VGA canvas, UART terminal, LCD, waveform + VCD export, share-code-in-URL.
 - Phase 2: SystemVerilog subset hardening; VHDL via GHDL-WASM; SPI/QSPI flash and I2C EEPROM/sensor partners with decode; I2S to speaker; 64x64 matrix; camera input; inline Lab embeds in tutorials (MDX).
-- Phase 3: ASIC flow stages — synthesis, floorplan/place-and-route, GDSII viewer — so a design can go RTL to layout in the browser.
+- Phase 3: ASIC flow stages — synthesis, visual floorplan/place-and-route, GDSII layout showcase — so a design can go RTL to layout visualization in the browser. Emulation/visualization only; the site does not produce fabrication or board-programming outputs.
 
 ## Rules for agents
 

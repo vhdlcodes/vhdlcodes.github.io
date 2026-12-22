@@ -8,7 +8,7 @@ const boardOptions = Object.values(BOARDS);
 
 <BaseLayout
   title="HDL Lab — simulate Verilog, SystemVerilog & VHDL in your browser · vhdlcodes"
-  description="Live HDL bench: virtual Altera DE1 and Xilinx Zybo boards, SRAM/DRAM/flash memory, VGA/HDMI, LCD, LED matrix, UART/SPI/QSPI/I2C/I2S protocols, waveform viewer — on the road from RTL to GDSII."
+  description="Live HDL bench: emulated Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, and Gowin boards, SRAM/DRAM/flash memory, VGA/HDMI, LCD, LED matrix, UART/SPI/QSPI/I2C/I2S protocols, waveform viewer — emulation-first, on the road from RTL to GDSII."
   wide
 >
   <div class="lab-page">
@@ -16,7 +16,7 @@ const boardOptions = Object.values(BOARDS);
       <p class="eyebrow">// hdl lab · preview bench</p>
       <h1>Write HDL. Run the board.<br /><span class="grad">Probe everything.</span></h1>
       <p class="lede">
-        A chip-design bench in your browser: virtual DE1 and Zybo boards, memory,
+        A chip-design bench in your browser: emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards — no physical board to program — the emulation is the showcase. Memory,
         displays, protocols, and waveforms — structured for the full flow from RTL
         to GDSII. This preview runs demo logic; the WASM simulation engine lands next.
       </p>
@@ -89,8 +89,7 @@ const boardOptions = Object.values(BOARDS);
       <section class="panel" aria-label="LCD">
         <div class="panel-head"><span><b>05</b> · LCD 16×2</span><span>HD44780</span></div>
         <div style="padding:20px">
-          <div class="lcd">vhdlcodes LAB
-COUNT = <span id="lcd-count">0000</span></div>
+          <div class="lcd">vhdlcodes LAB<br />COUNT = <span id="lcd-count">0000</span></div>
           <div class="console" style="border:none;padding:14px 2px 0">
             <div>RS/E/D[7:0] · 4-bit mode · busy-flag modelled</div>
           </div>
@@ -143,13 +142,13 @@ COUNT = <span id="lcd-count">0000</span></div>
           <div class="flow-strip lab-flow">
             <div class="flow-stage on"><b>RTL</b><span>editor · demo</span></div>
             <div class="flow-arrow">→</div>
-            <div class="flow-stage on"><b>Simulate</b><span>board · waveform · demo</span></div>
+            <div class="flow-stage on"><b>Simulate</b><span>emulated board · waveform · demo</span></div>
             <div class="flow-arrow">→</div>
             <div class="flow-stage"><b>Synthesize</b><span>netlist · coming</span></div>
             <div class="flow-arrow">→</div>
-            <div class="flow-stage"><b>Place &amp; Route</b><span>floorplan · coming</span></div>
+            <div class="flow-stage"><b>Place &amp; Route</b><span>visual floorplan · coming</span></div>
             <div class="flow-arrow">→</div>
-            <div class="flow-stage"><b>GDSII</b><span>layout · coming</span></div>
+            <div class="flow-stage"><b>GDSII</b><span>layout showcase · coming</span></div>
           </div>
           <div class="gds-wrap">
             <canvas id="gds" width="1400" height="520" aria-label="GDSII layout viewer placeholder"></canvas>
@@ -162,8 +161,28 @@ COUNT = <span id="lcd-count">0000</span></div>
         </div>
       </section>
 
+      <section class="panel wave-panel" aria-label="Processors">
+        <div class="panel-head"><span><b>10</b> · Processors — RISC-V + Linux</span><span>WASM showcase · staged</span></div>
+        <div style="padding:18px">
+          <div class="term">
+            <div class="dim">riscv64 · Linux boot console (demo log — emulator path)</div>
+            <div>[    0.000000] Linux version 6.x (riscv64) — booting in your browser tab</div>
+            <div>[    0.412308] Memory: 256MB available (emulated DDR3L)</div>
+            <div>[    1.208551] Run /init as init process</div>
+            <div><span class="rx">vhdlcodes login:</span> root</div>
+            <div><span class="rx">#</span> uname -a</div>
+            <div>Linux vhdlcodes 6.x riscv64 GNU/Linux</div>
+          </div>
+          <div class="console" style="border:none;padding:14px 2px 0">
+            <div><span class="ok">●</span> emulator path: WASM CPU model — Linux at usable speed</div>
+            <div><span class="warn">●</span> RTL path: cycle-simulated RISC-V core — slower, true to the hardware</div>
+            <div>run anything in the web itself — console, memory, and peripherals shared with the bench above</div>
+          </div>
+        </div>
+      </section>
+
       <section class="panel wave-panel" aria-label="Waveform viewer">
-        <div class="panel-head"><span><b>10</b> · Waveform viewer</span><span>VCD · zoom · cursors · export</span></div>
+        <div class="panel-head"><span><b>11</b> · Waveform viewer</span><span>VCD · zoom · cursors · export</span></div>
         <canvas class="wave" id="wave" width="2400" height="380"></canvas>
         <div class="decode">
           <span style="color:#fbbf24;border-color:rgba(251,191,36,.5)">UART: 48 45 4C 4C 4F</span>
@@ -260,7 +279,7 @@ COUNT = <span id="lcd-count">0000</span></div>
     // ---------- Board rendering ----------
     const boardEl = $('board');
     function renderBoard() {
-      boardEl.className = 'board' + (board.family === 'xilinx' ? ' zybo' : '');
+      boardEl.className = 'board' + (board.family === 'xilinx' ? ' zybo' : board.family === 'lattice' ? ' lattice' : board.family === 'gowin' ? ' gowin' : '');
       const hexDigits =
         board.sevenSegDigits > 0
           ? `<p class="board-label">HEX${board.sevenSegDigits - 1} – HEX0 · seven-segment</p>
@@ -277,8 +296,8 @@ COUNT = <span id="lcd-count">0000</span></div>
         ${hexDigits}
         <p class="board-label">${board.ledPrefix}[${board.leds - 1}:0] · LEDs${board.rgbLeds ? ' · RGB' : ''}</p>
         <div class="leds" id="leds"></div>
-        <p class="board-label">SW[${board.switches - 1}:0] · slide switches — click to flip</p>
-        <div class="switches" id="switches"></div>
+        ${board.switches > 0 ? `<p class="board-label">SW[${board.switches - 1}:0] · slide switches — click to flip</p>
+        <div class="switches" id="switches"></div>` : '<div id="switches"></div>'}
         <p class="board-label">${board.keyPrefix}[${board.keys - 1}:0] · push buttons</p>
         <div class="keys" id="keys"></div>
         <div class="ports">${board.ports.map((p) => `<span class="port">${p}</span>`).join('')}</div>`;
@@ -613,8 +632,15 @@ COUNT = <span id="lcd-count">0000</span></div>
     // ---------- Init ----------
     renderBoard();
     renderMemory();
-    const wanted = new URLSearchParams(location.search).get('example');
-    loadExample(wanted ?? EXAMPLES[0].id);
+    const params = new URLSearchParams(location.search);
+    const wantedBoard = params.get('board');
+    if (wantedBoard && BOARDS[wantedBoard]) {
+      board = BOARDS[wantedBoard];
+      $<HTMLSelectElement>('board-select').value = wantedBoard;
+      renderBoard();
+      renderMemory();
+    }
+    loadExample(params.get('example') ?? EXAMPLES[0].id);
     stepOnce(4096);
   </script>
 </BaseLayout>
