@@ -62,18 +62,18 @@ const boardOptions = Object.values(BOARDS);
 
       <section class="panel" aria-label="Virtual board">
         <div class="panel-head"><span><b>02</b> · Virtual board</span><span id="sim-state">● running · clock scaled</span></div>
-        <div class="board-wrap"><div class="board" id="board"></div></div>
+        <div class="board-wrap"><div class="board" id="board"></div><div class="port-status" id="port-status" role="status"></div></div>
       </section>
 
       <div class="rightcol">
-        <section class="panel" aria-label="VGA HDMI output">
+        <section class="panel" aria-label="VGA HDMI output" data-instrument-panel="monitor">
           <div class="panel-head"><span><b>03</b> · VGA / HDMI out</span><span>640×480</span></div>
           <canvas class="vga" id="vga" width="720" height="500"></canvas>
         </section>
         <section class="panel" aria-label="Audio and camera">
           <div class="media-row">
-            <div class="media"><h4>Speaker · AUD / I2S</h4><div class="bars" id="bars"></div></div>
-            <div class="media"><h4>Camera in</h4><div class="cam">live pixels → design</div></div>
+            <div class="media" data-instrument-panel="speaker"><h4>Speaker · AUD / I2S</h4><div class="bars" id="bars"></div></div>
+            <div class="media" data-instrument-panel="camera"><h4>Camera in</h4><div class="cam">live pixels → design</div></div>
           </div>
         </section>
         <section class="panel" aria-label="Run statistics">
@@ -102,7 +102,7 @@ const boardOptions = Object.values(BOARDS);
         <div style="padding:20px"><canvas class="matrix" id="matrix" width="512" height="512"></canvas></div>
       </section>
 
-      <section class="panel" aria-label="Protocols">
+      <section class="panel" aria-label="Protocols" data-instrument-panel="terminal">
         <div class="panel-head"><span><b>07</b> · Protocols</span><span>UART · SPI · QSPI · I2C · I2S</span></div>
         <div style="padding:18px">
           <div class="term" id="uart-term">
@@ -224,6 +224,8 @@ const boardOptions = Object.values(BOARDS);
     const engine = new DemoEngine();
     let board: BoardDef = BOARDS[DEFAULT_BOARD];
     let swVal = 0;
+    let keyVal = 0;
+    const connectedInstruments = new Set<string>();
     let running = true;
     let cycles = 0;
     let curMem = 0;
@@ -280,12 +282,65 @@ const boardOptions = Object.values(BOARDS);
 
     // ---------- Board rendering (detailed PCB artwork, src/lab/pcb.ts) ----------
     const boardEl = $('board');
+
+    // ---------- Connectable ports ----------
+    // Clicking a connector/header on the PCB plugs/unplugs its instrument:
+    // glow ring + LINK dot on the board, chip + status line below, and the
+    // matching instrument panel lights up. Terminal/monitor start connected.
+    function wirePorts() {
+      const ports = Array.from(boardEl.querySelectorAll<SVGGElement>('[data-port]'));
+      const chipsEl = $('port-chips');
+      chipsEl.innerHTML = '';
+      const sync = () => {
+        connectedInstruments.clear();
+        const names: string[] = [];
+        ports.forEach((el) => {
+          if (el.classList.contains('connected')) {
+            connectedInstruments.add(el.dataset.instrument ?? '');
+            names.push(el.dataset.portLabel ?? '');
+          }
+        });
+        document.querySelectorAll('[data-instrument-panel]').forEach((panel) => {
+          panel.classList.toggle(
+            'instrument-live',
+            connectedInstruments.has((panel as HTMLElement).dataset.instrumentPanel ?? ''),
+          );
+        });
+        $('port-status').innerHTML = names.length
+          ? `<b>● CONNECTED</b> ${names.join(' · ')} — click any port on the board to plug/unplug its instrument (demo bench).`
+          : '○ No instruments connected — click a port on the board (UART, HDMI, Ethernet…) to plug one in.';
+        chipsEl.querySelectorAll('.port-chip').forEach((chip, i) => {
+          chip.classList.toggle('on', ports[i].classList.contains('connected'));
+          chip.setAttribute('aria-pressed', String(ports[i].classList.contains('connected')));
+        });
+      };
+      const toggle = (el: SVGGElement) => {
+        const on = el.classList.toggle('connected');
+        el.setAttribute('aria-pressed', String(on));
+        sync();
+      };
+      ports.forEach((el) => {
+        el.addEventListener('click', () => toggle(el));
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(el); }
+        });
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'port-chip';
+        chip.setAttribute('aria-pressed', 'false');
+        chip.innerHTML = '<span class="dot"></span>';
+        chip.append(document.createTextNode(el.dataset.portLabel ?? ''));
+        chip.addEventListener('click', () => toggle(el));
+        chipsEl.appendChild(chip);
+      });
+      sync();
+    }
     function renderBoard() {
       boardEl.className = 'board';
-      boardEl.innerHTML =
-        renderBoardPcb(board) +
-        `<div class="ports">${board.ports.map((p) => `<span class="port">${p}</span>`).join('')}</div>`;
+      boardEl.innerHTML = renderBoardPcb(board) + '<div class="ports" id="port-chips"></div>';
       swVal = 0;
+      keyVal = 0;
+      wirePorts();
       boardEl.querySelectorAll<SVGGElement>('[data-sw]').forEach((el) => {
         const i = Number(el.dataset.sw);
         const flip = () => {
@@ -301,16 +356,32 @@ const boardOptions = Object.values(BOARDS);
           }
         });
       });
+      // Momentary push buttons: pressed state only while held (pointer or key).
       boardEl.querySelectorAll<SVGGElement>('[data-key]').forEach((el) => {
         const i = Number(el.dataset.key);
-        if (i !== 0) return;
-        el.addEventListener('click', () => resetSim());
+        const press = () => {
+          if (el.classList.contains('pressed')) return;
+          el.classList.add('pressed');
+          el.setAttribute('aria-pressed', 'true');
+          keyVal |= 1 << i;
+          if (i === 0) resetSim();
+        };
+        const release = () => {
+          el.classList.remove('pressed');
+          el.setAttribute('aria-pressed', 'false');
+          keyVal &= ~(1 << i);
+        };
+        el.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointerleave', release);
+        el.addEventListener('pointercancel', release);
         el.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            resetSim();
-          }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); }
         });
+        el.addEventListener('keyup', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') release();
+        });
+        el.addEventListener('blur', release);
       });
       $('shelf-board').textContent = board.shelfName;
       $('shelf-board-sub').textContent = board.shelfSub;
@@ -410,12 +481,19 @@ const boardOptions = Object.values(BOARDS);
       if (!text) return;
       input.value = '';
       const term = $('uart-term');
+      if (!connectedInstruments.has('terminal')) {
+        const warn = document.createElement('div');
+        warn.innerHTML = '<span class="tx">⚠</span> UART not connected — click the UART port on the board to plug in the terminal.';
+        term.appendChild(warn);
+        term.scrollTop = term.scrollHeight;
+        return;
+      }
       const tx = document.createElement('div');
       tx.innerHTML = `<span class="tx">TX ▸</span> `;
       tx.append(document.createTextNode(JSON.stringify(text)));
       term.appendChild(tx);
       engine.uartSend(new TextEncoder().encode(text));
-      const res = engine.step(0, { SW: swVal });
+      const res = engine.step(0, { SW: swVal, KEY: keyVal });
       const rx = document.createElement('div');
       rx.innerHTML = `<span class="rx">RX ◂</span> `;
       rx.append(document.createTextNode(new TextDecoder().decode(res.uartTx)));
@@ -425,7 +503,7 @@ const boardOptions = Object.values(BOARDS);
 
     // ---------- Simulation tick ----------
     function stepOnce(n: number) {
-      const res = engine.step(n, { SW: swVal });
+      const res = engine.step(n, { SW: swVal, KEY: keyVal });
       cycles += n;
       const led = Number(res.outputs.LEDR ?? 0);
       for (let i = 0; i < board.leds; i++) {
@@ -455,6 +533,15 @@ const boardOptions = Object.values(BOARDS);
     const vx = vga.getContext('2d')!;
     let vt = 0;
     function drawVGA() {
+      if (!connectedInstruments.has('monitor')) {
+        vx.fillStyle = '#000';
+        vx.fillRect(0, 0, vga.width, vga.height);
+        vx.fillStyle = '#5b7484';
+        vx.font = '20px monospace';
+        vx.fillText('monitor not connected — click HDMI/VGA port', 70, vga.height / 2);
+        requestAnimationFrame(drawVGA);
+        return;
+      }
       const cols = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0', '#202020'];
       cols.forEach((c, i) => {
         vx.fillStyle = c;
@@ -599,6 +686,14 @@ const boardOptions = Object.values(BOARDS);
       gx.fillText('DIE · core · IO ring · metal layers (placeholder)', 110, 40);
     })();
 
+
+    // Shelf peripherals are toggles.
+    document.querySelectorAll('.periph').forEach((el) => {
+      el.setAttribute('aria-pressed', String(el.classList.contains('on')));
+      el.addEventListener('click', () => {
+        el.setAttribute('aria-pressed', String(el.classList.toggle('on')));
+      });
+    });
     // ---------- Init ----------
     renderBoard();
     renderMemory();
