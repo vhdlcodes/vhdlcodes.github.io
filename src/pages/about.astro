@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="About — Prasad Pandit · vhdlcodes"
+  description="Prasad Pandit is a hardware verification and simulation-acceleration engineer working on large SoCs, FPGA emulation, and open tools."
+>
+  <main class="wrap-narrow">
+    <div class="page-head">
+      <p class="eyebrow">// about</p>
+      <h1>Verification engineer,<br /><span class="grad">tool builder.</span></h1>
+    </div>
+    <div class="draft-flag">DRAFT — wording for Prasad's review before launch.</div>
+    <article class="prose">
+      <p>
+        I'm <strong>Prasad Pandit</strong>, a hardware verification engineer. My day job is
+        simulation acceleration: I lead a package in that space at Meta, working on
+        performance sign-off for large SoC interconnects across multiple silicon
+        generations — the unglamorous, essential work of proving a chip will perform
+        before it exists.
+      </p>
+      <p>
+        Before that, my career ran through pre-silicon design verification and FPGA-based
+        emulation and prototyping (ZeBu and Palladium class platforms), with UVM,
+        SystemVerilog assertions, and portable stimulus as everyday tools. Twelve-plus
+        years of that teaches you one lesson above all: <em>simulation speed is design
+        freedom</em>. The faster you can simulate, the more of the design space you can
+        actually explore.
+      </p>
+      <p>
+        That belief drives my open work. <a href="/projects/#tbengy">tbengy</a> explores
+        open simulation acceleration on Zynq. My
+        <a href="/projects/#protocol-emulation">protocol emulation</a> work proves
+        real-world interfaces — UART, SPI, I2C, JTAG, CAN, USB, and more — in RTL.
+        And this site, <strong>vhdlcodes</strong>, is where it started in 2016: practical
+        VHDL tutorials for hobbyists, students, and engineers.
+      </p>
+      <p>
+        The newest piece is the <a href="/lab/">HDL Lab</a>: a bench in your browser
+        where Verilog, SystemVerilog, and VHDL designs run on virtual DE1 and Zybo
+        boards — switches, LEDs, VGA, memory, protocols, waveforms and all. No installs,
+        no licence server, just a URL.
+      </p>
+      <h2>Elsewhere</h2>
+      <ul>
+        <li><a href="https://github.com/prasadp4009" rel="noopener">GitHub — prasadp4009</a></li>
+        <li><a href="/contact/">Contact</a></li>
+        <li><a href="/blog/">Writing archive</a></li>
+      </ul>
+    </article>
+  </main>
+</BaseLayout>

@@ -1,0 +1,61 @@
+---
+title: "Simple Clock Divider using VHDL"
+description: "How to blink an LED using an FPGA clock divider on the Altera DE-1."
+pubDate: 2016-04-17
+author: "Prasad Pandit"
+categories: ["VHDL", "FPGA"]
+tags: ["clock-divider", "de1", "archive"]
+archiveNote: "Originally published in 2016. The explanation is preserved; the code block below is a clean, self-contained version of the divider described in the original post (the original embedded a gist). A live, in-browser version is planned for the HDL Lab."
+---
+
+When I started working with VHDL and FPGAs, the first project that came to my mind was blinking an LED. But most development boards have high-frequency clocks — from around 20 MHz to as high as you can get. If we directly connect that clock to an LED, the blink rate will be so high that it will not be visible to our naked eye.
+
+To blink an LED, the simplest method is dividing a clock. I have used a simple counter which counts up to a certain maximum value and flips the output signal. For this project I am using the **Altera DE-1 board**.
+
+This is clock divider code — just set the max-count value as per your requirement.
+
+For example, if I want a 1 Hz output from a 24 MHz input clock, the counter must count 24,000,000 input cycles per output period:
+
+```text
+1 sec = 24000000 cycles   -- for input frequency of 24 MHz
+max_count = 24000000 * (1 / your required frequency)
+```
+
+## Code
+
+```vhdl
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity clock_divider is
+  generic (
+    MAX_COUNT : natural := 24_000_000  -- 24 MHz in -> 1 Hz out
+  );
+  port (
+    clk     : in  std_logic;
+    led     : out std_logic
+  );
+end entity;
+
+architecture rtl of clock_divider is
+  signal count : natural range 0 to MAX_COUNT - 1 := 0;
+  signal tick  : std_logic := '0';
+begin
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      if count = MAX_COUNT - 1 then
+        count <= 0;
+        tick  <= not tick;
+      else
+        count <= count + 1;
+      end if;
+    end if;
+  end process;
+
+  led <= tick;
+end architecture;
+```
+
+Original download: [clock_div_1Hz_vhdl on GitHub](https://github.com/vhdlcodes/clock_div_1Hz_vhdl).

@@ -1,0 +1,620 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/lab.css';
+import { BOARDS, DEFAULT_BOARD } from '../lab/boards';
+
+const boardOptions = Object.values(BOARDS);
+---
+
+<BaseLayout
+  title="HDL Lab — simulate Verilog, SystemVerilog & VHDL in your browser · vhdlcodes"
+  description="Live HDL bench: virtual Altera DE1 and Xilinx Zybo boards, SRAM/DRAM/flash memory, VGA/HDMI, LCD, LED matrix, UART/SPI/QSPI/I2C/I2S protocols, waveform viewer — on the road from RTL to GDSII."
+  wide
+>
+  <div class="lab-page">
+    <div class="lab-hero">
+      <p class="eyebrow">// hdl lab · preview bench</p>
+      <h1>Write HDL. Run the board.<br /><span class="grad">Probe everything.</span></h1>
+      <p class="lede">
+        A chip-design bench in your browser: virtual DE1 and Zybo boards, memory,
+        displays, protocols, and waveforms — structured for the full flow from RTL
+        to GDSII. This preview runs demo logic; the WASM simulation engine lands next.
+      </p>
+      <div class="lab-controls">
+        <select class="lab-select" id="board-select" aria-label="Select board">
+          {boardOptions.map((b) => (
+            <option value={b.id} selected={b.id === DEFAULT_BOARD}>Board: {b.name}</option>
+          ))}
+        </select>
+        <select class="lab-select" id="engine-select" aria-label="Select engine">
+          <option value="demo">Engine: Demo (JS preview)</option>
+          <option value="icarus" disabled>Engine: Verilog — Icarus WASM (Lab v1)</option>
+          <option value="ghdl" disabled>Engine: VHDL — GHDL WASM (Lab v2)</option>
+        </select>
+        <button class="lab-btn warn" id="btn-reset" type="button">⟲ Reset</button>
+        <button class="lab-btn" id="btn-step" type="button">Step ⏭</button>
+        <button class="lab-btn run" id="btn-run" type="button">⏸ Pause</button>
+      </div>
+    </div>
+
+    <div class="shelf" role="list" aria-label="Peripherals">
+      <button class="periph on" type="button"><div class="ico">▦</div><b id="shelf-board">Zybo Z7-20</b><span id="shelf-board-sub">SW · BTN · LD · RGB</span></button>
+      <button class="periph on" type="button"><div class="ico">▤</div><b>Memory</b><span>SRAM · DRAM · Flash</span></button>
+      <button class="periph on" type="button"><div class="ico">▭</div><b>LCD 16×2</b><span>HD44780 · 4/8-bit</span></button>
+      <button class="periph on" type="button"><div class="ico">▩</div><b>LED Matrix 64×64</b><span>HUB75 · RGB</span></button>
+      <button class="periph on" type="button"><div class="ico">▣</div><b>VGA / HDMI</b><span>640×480 canvas</span></button>
+      <button class="periph" type="button"><div class="ico">♪</div><b>Speaker</b><span>WebAudio · I2S</span></button>
+      <button class="periph" type="button"><div class="ico">◎</div><b>Camera In</b><span>getUserMedia</span></button>
+    </div>
+
+    <div class="lab">
+      <section class="panel" aria-label="Source editor">
+        <div class="panel-head"><span><b>01</b> · Source</span><span id="editor-file">clock_divider.vhd</span></div>
+        <div class="tabs" id="editor-tabs"></div>
+        <textarea class="editor" id="editor" spellcheck="false" aria-label="HDL source editor"></textarea>
+        <div class="console" id="console">
+          <div><span class="ok">✓</span> elaborated · top = clock_divider · 0 errors (demo)</div>
+          <div><span class="ok">✓</span> pins mapped · SW · KEY/BTN · LEDR/LD · HEX · VGA · AUD · LCD · UART</div>
+          <div><span class="warn">⚠</span> preview bench: demo logic, sim clock scaled for viewing</div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Virtual board">
+        <div class="panel-head"><span><b>02</b> · Virtual board</span><span id="sim-state">● running · clock scaled</span></div>
+        <div class="board-wrap"><div class="board zybo" id="board"></div></div>
+      </section>
+
+      <div class="rightcol">
+        <section class="panel" aria-label="VGA HDMI output">
+          <div class="panel-head"><span><b>03</b> · VGA / HDMI out</span><span>640×480</span></div>
+          <canvas class="vga" id="vga" width="720" height="500"></canvas>
+        </section>
+        <section class="panel" aria-label="Audio and camera">
+          <div class="media-row">
+            <div class="media"><h4>Speaker · AUD / I2S</h4><div class="bars" id="bars"></div></div>
+            <div class="media"><h4>Camera in</h4><div class="cam">live pixels → design</div></div>
+          </div>
+        </section>
+        <section class="panel" aria-label="Run statistics">
+          <div class="panel-head"><span><b>04</b> · Run stats</span><span id="engine-label">demo engine</span></div>
+          <div class="console" style="border-top:none">
+            <div>cycles&nbsp;&nbsp;&nbsp;<span class="ok" id="stat-cycles">0</span></div>
+            <div>sim time&nbsp;<span class="ok" id="stat-time">0 ns</span> (scaled)</div>
+            <div>engine&nbsp;&nbsp;&nbsp;<span id="stat-engine">JS demo · WASM in Lab v1</span></div>
+            <div>share&nbsp;&nbsp;&nbsp;&nbsp;code + board state in URL (planned)</div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-label="LCD">
+        <div class="panel-head"><span><b>05</b> · LCD 16×2</span><span>HD44780</span></div>
+        <div style="padding:20px">
+          <div class="lcd">vhdlcodes LAB
+COUNT = <span id="lcd-count">0000</span></div>
+          <div class="console" style="border:none;padding:14px 2px 0">
+            <div>RS/E/D[7:0] · 4-bit mode · busy-flag modelled</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="LED matrix">
+        <div class="panel-head"><span><b>06</b> · LED matrix 64×64</span><span>HUB75 RGB</span></div>
+        <div style="padding:20px"><canvas class="matrix" id="matrix" width="512" height="512"></canvas></div>
+      </section>
+
+      <section class="panel" aria-label="Protocols">
+        <div class="panel-head"><span><b>07</b> · Protocols</span><span>UART · SPI · QSPI · I2C · I2S</span></div>
+        <div style="padding:18px">
+          <div class="term" id="uart-term">
+            <div class="dim">UART0 · 115200 8N1 — type below, design echoes upper-case</div>
+            <div><span class="tx">TX ▸</span> "hello lab\r\n"</div>
+            <div><span class="rx">RX ◂</span> HELLO LAB</div>
+          </div>
+          <form class="term-input" id="uart-form">
+            <input id="uart-input" type="text" placeholder="type to send to the design…" autocomplete="off" aria-label="UART input" />
+            <button class="lab-btn" type="submit">Send</button>
+          </form>
+          <div class="proto-log">
+            <div><b>SPI</b> CS↓ MOSI <span class="addr">0x9F</span> MISO EF 40 18 <span class="dim">· flash JEDEC ID</span></div>
+            <div><b>QSPI</b> CMD 0x6B · addr <span class="addr">0x001000</span> · 256 B read</div>
+            <div><b>I2C</b> START <span class="addr">0x50</span> W <span class="ack">ACK</span> 0x00 <span class="ack">ACK</span> DE AD BE EF STOP <span class="dim">· EEPROM</span></div>
+            <div><b>I2C</b> START <span class="addr">0x48</span> R <span class="ack">ACK</span> 0x19 0x80 <span class="dim">· temp sensor 25.5°C</span></div>
+            <div><b>I2S</b> BCLK 3.072 MHz · WS 48 kHz · 24-bit stereo → speaker</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel wave-panel" aria-label="Memory">
+        <div class="panel-head"><span><b>08</b> · Memory — SRAM · DRAM · Flash</span><span id="mem-board-label">memory map</span></div>
+        <div class="mem-tabs" id="mem-tabs"></div>
+        <div class="hexdump" id="hexdump"></div>
+        <div class="mem-bar">
+          <button class="lab-btn" type="button" id="mem-preload">⬆ Preload .hex / .bin</button>
+          <button class="lab-btn" type="button" id="mem-dump">⬇ Dump image</button>
+          <button class="lab-btn warn" type="button" id="mem-erase">Erase flash</button>
+          <span class="watch" id="mem-watch">watch 0x00000010 = DE AD BE EF</span>
+          <span class="mono" style="font-size:12px;color:#7d97a6">sparse functional model · full size addressable · persistence planned</span>
+        </div>
+      </section>
+
+      <section class="panel wave-panel" aria-label="ASIC flow">
+        <div class="panel-head"><span><b>09</b> · RTL → GDSII flow</span><span>ASIC stages phased in</span></div>
+        <div style="padding:20px">
+          <div class="flow-strip lab-flow">
+            <div class="flow-stage on"><b>RTL</b><span>editor · demo</span></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-stage on"><b>Simulate</b><span>board · waveform · demo</span></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-stage"><b>Synthesize</b><span>netlist · coming</span></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-stage"><b>Place &amp; Route</b><span>floorplan · coming</span></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-stage"><b>GDSII</b><span>layout · coming</span></div>
+          </div>
+          <div class="gds-wrap">
+            <canvas id="gds" width="1400" height="520" aria-label="GDSII layout viewer placeholder"></canvas>
+            <div class="gds-note">
+              <b>GDSII viewer</b> — placeholder render. Layer stack, cell hierarchy,
+              DRC markers, and measurement land with the ASIC-flow phase; the panel,
+              canvas, and stage wiring are already in place.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel wave-panel" aria-label="Waveform viewer">
+        <div class="panel-head"><span><b>10</b> · Waveform viewer</span><span>VCD · zoom · cursors · export</span></div>
+        <canvas class="wave" id="wave" width="2400" height="380"></canvas>
+        <div class="decode">
+          <span style="color:#fbbf24;border-color:rgba(251,191,36,.5)">UART: 48 45 4C 4C 4F</span>
+          <span style="color:#38bdf8;border-color:rgba(56,189,248,.5)">I2C: START · 0x50 W · ACK</span>
+          <span style="color:#c084fc;border-color:rgba(192,132,252,.5)">SPI: 0x9F → EF 40 18</span>
+          <span style="color:#34d399;border-color:rgba(52,211,153,.5)">I2S: L/R frames</span>
+        </div>
+        <div class="wave-legend">
+          <span><i style="background:#2dd4bf"></i>CLOCK_50</span>
+          <span><i style="background:#f59e0b"></i>count[25]</span>
+          <span><i style="background:#a78bfa"></i>LEDR[0] / LD[0]</span>
+          <span><i style="background:#38bdf8"></i>SW[0]</span>
+          <span style="margin-left:auto" id="wave-cursor">cursor t = 0 ns</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="examples" id="examples" aria-label="Examples"></div>
+    <style>
+      .lab-flow .flow-stage{background:rgba(10,18,25,.8)}
+      .lab-flow .flow-stage b{color:#dbe7ee}
+      .lab-flow .flow-stage.on b{color:#2dd4bf}
+      .gds-wrap{margin-top:18px;border:1px solid rgba(148,197,216,.16);border-radius:16px;overflow:hidden;background:#05090d}
+      .gds-wrap canvas{width:100%;height:260px;display:block}
+      .gds-note{padding:14px 18px;font-size:14px;color:#8aa5b4;border-top:1px solid rgba(148,197,216,.13)}
+      .gds-note b{color:#5eead4;font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+    </style>
+  </div>
+
+  <script>
+    import { BOARDS, DEFAULT_BOARD, type BoardDef } from '../lab/boards';
+    import { EXAMPLES } from '../lab/examples';
+    import { DemoEngine } from '../lab/demo-engine';
+    import { SparseMemory, seedDemoMemory } from '../lab/memory';
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const engine = new DemoEngine();
+    let board: BoardDef = BOARDS[DEFAULT_BOARD];
+    let swVal = 0;
+    let running = true;
+    let cycles = 0;
+    let curMem = 0;
+    let memories: SparseMemory[] = [];
+
+    // ---------- Editor / examples ----------
+    const editor = $<HTMLTextAreaElement>('editor');
+    const tabsEl = $('editor-tabs');
+    const examplesEl = $('examples');
+    let currentExample = EXAMPLES[0];
+
+    function loadExample(id: string) {
+      const ex = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
+      currentExample = ex;
+      const file = ex.files[0];
+      editor.value = file
+        ? file.text
+        : `// ${ex.label}\n// Example content lands with the WASM engine phase.\n// The bench, board, and peripherals are already wired for it.\n`;
+      $('editor-file').textContent = file ? file.name : `${ex.topModule} (planned)`;
+      tabsEl.innerHTML = '';
+      const files = ex.files.length ? ex.files : [{ name: `${ex.topModule} (planned)` }];
+      files.forEach((f, i) => {
+        const t = document.createElement('span');
+        t.className = 'tab' + (i === 0 ? ' on' : '');
+        t.textContent = f.name;
+        tabsEl.appendChild(t);
+      });
+      const add = document.createElement('span');
+      add.className = 'tab';
+      add.textContent = '+ file';
+      tabsEl.appendChild(add);
+      examplesEl.querySelectorAll('.ex').forEach((el) =>
+        el.classList.toggle('on', (el as HTMLElement).dataset.id === ex.id),
+      );
+      engine.compile({ files: ex.files, topModule: ex.topModule, boardId: board.id }).then((r) => {
+        $('console').innerHTML = r.diagnostics
+          .map(
+            (d) =>
+              `<div><span class="${d.severity === 'warning' ? 'warn' : 'ok'}">${d.severity === 'warning' ? '⚠' : '✓'}</span> ${d.message}</div>`,
+          )
+          .join('');
+      });
+    }
+
+    EXAMPLES.forEach((ex) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ex';
+      b.dataset.id = ex.id;
+      b.textContent = (ex.files.length ? '▶ ' : '◇ ') + ex.label;
+      b.addEventListener('click', () => loadExample(ex.id));
+      examplesEl.appendChild(b);
+    });
+
+    // ---------- Board rendering ----------
+    const boardEl = $('board');
+    function renderBoard() {
+      boardEl.className = 'board' + (board.family === 'xilinx' ? ' zybo' : '');
+      const hexDigits =
+        board.sevenSegDigits > 0
+          ? `<p class="board-label">HEX${board.sevenSegDigits - 1} – HEX0 · seven-segment</p>
+             <div class="sevenseg">${Array.from({ length: board.sevenSegDigits }, (_, i) => {
+               const idx = board.sevenSegDigits - 1 - i;
+               return `<div class="digit${idx > 1 ? ' off' : ''}" id="hex${idx}">${idx > 1 ? '8' : '0'}</div>`;
+             }).join('')}</div>`
+          : '';
+      boardEl.innerHTML = `
+        <div class="board-top">
+          <div class="silk"><b>${board.name.toUpperCase()}</b><br>${board.chipSub}<br>vhdlcodes virtual lab</div>
+          <div class="chip">${board.chip}<br>${board.chipSub.toUpperCase()}<br><span style="color:#5eead4">● CONFIGURED</span></div>
+        </div>
+        ${hexDigits}
+        <p class="board-label">${board.ledPrefix}[${board.leds - 1}:0] · LEDs${board.rgbLeds ? ' · RGB' : ''}</p>
+        <div class="leds" id="leds"></div>
+        <p class="board-label">SW[${board.switches - 1}:0] · slide switches — click to flip</p>
+        <div class="switches" id="switches"></div>
+        <p class="board-label">${board.keyPrefix}[${board.keys - 1}:0] · push buttons</p>
+        <div class="keys" id="keys"></div>
+        <div class="ports">${board.ports.map((p) => `<span class="port">${p}</span>`).join('')}</div>`;
+
+      const leds = $('leds');
+      for (let i = board.leds - 1; i >= 0; i--) {
+        const d = document.createElement('div');
+        d.className = 'led';
+        d.id = `led${i}`;
+        leds.appendChild(d);
+      }
+      for (let i = 0; i < board.rgbLeds; i++) {
+        const d = document.createElement('div');
+        d.className = 'rgb';
+        d.style.background =
+          i === 0
+            ? 'linear-gradient(135deg,#f43f5e,#f59e0b)'
+            : 'linear-gradient(135deg,#38bdf8,#a78bfa)';
+        d.style.boxShadow = i === 0 ? '0 0 18px rgba(244,63,94,.8)' : '0 0 18px rgba(56,189,248,.8)';
+        leds.appendChild(d);
+      }
+      const sws = $('switches');
+      swVal = 0;
+      for (let i = board.switches - 1; i >= 0; i--) {
+        const s = document.createElement('button');
+        s.type = 'button';
+        s.className = 'sw';
+        s.setAttribute('aria-label', `Switch SW${i}`);
+        s.innerHTML = `<i></i><span>SW${i}</span>`;
+        s.addEventListener('click', () => {
+          s.classList.toggle('on');
+          swVal ^= 1 << i;
+        });
+        sws.appendChild(s);
+      }
+      const keys = $('keys');
+      for (let i = board.keys - 1; i >= 0; i--) {
+        const k = document.createElement('button');
+        k.type = 'button';
+        k.className = 'key';
+        k.textContent = `${board.keyPrefix}${i}`;
+        if (i === 0) k.addEventListener('click', () => resetSim());
+        keys.appendChild(k);
+      }
+      $('shelf-board').textContent = board.shelfName;
+      $('shelf-board-sub').textContent = board.shelfSub;
+    }
+
+    // ---------- Memory ----------
+    function renderMemory() {
+      memories = board.memory.map((dev, i) => {
+        const m = new SparseMemory(dev);
+        seedDemoMemory(m, i + 3);
+        return m;
+      });
+      curMem = 0;
+      paintMemory();
+    }
+    function paintMemory() {
+      $('mem-board-label').textContent = `${board.name} memory map`;
+      $('mem-tabs').innerHTML = board.memory
+        .map(
+          (m, i) =>
+            `<button type="button" class="mem-tab${i === curMem ? ' on' : ''}" data-mem="${i}">${m.name} · ${m.geometry}</button>`,
+        )
+        .join('');
+      $('mem-tabs').querySelectorAll('[data-mem]').forEach((el) =>
+        el.addEventListener('click', () => {
+          curMem = Number((el as HTMLElement).dataset.mem);
+          paintMemory();
+        }),
+      );
+      const mem = memories[curMem];
+      $('hexdump').innerHTML = mem
+        .hexRows(0, 8)
+        .map((row) => {
+          const bytes = row.bytes
+            .map((v, i) => {
+              const h = v.toString(16).toUpperCase().padStart(2, '0');
+              return row.addr === 0x10 && i < 4 ? `<span class="hot">${h}</span>` : h;
+            })
+            .join(' ');
+          const asc = row.bytes
+            .map((v) => (v >= 32 && v < 127 ? String.fromCharCode(v) : '·'))
+            .join('');
+          return `<span class="addr">0x${row.addr.toString(16).toUpperCase().padStart(8, '0')}</span>  ${bytes}  <span class="asc">${asc}</span>`;
+        })
+        .join('\n');
+      const watch = [0, 1, 2, 3]
+        .map((i) => mem.read(0x10 + i).toString(16).toUpperCase().padStart(2, '0'))
+        .join(' ');
+      $('mem-watch').textContent = `watch 0x00000010 = ${watch} · ${board.memory[curMem].name}`;
+    }
+    $('mem-erase').addEventListener('click', () => {
+      memories[curMem].erase();
+      paintMemory();
+    });
+    $('mem-preload').addEventListener('click', () => {
+      // Demo preload: write a recognisable pattern; real file picker lands with Lab v1.
+      memories[curMem].loadImage(0x20, new TextEncoder().encode('vhdlcodes LAB preload'));
+      paintMemory();
+    });
+    $('mem-dump').addEventListener('click', () => {
+      const mem = memories[curMem];
+      const bytes = new Uint8Array(256);
+      for (let i = 0; i < 256; i++) bytes[i] = mem.read(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${board.id}-${board.memory[curMem].name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.bin`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // ---------- Board select / controls ----------
+    $<HTMLSelectElement>('board-select').addEventListener('change', (e) => {
+      board = BOARDS[(e.target as HTMLSelectElement).value] ?? BOARDS[DEFAULT_BOARD];
+      renderBoard();
+      renderMemory();
+      loadExample(currentExample.id);
+    });
+    function resetSim() {
+      engine.reset();
+      cycles = 0;
+    }
+    const runBtn = $<HTMLButtonElement>('btn-run');
+    runBtn.addEventListener('click', () => {
+      running = !running;
+      runBtn.textContent = running ? '⏸ Pause' : '▶ Run simulation';
+      $('sim-state').textContent = running ? '● running · clock scaled' : '○ paused';
+    });
+    $('btn-reset').addEventListener('click', resetSim);
+    $('btn-step').addEventListener('click', () => stepOnce(1024));
+
+    // ---------- UART ----------
+    $('uart-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $<HTMLInputElement>('uart-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      const term = $('uart-term');
+      const tx = document.createElement('div');
+      tx.innerHTML = `<span class="tx">TX ▸</span> `;
+      tx.append(document.createTextNode(JSON.stringify(text)));
+      term.appendChild(tx);
+      engine.uartSend(new TextEncoder().encode(text));
+      const res = engine.step(0, { SW: swVal });
+      const rx = document.createElement('div');
+      rx.innerHTML = `<span class="rx">RX ◂</span> `;
+      rx.append(document.createTextNode(new TextDecoder().decode(res.uartTx)));
+      term.appendChild(rx);
+      term.scrollTop = term.scrollHeight;
+    });
+
+    // ---------- Simulation tick ----------
+    function stepOnce(n: number) {
+      const res = engine.step(n, { SW: swVal });
+      cycles += n;
+      const led = Number(res.outputs.LEDR ?? 0);
+      for (let i = 0; i < board.leds; i++) {
+        document.getElementById(`led${i}`)?.classList.toggle('on', !!((led >> i) & 1));
+      }
+      const hex = Number(res.outputs.HEX ?? 0).toString(16).toUpperCase().padStart(2, '0');
+      const h0 = document.getElementById('hex0');
+      const h1 = document.getElementById('hex1');
+      if (h0) h0.textContent = hex[1];
+      if (h1) h1.textContent = hex[0];
+      $('stat-cycles').textContent = cycles.toLocaleString();
+      $('stat-time').textContent = `${Math.round(res.timeNs).toLocaleString()} ns`;
+      $('lcd-count').textContent = String((cycles >> 8) & 0xffff).padStart(4, '0');
+    }
+    setInterval(() => {
+      if (running) stepOnce(4096);
+    }, 50);
+
+    // ---------- Speaker bars ----------
+    $('bars').innerHTML = Array.from(
+      { length: 18 },
+      (_, i) => `<i style="animation-delay:${(i * 0.07).toFixed(2)}s"></i>`,
+    ).join('');
+
+    // ---------- VGA canvas ----------
+    const vga = $<HTMLCanvasElement>('vga');
+    const vx = vga.getContext('2d')!;
+    let vt = 0;
+    function drawVGA() {
+      const cols = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0', '#202020'];
+      cols.forEach((c, i) => {
+        vx.fillStyle = c;
+        vx.fillRect((i * vga.width) / 8, 0, vga.width / 8, vga.height * 0.72);
+      });
+      const g = vx.createLinearGradient(0, vga.height * 0.72, 0, vga.height);
+      g.addColorStop(0, '#111');
+      g.addColorStop(1, '#333');
+      vx.fillStyle = g;
+      vx.fillRect(0, vga.height * 0.72, vga.width, vga.height * 0.28);
+      const bx = (Math.sin(vt * 0.7) * 0.5 + 0.5) * (vga.width - 90);
+      const by = (Math.cos(vt * 1.1) * 0.5 + 0.5) * (vga.height * 0.55);
+      vx.fillStyle = 'rgba(255,255,255,.92)';
+      vx.beginPath();
+      vx.roundRect(bx, by, 90, 64, 12);
+      vx.fill();
+      vx.fillStyle = '#0f172a';
+      vx.font = 'bold 24px monospace';
+      vx.fillText(board.family === 'xilinx' ? 'ZYBO' : 'DE1', bx + 14, by + 40);
+      vt += 0.016;
+      requestAnimationFrame(drawVGA);
+    }
+    drawVGA();
+
+    // ---------- LED matrix ----------
+    const matrix = $<HTMLCanvasElement>('matrix');
+    const mg = matrix.getContext('2d')!;
+    let mt = 0;
+    function drawMatrix() {
+      mg.fillStyle = '#050505';
+      mg.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 64; y++) {
+        for (let x = 0; x < 64; x++) {
+          const dx = (x - 32) / 19;
+          const dy = (30 - y) / 19;
+          const heart = Math.pow(dx * dx + dy * dy - 1, 3) - dx * dx * Math.pow(dy, 3);
+          const wave = Math.sin((x + mt * 8) * 0.28) * 6 + 48;
+          let c: string | null = null;
+          if (heart < 0) c = `rgba(244,63,94,${0.75 + 0.25 * Math.sin(mt * 3)})`;
+          else if (Math.abs(y - wave) < 1.4) c = 'rgba(45,212,191,.95)';
+          else if ((x + y) % 16 === 0) c = 'rgba(56,189,248,.20)';
+          if (c) {
+            mg.fillStyle = c;
+            mg.beginPath();
+            mg.arc(x * 8 + 4, y * 8 + 4, 3.1, 0, 7);
+            mg.fill();
+          }
+        }
+      }
+      mt += 0.03;
+      requestAnimationFrame(drawMatrix);
+    }
+    drawMatrix();
+
+    // ---------- Waveform ----------
+    const wave = $<HTMLCanvasElement>('wave');
+    const wx = wave.getContext('2d')!;
+    let wt = 0;
+    function trace(y: number, amp: number, fn: (p: number) => number, color: string) {
+      wx.beginPath();
+      for (let i = 0; i <= wave.width; i += 5) {
+        const yy = y - fn(i / 54 + wt) * amp;
+        if (i === 0) wx.moveTo(i, yy);
+        else wx.lineTo(i, yy);
+      }
+      wx.strokeStyle = color;
+      wx.lineWidth = 3.4;
+      wx.shadowColor = color;
+      wx.shadowBlur = 10;
+      wx.stroke();
+      wx.shadowBlur = 0;
+    }
+    function drawWave() {
+      wx.clearRect(0, 0, wave.width, wave.height);
+      wx.strokeStyle = 'rgba(94,234,212,.09)';
+      wx.lineWidth = 1;
+      for (let i = 0; i < wave.width; i += 72) {
+        wx.beginPath();
+        wx.moveTo(i, 0);
+        wx.lineTo(i, wave.height);
+        wx.stroke();
+      }
+      trace(58, 30, (p) => (Math.sin(p) > 0 ? 1 : -1), '#2dd4bf');
+      trace(148, 34, (p) => (Math.sin(p * 0.25) > 0 ? 1 : -1), '#f59e0b');
+      trace(238, 34, (p) => (Math.sin(p * 0.25 + 0.6) > 0 ? 1 : -1), '#a78bfa');
+      trace(328, 30, (p) => ((swVal & 1) ? 1 : -1) + Math.sin(p * 2) * 0.04, '#38bdf8');
+      if (running) wt += 0.045;
+      $('wave-cursor').textContent = `cursor t = ${Math.round(wt * 20) % 2000} ns`;
+      requestAnimationFrame(drawWave);
+    }
+    drawWave();
+
+    // ---------- GDS placeholder ----------
+    const gds = $<HTMLCanvasElement>('gds');
+    const gx = gds.getContext('2d')!;
+    (function drawGds() {
+      gx.fillStyle = '#05090d';
+      gx.fillRect(0, 0, gds.width, gds.height);
+      gx.strokeStyle = 'rgba(94,234,212,.08)';
+      for (let i = 0; i < gds.width; i += 56) {
+        gx.beginPath(); gx.moveTo(i, 0); gx.lineTo(i, gds.height); gx.stroke();
+      }
+      for (let i = 0; i < gds.height; i += 56) {
+        gx.beginPath(); gx.moveTo(0, i); gx.lineTo(gds.width, i); gx.stroke();
+      }
+      const layers = [
+        { c: 'rgba(45,212,191,.75)', n: 26 },
+        { c: 'rgba(245,158,11,.65)', n: 20 },
+        { c: 'rgba(167,139,250,.6)', n: 16 },
+        { c: 'rgba(56,189,248,.55)', n: 12 },
+      ];
+      let seed = 42;
+      const rand = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      // Die outline + core
+      gx.strokeStyle = 'rgba(94,234,212,.8)';
+      gx.lineWidth = 3;
+      gx.strokeRect(90, 50, gds.width - 180, gds.height - 100);
+      gx.strokeStyle = 'rgba(245,158,11,.7)';
+      gx.strokeRect(190, 110, gds.width - 380, gds.height - 220);
+      for (const layer of layers) {
+        gx.fillStyle = layer.c;
+        for (let i = 0; i < layer.n; i++) {
+          const w = 40 + rand() * 180;
+          const h = 14 + rand() * 54;
+          const x = 210 + rand() * (gds.width - 420 - w);
+          const y = 130 + rand() * (gds.height - 260 - h);
+          gx.fillRect(x, y, w, h);
+        }
+      }
+      // IO pads
+      gx.fillStyle = 'rgba(226,232,240,.9)';
+      for (let i = 0; i < 18; i++) {
+        const x = 120 + i * ((gds.width - 240) / 17);
+        gx.fillRect(x - 14, 58, 28, 20);
+        gx.fillRect(x - 14, gds.height - 78, 28, 20);
+      }
+      gx.fillStyle = '#5eead4';
+      gx.font = '24px monospace';
+      gx.fillText('DIE · core · IO ring · metal layers (placeholder)', 110, 40);
+    })();
+
+    // ---------- Init ----------
+    renderBoard();
+    renderMemory();
+    const wanted = new URLSearchParams(location.search).get('example');
+    loadExample(wanted ?? EXAMPLES[0].id);
+    stepOnce(4096);
+  </script>
+</BaseLayout>

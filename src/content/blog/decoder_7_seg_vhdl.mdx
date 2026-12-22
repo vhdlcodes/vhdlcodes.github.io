@@ -1,0 +1,66 @@
+---
+title: "7-seg decoder VHDL"
+description: "Simple 7-segment decoder in VHDL for common-anode and common-cathode displays."
+pubDate: 2018-09-18
+author: "Prasad Pandit"
+categories: ["VHDL", "FPGA"]
+tags: ["seven-segment", "decoder", "archive"]
+archiveNote: "Originally published in 2018. The explanation is preserved; the original interactive applet and gist embed are replaced below with a clean, self-contained decoder. A live, clickable version is planned for the HDL Lab."
+---
+
+Most FPGAs boards have 7-segment displays. These displays are of the following types:
+
+1. **Common anode** — all the anode (+ve) pins of the LEDs are connected to `'1'` in digital design terms. Cathodes (−ve pins) are used to turn LED segments on or off by setting `'0'` or `'1'`.
+2. **Common cathode** — all the cathode (−ve) pins of the LEDs are connected to `'0'`. Anodes (+ve pins) turn segments on or off by setting `'1'` or `'0'`.
+
+Following is the code for a 7-segment decoder. Depending on which board you are using, you will need to set the value of the `COMMON_ANODE` generic:
+
+- `true` for common-anode
+- `false` for common-cathode
+
+Compare the segment patterns with the code below for better understanding. Segments are ordered `g f e d c b a` in the output vector.
+
+## Code
+
+```vhdl
+library ieee;
+use ieee.std_logic_1164.all;
+
+entity seg7_decoder is
+  generic (
+    COMMON_ANODE : boolean := true
+  );
+  port (
+    digit : in  std_logic_vector(3 downto 0);
+    seg   : out std_logic_vector(6 downto 0)  -- g f e d c b a
+  );
+end entity;
+
+architecture rtl of seg7_decoder is
+  signal pattern : std_logic_vector(6 downto 0);
+begin
+  with digit select
+    pattern <=
+      "0111111" when x"0",
+      "0000110" when x"1",
+      "1011011" when x"2",
+      "1001111" when x"3",
+      "1100110" when x"4",
+      "1101101" when x"5",
+      "1111101" when x"6",
+      "0000111" when x"7",
+      "1111111" when x"8",
+      "1101111" when x"9",
+      "1110111" when x"A",
+      "1111100" when x"B",
+      "0111001" when x"C",
+      "1011110" when x"D",
+      "1111001" when x"E",
+      "1110001" when others;  -- F
+
+  -- Common-anode displays light a segment on '0'; invert the pattern.
+  seg <= not pattern when COMMON_ANODE else pattern;
+end architecture;
+```
+
+Original download: [seg7_decoder_vhdl on GitHub](https://github.com/vhdlcodes/seg7_decoder_vhdl).

@@ -1,0 +1,207 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+const fmt = (d: Date) =>
+  `${d.getUTCFullYear()} · ${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+---
+
+<BaseLayout title="vhdlcodes — Prasad Pandit · hardware, verification, simulation">
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <p class="eyebrow">// hardware · verification · simulation</p>
+        <h1>Design a chip.<br />Right here.<br /><span class="grad">RTL to GDSII.</span></h1>
+        <p class="lede">
+          I'm Prasad Pandit — a hardware verification and simulation-acceleration
+          engineer. This site is a bench, not a brochure: write HDL, simulate it on
+          virtual DE1 and Zybo boards, pull IP and protocol modules off the shelf,
+          and take a design all the way to layout — in your browser.
+        </p>
+        <div class="cta">
+          <a class="btn solid" href="/lab/">Open the HDL Lab →</a>
+          <a class="btn" href="/blog/">Read</a>
+          <a class="btn" href="/ips/">IPs &amp; Protocols</a>
+        </div>
+      </div>
+      <div class="scope" aria-label="Live waveform preview">
+        <div class="scope-head"><span>CH1–CH3 · <b>LIVE WAVEFORM</b></span><span>10 ns/div</span></div>
+        <canvas id="scope" width="1120" height="600"></canvas>
+        <div class="legend">
+          <span><i style="background:#2dd4bf"></i>clk</span>
+          <span><i style="background:#f59e0b"></i>data</span>
+          <span><i style="background:#a78bfa"></i>valid</span>
+          <span style="margin-left:auto">t = <span id="scope-t">0</span> ns</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ticker" aria-hidden="true"><div id="tick"></div></div>
+
+    <section class="block reveal" aria-label="Chip design flow">
+      <div class="flow-strip">
+        <div class="flow-stage on"><b>RTL</b><span>VHDL · Verilog · SV</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-stage on"><b>Simulate</b><span>DE1 · Zybo · waveforms</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-stage"><b>Synthesize</b><span>netlist · timing</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-stage"><b>Place &amp; Route</b><span>floorplan · PnR</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-stage"><b>GDSII</b><span>layout viewer</span></div>
+      </div>
+      <p class="flow-note">
+        One bench for the whole flow — FPGA boards today, ASIC layout next.
+        AI agents: start at <a href="/llms.txt">/llms.txt</a>.
+      </p>
+    </section>
+    <style>
+      .flow-strip{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+      .flow-stage{flex:1;min-width:150px;border:1px solid var(--line);border-radius:16px;padding:20px;background:linear-gradient(180deg,var(--panel),var(--panel2));text-align:center}
+      .flow-stage b{display:block;font-family:ui-monospace,monospace;font-size:17px;color:var(--bright);letter-spacing:.06em}
+      .flow-stage span{font-size:13px;color:var(--faint)}
+      .flow-stage.on{border-color:rgba(45,212,191,.55);box-shadow:0 14px 36px rgba(13,148,136,.16)}
+      .flow-stage.on b{color:var(--teal)}
+      .flow-arrow{align-self:center;color:var(--amber);font-size:20px}
+      .flow-note{margin-top:16px;color:var(--faint);font-size:14.5px;text-align:center}
+      .flow-note a{color:var(--teal)}
+    </style>
+
+    <section class="block reveal" id="lab-teaser">
+      <div class="sec-head">
+        <span class="no">01</span><h2>The HDL Lab</h2>
+        <p>Write Verilog, SystemVerilog, or VHDL and simulate it in your browser on a virtual DE1 or Zybo board.</p>
+      </div>
+      <a class="card" href="/lab/">
+        <span class="tag">In-browser · WASM · Virtual boards</span>
+        <h3>Compile. Simulate. Probe.</h3>
+        <p>
+          A bench with virtual Altera DE1 and Xilinx Zybo boards, SRAM/DRAM/flash memory,
+          VGA/HDMI output, a 16×2 LCD, a 64×64 LED matrix, speaker and camera I/O, protocol
+          partners for UART, SPI, QSPI, I2C, and I2S — and a waveform viewer with protocol
+          decode. Every tutorial on this site is meant to run there.
+        </p>
+        <div class="meta"><span>STATUS: PREVIEW BENCH LIVE</span><span>→</span></div>
+      </a>
+    </section>
+
+    <section class="block reveal" id="projects">
+      <div class="sec-head">
+        <span class="no">02</span><h2>Projects</h2>
+        <p>Tools and experiments from the lab bench — accelerators, protocol emulation, and the tutorials that started it all.</p>
+      </div>
+      <div class="cards">
+        <a class="card" href="/projects/#tbengy">
+          <span class="tag">Zynq · Open Source</span>
+          <h3>tbengy</h3>
+          <p>Open simulation acceleration on Zynq — pushing testbench execution onto FPGA fabric, with debug and waveform visibility front and center.</p>
+          <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q37 2 75 30 T150 30 T225 30 T300 30" fill="none" stroke="#f59e0b" stroke-width="2.5" /></svg>
+          <div class="meta"><span>STATUS: OPEN</span><span>→</span></div>
+        </a>
+        <a class="card" href="/projects/#protocol-emulation">
+          <span class="tag">RTL · Protocols</span>
+          <h3>Protocol emulation</h3>
+          <p>A hardware protocol emulator proving UART, SPI, I2C, JTAG, CAN, USB low-speed, and more in RTL — the same protocol models that feed the Lab's virtual partners.</p>
+          <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44 H40 V12 H80 V44 H120 V12 H160 V44 H200 V12 H240 V44 H300" fill="none" stroke="#2dd4bf" stroke-width="2.5" /></svg>
+          <div class="meta"><span>13 PROTOCOLS PROVEN</span><span>→</span></div>
+        </a>
+        <a class="card" href="/blog/">
+          <span class="tag">VHDL · Tutorials</span>
+          <h3>vhdlcodes tutorials</h3>
+          <p>Where this site began: hands-on VHDL examples — clock dividers, seven-segment decoders, and FPGA basics explained from first principles.</p>
+          <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44 H90 V12 H150 V44 H210 V12 H300" fill="none" stroke="#a78bfa" stroke-width="2.5" /></svg>
+          <div class="meta"><span>SINCE 2016</span><span>→</span></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="block reveal" id="writing">
+      <div class="sec-head">
+        <span class="no">03</span><h2>Writing</h2>
+        <p>Notes from the archive, with new essays on verification and simulation on the way.</p>
+      </div>
+      <div class="posts">
+        {posts.map((post) => (
+          <a class="post" href={`/post/${post.id}/`}>
+            <time datetime={post.data.pubDate.toISOString()}>{fmt(post.data.pubDate)}</time>
+            <div>
+              <h3>{post.data.title}</h3>
+              <p>{post.data.description}</p>
+            </div>
+            <span class="arrow">→</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="block reveal" id="about">
+      <div class="about-strip">
+        <div>
+          <p class="eyebrow">// about</p>
+          <h2>Verification engineer, tool builder.</h2>
+          <p>
+            By day I work on simulation acceleration and performance sign-off for large
+            SoCs, with a background in FPGA emulation and prototyping. By night: open
+            tools, protocol hardware, and this site.
+          </p>
+          <p style="margin-top:18px"><a class="btn" href="/about/">More about me →</a></p>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>DV</b><span>UVM / SVA verification</span></div>
+          <div class="stat"><b>EMU</b><span>ZeBu · Palladium prototyping</span></div>
+          <div class="stat"><b>SIM</b><span>Simulation acceleration</span></div>
+          <div class="stat"><b>2016</b><span>vhdlcodes tutorials since</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const items =
+      'SYSTEMVERILOG ▸ UVM ▸ FPGA EMULATION ▸ SIMULATION ACCELERATION ▸ VHDL ▸ TIMING CLOSURE ▸ WAVEFORMS ▸ PROTOCOLS ▸ ';
+    const tick = document.getElementById('tick');
+    if (tick) tick.textContent = items.repeat(4);
+
+    const canvas = document.getElementById('scope') as HTMLCanvasElement | null;
+    const tEl = document.getElementById('scope-t');
+    if (canvas) {
+      const x = canvas.getContext('2d')!;
+      let t = 0;
+      const trace = (y: number, amp: number, fn: (p: number) => number, color: string) => {
+        x.beginPath();
+        for (let i = 0; i <= canvas.width; i += 4) {
+          const yy = y - fn(i / 46 + t) * amp;
+          if (i === 0) x.moveTo(i, yy);
+          else x.lineTo(i, yy);
+        }
+        x.strokeStyle = color;
+        x.lineWidth = 3.4;
+        x.shadowColor = color;
+        x.shadowBlur = 12;
+        x.stroke();
+        x.shadowBlur = 0;
+      };
+      const draw = () => {
+        x.clearRect(0, 0, canvas.width, canvas.height);
+        x.strokeStyle = 'rgba(94,234,212,.10)';
+        x.lineWidth = 1;
+        for (let i = 0; i < canvas.width; i += 56) {
+          x.beginPath(); x.moveTo(i, 0); x.lineTo(i, canvas.height); x.stroke();
+        }
+        for (let i = 0; i < canvas.height; i += 56) {
+          x.beginPath(); x.moveTo(0, i); x.lineTo(canvas.width, i); x.stroke();
+        }
+        trace(130, 52, (p) => (Math.sin(p) > 0 ? 1 : -1), '#2dd4bf');
+        trace(310, 64, (p) => Math.sin(p * 0.55) * Math.cos(p * 0.21), '#f59e0b');
+        trace(490, 46, (p) => (Math.sin(p * 0.5 + 1.4) > 0.25 ? 1 : -1), '#a78bfa');
+        t += 0.035;
+        if (tEl) tEl.textContent = String(Math.round(t * 28.57) % 1000);
+        requestAnimationFrame(draw);
+      };
+      draw();
+    }
+  </script>
+</BaseLayout>

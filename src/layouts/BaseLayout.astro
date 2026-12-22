@@ -1,0 +1,160 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Path used for canonical/OG URL; defaults to current pathname. */
+  canonicalPath?: string;
+  wide?: boolean;
+}
+
+const {
+  title,
+  description = 'vhdlcodes — hardware verification, simulation acceleration, FPGA tutorials, and a live in-browser HDL lab by Prasad Pandit.',
+  canonicalPath,
+  wide = false,
+} = Astro.props;
+
+const site = Astro.site ?? new URL('https://vhdlcodes.com');
+const canonical = new URL(canonicalPath ?? Astro.url.pathname, site);
+const ogImage = new URL('/og.svg', site);
+const path = Astro.url.pathname;
+const nav = [
+  { href: '/', label: 'Home' },
+  { href: '/lab/', label: 'Lab' },
+  { href: '/blog/', label: 'Read' },
+  { href: '/projects/', label: 'Projects' },
+  { href: '/ips/', label: 'IPs & Protocols' },
+  { href: '/about/', label: 'About' },
+  { href: '/search/', label: 'Search' },
+];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': 'https://vhdlcodes.com/#website',
+      url: 'https://vhdlcodes.com/',
+      name: 'vhdlcodes',
+      description:
+        'Design a chip end-to-end in the browser: HDL tutorials, a live simulation lab on virtual DE1/Zybo boards, IP and protocol modules, and an RTL-to-GDSII showcase.',
+      publisher: { '@id': 'https://vhdlcodes.com/#prasad' },
+      inLanguage: 'en',
+    },
+    {
+      '@type': 'Person',
+      '@id': 'https://vhdlcodes.com/#prasad',
+      name: 'Prasad Pandit',
+      url: 'https://vhdlcodes.com/about/',
+      jobTitle: 'Hardware verification and simulation-acceleration engineer',
+      sameAs: ['https://github.com/prasadp4009'],
+      knowsAbout: [
+        'VHDL', 'Verilog', 'SystemVerilog', 'UVM', 'FPGA emulation',
+        'simulation acceleration', 'ASIC design', 'RTL to GDSII',
+      ],
+    },
+    {
+      '@type': 'WebPage',
+      '@id': canonical.toString(),
+      url: canonical.toString(),
+      name: title,
+      description,
+      isPartOf: { '@id': 'https://vhdlcodes.com/#website' },
+      about: { '@id': 'https://vhdlcodes.com/#prasad' },
+    },
+  ],
+};
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" title="vhdlcodes — writing" href="/rss.xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="vhdlcodes" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="theme-color" content="#070b10" />
+    <link rel="alternate" type="text/plain" title="llms.txt — AI agent guide" href="/llms.txt" />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script is:inline>
+      // Dark-first; honour a stored preference without a flash.
+      try {
+        const t = localStorage.getItem('vhdlcodes-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <div class="grid-bg" aria-hidden="true"></div>
+    <header class="site">
+      <div class="nav">
+        <a class="logo" href="/">vhdl<b>codes</b><span>.com</span></a>
+        <nav aria-label="Primary">
+          {nav.map((item) => (
+            <a
+              href={item.href}
+              aria-current={
+                (item.href === '/' ? path === '/' : path.startsWith(item.href)) ? 'page' : undefined
+              }
+            >
+              {item.label}
+            </a>
+          ))}
+          <a href="https://github.com/prasadp4009" rel="noopener">GitHub ↗</a>
+        </nav>
+        <div class="nav-actions">
+          <span class="status"><i></i>SIM RUNNING</span>
+          <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle colour theme">
+            ◐ theme
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class={wide ? undefined : undefined}>
+      <slot />
+    </main>
+    <footer class="site">
+      <div class="foot">
+        <span class="mono">vhdlcodes.com — Prasad Pandit</span>
+        <span>
+          <a href="https://github.com/prasadp4009" rel="noopener">GitHub</a> ·
+          <a href="/contact/">Contact</a> ·
+          <a href="/rss.xml">RSS</a>
+        </span>
+        <span class="mono">$finish;</span>
+      </div>
+    </footer>
+    <script>
+      const btn = document.getElementById('theme-toggle');
+      btn?.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem('vhdlcodes-theme', next);
+        } catch {}
+      });
+      const io = new IntersectionObserver(
+        (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
+        { threshold: 0.1 },
+      );
+      document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+      if (innerHeight > 1400) {
+        document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
+      }
+    </script>
+  </body>
+</html>

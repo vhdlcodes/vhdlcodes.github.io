@@ -1,0 +1,133 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+interface Project {
+  id: string;
+  tag: string;
+  title: string;
+  body: string;
+  meta: string;
+  href: string;
+  stroke: string;
+  path: string;
+}
+
+const boardProjects: Project[] = [
+  {
+    id: 'hdl-lab',
+    tag: 'DE1 · Zybo · In-browser',
+    title: 'HDL Lab',
+    body: 'Compile and simulate Verilog, SystemVerilog, and VHDL in the browser on virtual Altera DE1 and Xilinx Zybo boards — SRAM/DRAM/flash memory, VGA/HDMI, LCD, LED matrix, speaker, camera, UART/SPI/QSPI/I2C/I2S protocol partners, and a waveform viewer with decode. The bench every project below runs on.',
+    meta: 'PREVIEW BENCH LIVE',
+    href: '/lab/',
+    stroke: '#2dd4bf',
+    path: 'M0 44 H40 V12 H80 V44 H120 V12 H160 V44 H200 V12 H240 V44 H300',
+  },
+  {
+    id: 'tbengy',
+    tag: 'Zybo · Zynq · Open Source',
+    title: 'tbengy',
+    body: 'Open simulation acceleration on Zynq: pushing testbench execution onto FPGA fabric while keeping debug and waveform visibility front and center — because acceleration you cannot debug is acceleration you cannot trust. Aligned to the Zybo board in the Lab.',
+    meta: 'OPEN',
+    href: 'https://github.com/prasadp4009',
+    stroke: '#f59e0b',
+    path: 'M0 30 Q37 2 75 30 T150 30 T225 30 T300 30',
+  },
+  {
+    id: 'protocol-emulation',
+    tag: 'DE1 · Zybo · RTL Protocols',
+    title: 'Protocol emulation',
+    body: 'A hardware protocol emulator with 13 proven interfaces in RTL — UART, SPI, I2C, 1-Wire, JTAG, SWD, PS/2, CAN, USB low-speed, WS2812, DMX512, MIDI, and LIN — verified with formal checks and cycle-exact co-simulation. Each module is catalogued under IPs & Protocols and becomes a virtual partner in the Lab.',
+    meta: '13 PROTOCOLS PROVEN',
+    href: '/ips/',
+    stroke: '#a78bfa',
+    path: 'M0 44 H90 V12 H150 V44 H210 V12 H300',
+  },
+  {
+    id: 'tutorials',
+    tag: 'DE1 · VHDL Tutorials',
+    title: 'vhdlcodes tutorials',
+    body: 'Hands-on VHDL examples since 2016 — clock dividers, seven-segment decoders, FPGA basics from first principles, originally written for the Altera DE1. Being rebuilt as runnable Lab exercises so every post can be simulated in place.',
+    meta: 'SINCE 2016',
+    href: '/blog/',
+    stroke: '#34d399',
+    path: 'M0 20 H70 V44 H140 V20 H210 V44 H300',
+  },
+];
+
+const asicProjects: Project[] = [
+  {
+    id: 'rtl-to-gdsii',
+    tag: 'ASIC · Synthesis → Layout',
+    title: 'RTL → GDSII showcase',
+    body: 'Beyond FPGA: take a design from RTL through synthesis, floorplanning, and place-and-route to a viewable GDSII layout — in the browser. The Lab flow strip and GDS viewer panel are structured for these stages now; engines land phase by phase.',
+    meta: 'FLOW STRUCTURED · ENGINES PHASED',
+    href: '/ips/rtl-to-gdsii/',
+    stroke: '#38bdf8',
+    path: 'M0 44 H60 V28 H120 V12 H180 V28 H240 V44 H300',
+  },
+  {
+    id: 'simulation-acceleration',
+    tag: 'SoC · Performance Sign-off',
+    title: 'Simulation acceleration',
+    body: 'Day-job craft: simulation-acceleration methodology and NoC performance sign-off for large SoCs across multiple silicon generations, plus the tooling that keeps verification infrastructure honest. Written about here in general terms; details stay at work.',
+    meta: 'AT META',
+    href: '/about/',
+    stroke: '#f472b6',
+    path: 'M0 12 H75 V44 H150 V12 H225 V44 H300',
+  },
+];
+
+const sections = [
+  {
+    no: '01',
+    title: 'Board-aligned projects',
+    blurb: 'Built for the DE1 and Zybo boards you can run in the Lab.',
+    projects: boardProjects,
+  },
+  {
+    no: '02',
+    title: 'Beyond FPGA — to GDSII',
+    blurb: 'ASIC flow and large-SoC verification: the other end of the bench.',
+    projects: asicProjects,
+  },
+];
+---
+
+<BaseLayout
+  title="Projects — vhdlcodes"
+  description="Projects by Prasad Pandit: an in-browser HDL lab for DE1/Zybo boards, open simulation acceleration on Zynq, protocol emulation in RTL, VHDL tutorials, and an RTL-to-GDSII ASIC showcase."
+>
+  <main class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">// projects</p>
+      <h1>Built on<br /><span class="grad">the bench.</span></h1>
+      <p class="lede">
+        Board projects you can run in the browser, IP and protocol modules off the
+        shelf, and the road from RTL to GDSII.
+      </p>
+    </div>
+    {sections.map((section) => (
+      <section class="block reveal" style="padding-top:40px">
+        <div class="sec-head">
+          <span class="no">{section.no}</span><h2 style="font-size:32px">{section.title}</h2>
+          <p>{section.blurb}</p>
+        </div>
+        <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+          {section.projects.map((p) => (
+            <a class="card" id={p.id} href={p.href}>
+              <span class="tag">{p.tag}</span>
+              <h3>{p.title}</h3>
+              <p>{p.body}</p>
+              <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true">
+                <path d={p.path} fill="none" stroke={p.stroke} stroke-width="2.5" />
+              </svg>
+              <div class="meta"><span>{p.meta}</span><span>→</span></div>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
+    <div style="height:84px"></div>
+  </main>
+</BaseLayout>
