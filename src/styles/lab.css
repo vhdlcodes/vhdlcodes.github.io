@@ -71,7 +71,7 @@ canvas.wave{width:100%;height:190px;display:block;background:#05090d}
 }
 
 /* Material system: liquid-glass instrument panels over OLED-black bench,
-   neomorphic controls, emissive glow on active instruments/terminal. */
+   neumorphic controls, emissive glow on active instruments/terminal. */
 .lab-page{--lline:rgba(255,255,255,.10)}
 .panel{background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.015) 46%,rgba(255,255,255,.03)),rgba(8,10,13,.78);
   border:1px solid rgba(255,255,255,.10);border-top-color:rgba(255,255,255,.24);border-radius:22px;
@@ -107,4 +107,40 @@ canvas.vga,canvas.wave,.matrix{border-radius:0 0 22px 22px}
 .lcd{box-shadow:inset 0 0 24px rgba(0,0,0,.3),0 0 26px rgba(157,179,60,.28)}
 @media (prefers-reduced-transparency:reduce){
   .panel,.periph{backdrop-filter:none;-webkit-backdrop-filter:none;background:#0a0c0f}
+}
+
+
+/* GLASSMORPHISM bench (Dec 22): frosted instrument panes over ambient
+   glow; editor/terminal/monitor interiors stay opaque OLED black for
+   contrast; PCB stays dark realistic inside the glass bench. */
+.lab-page{position:relative}
+.panel,.periph{
+  background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04) 44%,rgba(255,255,255,.07)),rgba(10,15,20,.46);
+  border:1px solid rgba(255,255,255,.17);border-top-color:rgba(255,255,255,.40);
+  backdrop-filter:blur(20px) saturate(185%);-webkit-backdrop-filter:blur(20px) saturate(185%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),inset 0 -22px 38px rgba(255,255,255,.025),0 28px 64px rgba(0,0,0,.62)}
+.panel-head{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.02));
+  border-bottom:1px solid rgba(255,255,255,.12)}
+.lab-btn,.lab-select,.ex,.mem-tab,.tab{
+  background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.04)),rgba(10,15,20,.40);
+  border-color:rgba(255,255,255,.17);border-top-color:rgba(255,255,255,.38);
+  backdrop-filter:blur(12px) saturate(175%);-webkit-backdrop-filter:blur(12px) saturate(175%)}
+.lab-btn.run{background:linear-gradient(92deg,rgba(13,148,136,.94),rgba(2,132,199,.94))}
+.lab-select{background-color:rgba(10,15,20,.72)}
+.board-wrap{background:
+  radial-gradient(70% 55% at 12% 0%,rgba(45,212,191,.20),transparent 62%),
+  radial-gradient(65% 55% at 92% 100%,rgba(124,58,237,.20),transparent 62%),
+  linear-gradient(150deg,rgba(255,255,255,.09),rgba(255,255,255,.02) 46%),rgba(5,7,9,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,255,255,.06)}
+.port-status,.port-chip{
+  background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(10,15,20,.44);
+  border-color:rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.36);
+  backdrop-filter:blur(12px) saturate(175%);-webkit-backdrop-filter:blur(12px) saturate(175%)}
+@media(max-width:900px){
+  .panel,.periph{backdrop-filter:blur(13px) saturate(165%);-webkit-backdrop-filter:blur(13px) saturate(165%)}
+  .lab-btn,.lab-select,.ex,.mem-tab,.tab,.port-status,.port-chip{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .panel,.periph,.lab-btn,.lab-select,.ex,.mem-tab,.tab,.port-status,.port-chip,.board-wrap{
+    backdrop-filter:none;-webkit-backdrop-filter:none;background:#0a0c0f}
 }

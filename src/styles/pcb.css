@@ -1,5 +1,5 @@
 /* Virtual board = dark realistic PCB artwork (src/lab/pcb.ts) on a glass bench.
-   Material system: OLED-black base, liquid-glass panels, dark neomorphic
+   Material system: OLED-black base, liquid-glass panels, dark neumorphic
    controls, emissive glow only on truly active elements (lit LEDs,
    connected ports, running chip). The PCB art itself is never glassified. */
 .board-wrap{padding:18px;background:
@@ -24,7 +24,7 @@
 .pcb-rgb .rgb-lens{filter:drop-shadow(0 0 10px rgba(244,114,182,.8));animation:pcb-rgb-pulse 2.6s ease-in-out infinite alternate}
 @keyframes pcb-rgb-pulse{from{opacity:.75}to{opacity:1}}
 
-/* Neomorphic slide switches: soft extruded actuator, inset track */
+/* Neumorphic slide switches: soft extruded actuator, inset track */
 .pcb-sw{cursor:pointer;outline:none}
 .pcb-sw .sw-body{transition:stroke .15s}
 .pcb-sw .sw-act{fill:#aeb4bc;filter:drop-shadow(2px 3px 3px rgba(0,0,0,.65)) drop-shadow(-1px -1px 1px rgba(255,255,255,.28));transition:transform .18s ease,fill .18s ease,filter .18s ease}
@@ -52,7 +52,7 @@
 .pcb-port.connected .eth-led{fill:#4ade80;filter:drop-shadow(0 0 6px rgba(74,222,128,.95))}
 .pcb-port.connected .eth-led.amber{fill:#fbbf24;filter:drop-shadow(0 0 6px rgba(251,191,36,.95))}
 
-/* Port status + instrument chips under the board (liquid glass + neomorphism) */
+/* Port status + instrument chips under the board (liquid glass + neumorphism) */
 .port-status{margin-top:14px;font-family:ui-monospace,monospace;font-size:12.5px;line-height:1.7;color:#9fb3c0;
   background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));
   border:1px solid rgba(255,255,255,.09);border-top-color:rgba(255,255,255,.22);
