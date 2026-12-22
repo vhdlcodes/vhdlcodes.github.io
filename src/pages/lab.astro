@@ -78,7 +78,12 @@ const boardOptions = Object.values(BOARDS);
       </section>
 
       <section class="panel panel-vga" aria-label="VGA HDMI output" data-instrument-panel="monitor">
-        <div class="panel-head"><span><b>03</b> · VGA / HDMI out</span><span>640×480</span></div>
+        <div class="panel-head"><span><b>03</b> · VGA / HDMI out</span><span id="vga-mode-label">console tee · 80×25</span></div>
+        <div class="vga-bar" role="group" aria-label="Monitor mode">
+          <button class="vga-mode on" id="vga-mode-console" type="button" aria-pressed="true">Console tee</button>
+          <button class="vga-mode" id="vga-mode-bars" type="button" aria-pressed="false">Colour bars</button>
+          <span class="vga-bar-note">same session as the terminal</span>
+        </div>
         <canvas class="vga" id="vga" width="720" height="500"></canvas>
         <div class="media-row">
           <div class="media" data-instrument-panel="speaker"><h4>Speaker · AUD / I2S</h4><div class="bars" id="bars"></div></div>
@@ -86,24 +91,28 @@ const boardOptions = Object.values(BOARDS);
         </div>
       </section>
 
-      <section class="panel panel-term" aria-label="Protocols" data-instrument-panel="terminal">
-        <div class="panel-head"><span><b>04</b> · Terminal &amp; protocols</span><span>UART · SPI · QSPI · I2C · I2S</span></div>
+      <section class="panel panel-term" aria-label="Terminal and protocols" data-instrument-panel="terminal">
+        <div class="panel-head"><span><b>04</b> · Terminal &amp; protocols</span><span id="transport-label">UART · 115200 8N1</span></div>
         <div style="padding:18px">
-          <div class="term" id="uart-term">
-            <div class="dim">UART0 · 115200 8N1 — type below, design echoes upper-case</div>
-            <div><span class="tx">TX ▸</span> "hello lab\r\n"</div>
-            <div><span class="rx">RX ◂</span> HELLO LAB</div>
+          <div class="transport-bar" role="group" aria-label="Console transport cable">
+            <span class="transport-cap">Cable</span>
+            <button class="transport-chip on" type="button" data-transport="uart" aria-pressed="true">PROG UART</button>
+            <button class="transport-chip" type="button" data-transport="ethernet" aria-pressed="false" disabled>Ethernet telnet</button>
+            <button class="transport-chip" type="button" data-transport="ps2" aria-pressed="false" disabled>PS/2 keyboard</button>
+            <span class="transport-status" id="transport-status" role="status">live over UART</span>
           </div>
-          <form class="term-input" id="uart-form">
-            <input id="uart-input" type="text" placeholder="type to send to the design…" autocomplete="off" aria-label="UART input" />
-            <button class="lab-btn" type="submit">Send</button>
-          </form>
+          <div class="term-wrap">
+            <div class="term term-screen" id="term-screen" aria-live="polite" aria-label="Board terminal. Click and type help."></div>
+            <input class="term-hidden" id="term-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type into the board terminal" />
+          </div>
+          <div class="term-hint">Click the terminal and type <b>help</b> — same session on the VGA monitor. Demo firmware; WASM engine in Lab v1.</div>
           <div class="proto-log">
             <div><b>SPI</b> CS↓ MOSI <span class="addr">0x9F</span> MISO EF 40 18 <span class="dim">· flash JEDEC ID</span></div>
             <div><b>QSPI</b> CMD 0x6B · addr <span class="addr">0x001000</span> · 256 B read</div>
             <div><b>I2C</b> START <span class="addr">0x50</span> W <span class="ack">ACK</span> 0x00 <span class="ack">ACK</span> DE AD BE EF STOP <span class="dim">· EEPROM</span></div>
             <div><b>I2C</b> START <span class="addr">0x48</span> R <span class="ack">ACK</span> 0x19 0x80 <span class="dim">· temp sensor 25.5°C</span></div>
             <div><b>I2S</b> BCLK 3.072 MHz · WS 48 kHz · 24-bit stereo → speaker</div>
+            <div id="ps2-log" hidden><b>PS/2</b> <span class="dim">scancodes:</span> <span id="ps2-codes"></span></div>
           </div>
         </div>
       </section>
@@ -115,6 +124,18 @@ const boardOptions = Object.values(BOARDS);
           <div>clock&nbsp;&nbsp;&nbsp;&nbsp;scaled for viewing</div>
           <div>share&nbsp;&nbsp;&nbsp;&nbsp;code + board state in URL (planned)</div>
           <div>flow&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;RTL → emulate → GDSII showcase</div>
+        </div>
+        <div class="net-pane">
+          <h4>Virtual LAN · Ethernet</h4>
+          <div class="net-status" id="net-status" role="status">link down — click the GbE port on the PCB to plug in Ethernet</div>
+          <div class="net-btns">
+            <button class="lab-btn" id="btn-telnet" type="button" disabled>Connect telnet</button>
+            <button class="lab-btn" id="btn-board-web" type="button" disabled>Open board.local</button>
+          </div>
+          <div class="board-web" id="board-web" hidden>
+            <div class="board-web-bar">http://board.local/ <span>served by the emulated board</span></div>
+            <div class="board-web-body" id="board-web-body"></div>
+          </div>
         </div>
       </section>
 
@@ -244,6 +265,8 @@ const boardOptions = Object.values(BOARDS);
     import { renderBoardPcb } from '../lab/pcb';
     import { SparseMemory, seedDemoMemory } from '../lab/memory';
     import { highlightHdl, languageForFile, type HdlLanguage } from '../lab/highlight';
+    import { ConsoleBus, type TransportId } from '../lab/console-bus';
+    import { BenchShell, type BenchIO } from '../lab/bench-shell';
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const engine = new DemoEngine();
@@ -251,6 +274,13 @@ const boardOptions = Object.values(BOARDS);
     let swVal = 0;
     let keyVal = 0;
     const connectedInstruments = new Set<string>();
+    let connectedPortLabels: string[] = [];
+    let ledOverrideMask = 0;
+    let ledOverrideVal = 0;
+    let lastEngineLed = 0;
+    let hexOverride: string | null = null;
+    let vgaMode: 'console' | 'bars' = 'console';
+    let vgaBanner = '';
     let running = true;
     let cycles = 0;
     let curMem = 0;
@@ -371,6 +401,7 @@ const boardOptions = Object.values(BOARDS);
             names.push(el.dataset.portLabel ?? '');
           }
         });
+        connectedPortLabels = names;
         document.querySelectorAll('[data-instrument-panel]').forEach((panel) => {
           panel.classList.toggle(
             'instrument-live',
@@ -389,6 +420,7 @@ const boardOptions = Object.values(BOARDS);
         const on = el.classList.toggle('connected');
         el.setAttribute('aria-pressed', String(on));
         sync();
+        onPortToggle(el.dataset.instrument ?? '', el.dataset.portLabel ?? '', on);
       };
       ports.forEach((el) => {
         el.addEventListener('click', () => toggle(el));
@@ -529,11 +561,15 @@ const boardOptions = Object.values(BOARDS);
       board = BOARDS[(e.target as HTMLSelectElement).value] ?? BOARDS[DEFAULT_BOARD];
       renderBoard();
       renderMemory();
+      initBench();
       loadExample(currentExample.id);
     });
     function resetSim() {
       engine.reset();
       cycles = 0;
+      ledOverrideMask = 0;
+      ledOverrideVal = 0;
+      hexOverride = null;
     }
     const runBtn = $<HTMLButtonElement>('btn-run');
     runBtn.addEventListener('click', () => {
@@ -544,47 +580,278 @@ const boardOptions = Object.values(BOARDS);
     $('btn-reset').addEventListener('click', resetSim);
     $('btn-step').addEventListener('click', () => stepOnce(1024));
 
-    // ---------- UART ----------
-    $('uart-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = $<HTMLInputElement>('uart-input');
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = '';
-      const term = $('uart-term');
-      if (!connectedInstruments.has('terminal')) {
-        const warn = document.createElement('div');
-        warn.innerHTML = '<span class="tx">⚠</span> UART not connected — click the UART port on the board to plug in the terminal.';
-        term.appendChild(warn);
-        term.scrollTop = term.scrollHeight;
-        return;
+    // ---------- Interactive bench: ConsoleBus + demo firmware ----------
+    const bus = new ConsoleBus();
+    let shell: BenchShell;
+    const termScreen = $('term-screen');
+    const termInput = $<HTMLInputElement>('term-input');
+    let lastBlockedNote = 0;
+
+    const benchIO: BenchIO = {
+      get boardId() { return board.id; },
+      get boardName() { return board.name; },
+      get chip() { return board.chip; },
+      get ledCount() { return board.leds; },
+      get ledPrefix() { return board.ledPrefix; },
+      get keyPrefix() { return board.keyPrefix; },
+      get switchCount() { return board.switches; },
+      get hasHex() { return board.sevenSegDigits > 0; },
+      getSwitches: () => swVal,
+      getButtons: () => keyVal,
+      getLeds: () => (lastEngineLed & ~ledOverrideMask) | ledOverrideVal,
+      setLed: (i, mode) => {
+        if (i < 0 || i >= board.leds) return null;
+        const cur = (benchIO.getLeds() >> i) & 1;
+        const next = mode === 'toggle' ? !cur : mode === 'on';
+        ledOverrideMask |= 1 << i;
+        ledOverrideVal = next ? ledOverrideVal | (1 << i) : ledOverrideVal & ~(1 << i);
+        paintLeds();
+        return next;
+      },
+      ledAuto: () => { ledOverrideMask = 0; ledOverrideVal = 0; paintLeds(); },
+      setHex: (v) => {
+        hexOverride = v;
+        paintHex();
+        return board.sevenSegDigits > 0;
+      },
+      setVga: (mode, message) => setVgaMode(mode, message),
+      connectedPorts: () => connectedPortLabels,
+      resetBoard: () => resetSim(),
+      openBoardWeb: (html) => showBoardWeb(html),
+    };
+    shell = new BenchShell(bus, benchIO);
+    bus.onInput((text) => shell.handleInput(text, bus.inputTransport ?? 'uart'));
+
+    function paintLeds() {
+      const led = benchIO.getLeds();
+      for (let i = 0; i < board.leds; i++) {
+        document.getElementById(`led${i}`)?.classList.toggle('on', !!((led >> i) & 1));
       }
-      const tx = document.createElement('div');
-      tx.innerHTML = `<span class="tx">TX ▸</span> `;
-      tx.append(document.createTextNode(JSON.stringify(text)));
-      term.appendChild(tx);
-      engine.uartSend(new TextEncoder().encode(text));
-      const res = engine.step(0, { SW: swVal, KEY: keyVal });
-      const rx = document.createElement('div');
-      rx.innerHTML = `<span class="rx">RX ◂</span> `;
-      rx.append(document.createTextNode(new TextDecoder().decode(res.uartTx)));
-      term.appendChild(rx);
-      term.scrollTop = term.scrollHeight;
+    }
+    function paintHex() {
+      if (!hexOverride) return;
+      const digits = hexOverride.padStart(2, '0');
+      const h0 = document.getElementById('hex0');
+      const h1 = document.getElementById('hex1');
+      if (h0) h0.textContent = digits[digits.length - 1];
+      if (h1) h1.textContent = digits[digits.length - 2] ?? '0';
+    }
+
+    // Terminal view: renders the same ConsoleBus buffer the VGA tees.
+    const ANSI_CLASS: Record<string, string> = {
+      '31': 'ansi-red', '32': 'ansi-green', '33': 'ansi-amber', '34': 'ansi-blue',
+      '35': 'ansi-violet', '36': 'ansi-cyan', '37': 'ansi-dim',
+    };
+    function renderTerminal() {
+      const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      termScreen.innerHTML = bus.scrollback().map((line) =>
+        '<div class="term-line">' + (line.length
+          ? line.map((r) => `<span class="${ANSI_CLASS[r.color] ?? ''}${r.bold ? ' ansi-bold' : ''}">${escHtml(r.text)}</span>`).join('')
+          : '&nbsp;') + '</div>',
+      ).join('') + '<span class="term-cursor" aria-hidden="true"></span>';
+      termScreen.scrollTop = termScreen.scrollHeight;
+    }
+    bus.attach({ onUpdate: renderTerminal });
+
+    function transportName(t: TransportId | null): string {
+      return t === 'uart' ? 'UART · 115200 8N1'
+        : t === 'ethernet' ? 'Ethernet telnet · 192.168.7.10:23'
+        : t === 'ps2' ? 'PS/2 keyboard'
+        : 'no cable';
+    }
+    function syncTransportUI() {
+      document.querySelectorAll<HTMLButtonElement>('.transport-chip').forEach((chip) => {
+        const t = chip.dataset.transport as TransportId;
+        const plugged = bus.plugged.has(t);
+        chip.disabled = !plugged;
+        chip.classList.toggle('on', bus.inputTransport === t);
+        chip.setAttribute('aria-pressed', String(bus.inputTransport === t));
+        chip.title = plugged ? `Type over ${transportName(t)}` : 'Plug this cable in on the PCB first';
+      });
+      $('transport-label').textContent = transportName(bus.inputTransport);
+      $('transport-status').textContent = bus.inputTransport
+        ? `live over ${bus.inputTransport === 'ethernet' ? 'Ethernet telnet' : bus.inputTransport.toUpperCase()}`
+        : 'no cable — plug PROG UART or connect telnet';
+      $('transport-status').classList.toggle('dead', !bus.inputTransport);
+      const ethUp = shell.lan.up;
+      $<HTMLButtonElement>('btn-telnet').disabled = !ethUp;
+      $<HTMLButtonElement>('btn-telnet').textContent =
+        bus.inputTransport === 'ethernet' ? 'Disconnect telnet' : 'Connect telnet';
+      $<HTMLButtonElement>('btn-board-web').disabled = !ethUp;
+      $('net-status').innerHTML = ethUp
+        ? `link up · DHCP <b>${shell.lan.ip}</b> · gateway ${shell.lan.gateway}<br>board.local · telnet ${shell.lan.telnetActive ? 'connected' : 'listening :23'}`
+        : 'link down — click the GbE port on the PCB to plug in Ethernet';
+    }
+    function setTransport(t: TransportId | null) {
+      if (t && !bus.plugged.has(t)) return;
+      const prev = bus.inputTransport;
+      bus.setInputTransport(t);
+      if (t === 'ethernet' && prev !== 'ethernet') shell.telnetConnect();
+      if (prev === 'ethernet' && t !== 'ethernet' && shell.lan.up) shell.telnetDrop();
+      syncTransportUI();
+    }
+    document.querySelectorAll<HTMLButtonElement>('.transport-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        setTransport(chip.dataset.transport as TransportId);
+        termInput.focus();
+      });
     });
+    $('btn-telnet').addEventListener('click', () => {
+      setTransport(bus.inputTransport === 'ethernet' ? (bus.plugged.has('uart') ? 'uart' : null) : 'ethernet');
+      termInput.focus();
+    });
+    $('btn-board-web').addEventListener('click', () => {
+      if (!shell.lan.up) return;
+      bus.input('curl board.local\r');
+      termInput.focus();
+    });
+    function showBoardWeb(html: string) {
+      $('board-web-body').innerHTML = html;
+      $('board-web').hidden = false;
+    }
+
+    function benchNote(msg: string) {
+      shell.note(msg);
+    }
+    function onPortToggle(instrument: string, label: string, on: boolean) {
+      if (instrument === 'terminal') {
+        if (on) {
+          bus.plugged.add('uart');
+          if (!bus.inputTransport) setTransport('uart');
+          benchNote(`${label} cable plugged in — terminal live over UART.`);
+        } else {
+          bus.plugged.delete('uart');
+          if (bus.inputTransport === 'uart') {
+            if (shell.lan.up) {
+              benchNote('UART cable unplugged — falling back to Ethernet telnet.');
+              setTransport('ethernet');
+            } else {
+              bus.setInputTransport(null);
+              benchNote('UART cable unplugged — terminal input is dead. Plug PROG UART back in, or plug GbE and connect telnet.');
+            }
+          } else benchNote(`${label} cable unplugged.`);
+        }
+      } else if (instrument === 'network') {
+        if (on) {
+          bus.plugged.add('ethernet');
+          shell.linkUp();
+        } else {
+          bus.plugged.delete('ethernet');
+          const wasTransport = bus.inputTransport === 'ethernet';
+          shell.linkDown();
+          $('board-web').hidden = true;
+          if (wasTransport) {
+            if (bus.plugged.has('uart')) setTransport('uart');
+            else { bus.setInputTransport(null); benchNote('no cable left — plug PROG UART or GbE.'); }
+          }
+        }
+      } else if (instrument === 'keyboard') {
+        if (on) {
+          bus.plugged.add('ps2');
+          $('ps2-log').hidden = false;
+          benchNote('PS/2 keyboard plugged in — select the PS/2 cable above to type through it.');
+        } else {
+          bus.plugged.delete('ps2');
+          if (bus.inputTransport === 'ps2') setTransport(bus.plugged.has('uart') ? 'uart' : null);
+          benchNote('PS/2 keyboard unplugged.');
+        }
+      }
+      syncTransportUI();
+    }
+
+    // Terminal keyboard: focus discipline — keys go to the board only
+    // while the terminal input is focused; the editor is separate.
+    termScreen.addEventListener('click', () => termInput.focus());
+    termInput.addEventListener('focus', () => termScreen.classList.add('focused'));
+    termInput.addEventListener('blur', () => termScreen.classList.remove('focused'));
+    const PS2_CODES: Record<string, string> = {
+      Enter: '5A', Backspace: '66', ' ': '29', ArrowUp: 'E0 75', ArrowDown: 'E0 72',
+    };
+    termInput.addEventListener('keydown', (e) => {
+      let seq: string | null = null;
+      if (e.ctrlKey && (e.key === 'c' || e.key === 'C')) seq = '\x03';
+      else if (e.ctrlKey && (e.key === 'l' || e.key === 'L')) seq = '\x0c';
+      else if (e.key === 'Enter') seq = '\r';
+      else if (e.key === 'Backspace') seq = '\x7f';
+      else if (e.key === 'ArrowUp') seq = '\x1b[A';
+      else if (e.key === 'ArrowDown') seq = '\x1b[B';
+      else if (e.key.length === 1 && !e.metaKey && !e.altKey) seq = e.key;
+      if (seq === null) return;
+      e.preventDefault();
+      if (bus.inputTransport === 'ps2') {
+        const code = PS2_CODES[e.key] ?? e.key.toUpperCase().charCodeAt(0).toString(16).toUpperCase().padStart(2, '0');
+        const el = $('ps2-codes');
+        el.textContent = (el.textContent + ' ' + code).trim().split(' ').slice(-14).join(' ');
+      }
+      if (!bus.input(seq)) {
+        const now = Date.now();
+        if (now - lastBlockedNote > 1500) {
+          lastBlockedNote = now;
+          benchNote('no cable — keystrokes go nowhere. Plug PROG UART on the PCB, or plug GbE and connect telnet.');
+        }
+        syncTransportUI();
+      }
+    });
+
+    // VGA monitor mode (console tee default; bars = design output).
+    function setVgaMode(mode: 'console' | 'bars', message?: string) {
+      vgaMode = mode;
+      if (message !== undefined) vgaBanner = message;
+      $('vga-mode-console').classList.toggle('on', mode === 'console');
+      $('vga-mode-bars').classList.toggle('on', mode === 'bars');
+      $('vga-mode-console').setAttribute('aria-pressed', String(mode === 'console'));
+      $('vga-mode-bars').setAttribute('aria-pressed', String(mode === 'bars'));
+      $('vga-mode-label').textContent = mode === 'console' ? 'console tee · 80×25' : 'design output · 640×480';
+    }
+    $('vga-mode-console').addEventListener('click', () => setVgaMode('console'));
+    $('vga-mode-bars').addEventListener('click', () => setVgaMode('bars'));
+
+    function initBench() {
+      ledOverrideMask = 0;
+      ledOverrideVal = 0;
+      hexOverride = null;
+      vgaBanner = '';
+      setVgaMode('console');
+      bus.plugged.clear();
+      bus.plugged.add('uart');
+      bus.setInputTransport('uart');
+      shell = new BenchShell(bus, benchIO);
+      bus.onInput((text) => shell.handleInput(text, bus.inputTransport ?? 'uart'));
+      $('board-web').hidden = true;
+      $('ps2-log').hidden = true;
+      $('ps2-codes').textContent = '';
+      bus.clear();
+      shell.boot();
+      syncTransportUI();
+    }
+
+    // Test/debug hook: same state the UI renders, no pixel guessing.
+    (window as unknown as { __bench: unknown }).__bench = {
+      bus,
+      get shell() { return shell; },
+      terminalText: () => bus.text(),
+      vgaText: () => bus.vgaText(),
+      transport: () => bus.inputTransport,
+      plugged: () => [...bus.plugged],
+      lan: () => ({ ...shell.lan }),
+      leds: () => benchIO.getLeds(),
+      vgaMode: () => vgaMode,
+    };
 
     // ---------- Simulation tick ----------
     function stepOnce(n: number) {
       const res = engine.step(n, { SW: swVal, KEY: keyVal });
       cycles += n;
-      const led = Number(res.outputs.LEDR ?? 0);
-      for (let i = 0; i < board.leds; i++) {
-        document.getElementById(`led${i}`)?.classList.toggle('on', !!((led >> i) & 1));
+      lastEngineLed = Number(res.outputs.LEDR ?? 0);
+      paintLeds();
+      if (hexOverride) paintHex();
+      else {
+        const hex = Number(res.outputs.HEX ?? 0).toString(16).toUpperCase().padStart(2, '0');
+        const h0 = document.getElementById('hex0');
+        const h1 = document.getElementById('hex1');
+        if (h0) h0.textContent = hex[1];
+        if (h1) h1.textContent = hex[0];
       }
-      const hex = Number(res.outputs.HEX ?? 0).toString(16).toUpperCase().padStart(2, '0');
-      const h0 = document.getElementById('hex0');
-      const h1 = document.getElementById('hex1');
-      if (h0) h0.textContent = hex[1];
-      if (h1) h1.textContent = hex[0];
       $('stat-cycles').textContent = cycles.toLocaleString();
       $('stat-time').textContent = `${Math.round(res.timeNs).toLocaleString()} ns`;
       $('lcd-count').textContent = String((cycles >> 8) & 0xffff).padStart(4, '0');
@@ -603,6 +870,40 @@ const boardOptions = Object.values(BOARDS);
     const vga = $<HTMLCanvasElement>('vga');
     const vx = vga.getContext('2d')!;
     let vt = 0;
+    const VGA_COLORS: Record<string, string> = {
+      '31': '#ff6b6b', '32': '#5eeaa0', '33': '#ffb02e', '34': '#4fc3ff',
+      '35': '#c792ff', '36': '#2ee6c8', '37': '#8aa5b4',
+    };
+    function drawVgaConsole() {
+      const cw = vga.width / 80;
+      const chh = vga.height / 25;
+      vx.fillStyle = '#01030a';
+      vx.fillRect(0, 0, vga.width, vga.height);
+      vx.font = `600 ${Math.floor(chh * 0.78)}px ui-monospace, Menlo, Consolas, monospace`;
+      vx.textBaseline = 'middle';
+      bus.vgaLines().forEach((line, row) => {
+        let col = 0;
+        for (const run of line) {
+          vx.fillStyle = VGA_COLORS[run.color] ?? '#c9f7ec';
+          vx.shadowColor = vx.fillStyle as string;
+          vx.shadowBlur = run.bold ? 7 : 3;
+          for (const ch of run.text) {
+            vx.fillText(ch, col * cw + 1, row * chh + chh / 2);
+            col++;
+          }
+        }
+      });
+      vx.shadowBlur = 0;
+      // Blinking block cursor at the console cursor position.
+      if (Math.floor(performance.now() / 530) % 2 === 0) {
+        const col = Math.min(79, bus.cursorCol());
+        vx.fillStyle = 'rgba(46,230,200,.85)';
+        vx.fillRect(col * cw, 24 * chh + chh - 4, cw, 3);
+      }
+      // Scanlines for the CRT feel.
+      vx.fillStyle = 'rgba(0,0,0,.16)';
+      for (let y = 0; y < vga.height; y += 3) vx.fillRect(0, y, vga.width, 1);
+    }
     function drawVGA() {
       if (!connectedInstruments.has('monitor')) {
         vx.fillStyle = '#000';
@@ -610,6 +911,11 @@ const boardOptions = Object.values(BOARDS);
         vx.fillStyle = '#5b7484';
         vx.font = '20px monospace';
         vx.fillText('monitor not connected — click HDMI/VGA port', 70, vga.height / 2);
+        requestAnimationFrame(drawVGA);
+        return;
+      }
+      if (vgaMode === 'console') {
+        drawVgaConsole();
         requestAnimationFrame(drawVGA);
         return;
       }
@@ -631,7 +937,7 @@ const boardOptions = Object.values(BOARDS);
       vx.fill();
       vx.fillStyle = '#0f172a';
       vx.font = 'bold 24px monospace';
-      vx.fillText(board.family === 'xilinx' ? 'ZYBO' : 'DE1', bx + 14, by + 40);
+      vx.fillText(vgaBanner || (board.family === 'xilinx' ? 'ZYBO' : 'DE1'), bx + 14, by + 40);
       vt += 0.016;
       requestAnimationFrame(drawVGA);
     }
@@ -776,6 +1082,7 @@ const boardOptions = Object.values(BOARDS);
       renderBoard();
       renderMemory();
     }
+    initBench();
     loadExample(params.get('example') ?? EXAMPLES[0].id);
     stepOnce(4096);
   </script>
