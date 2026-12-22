@@ -54,8 +54,13 @@ const boardOptions = Object.values(BOARDS);
     <div class="examples" id="examples" aria-label="Examples"></div>
 
     <div class="bench">
+      <section class="panel panel-board" aria-label="Virtual board">
+        <div class="panel-head"><span><b>01</b> · Virtual board — click ports to plug in instruments</span><span id="engine-label">demo engine</span></div>
+        <div class="board-wrap"><div class="board" id="board"></div><div class="port-status" id="port-status" role="status"></div></div>
+      </section>
+
       <section class="panel panel-editor" aria-label="Source editor">
-        <div class="panel-head"><span><b>01</b> · Source</span><span id="editor-file">clock_divider.vhd</span></div>
+        <div class="panel-head"><span><b>02</b> · Source</span><span id="editor-file">clock_divider.vhd</span></div>
         <div class="tabs" id="editor-tabs"></div>
         <div class="editor-wrap">
           <div class="editor-gutter" aria-hidden="true"><div id="editor-gutter-inner"></div></div>
@@ -70,11 +75,6 @@ const boardOptions = Object.values(BOARDS);
           <div><span class="ok">✓</span> pins mapped · SW · KEY/BTN · LEDR/LD · HEX · VGA · AUD · LCD · UART</div>
           <div><span class="warn">⚠</span> preview bench: demo logic, sim clock scaled for viewing</div>
         </div>
-      </section>
-
-      <section class="panel panel-board" aria-label="Virtual board">
-        <div class="panel-head"><span><b>02</b> · Virtual board — click ports to plug in instruments</span><span id="engine-label">demo engine</span></div>
-        <div class="board-wrap"><div class="board" id="board"></div><div class="port-status" id="port-status" role="status"></div></div>
       </section>
 
       <section class="panel panel-vga" aria-label="VGA HDMI output" data-instrument-panel="monitor">
