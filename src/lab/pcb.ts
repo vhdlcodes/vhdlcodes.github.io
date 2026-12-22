@@ -47,13 +47,13 @@ interface PcbVisual {
 
 const W = 920;
 /* Every board: dark charcoal substrate. Accent = silkscreen ink only. */
-const SUB1 = '#1a1b1e';
-const SUB2 = '#0b0c0e';
+const SUB1 = '#111318';
+const SUB2 = '#040507';
 const EDGE = '#3c4148';
-const SILK = '#e9e7df';
+const SILK = '#f4f1e6';
 const SILK_DIM = 'rgba(233,231,223,.58)';
-const TRACE = '#394147';
-const COPPER = '#8a6d3b';
+const TRACE = '#31424e';
+const COPPER = '#d29a3f';
 
 const CONN_W: Record<ConnectorType, number> = {
   hdmi: 104, 'usb-c': 76, 'usb-micro': 74, 'usb-a': 92, ethernet: 118,
@@ -84,7 +84,7 @@ const INSTRUMENT_NAME: Record<string, string> = {
 
 const VISUALS: Record<string, PcbVisual> = {
   de1: {
-    h: 730, accent: '#7dd3fc', led: '#f87171',
+    h: 730, accent: '#38c8ff', led: '#f87171',
     title: 'DE1', subtitle: 'CYCLONE II STARTER BOARD', rev: 'REV 2.0 · VIRTUAL LAB',
     chip: { x: 330, y: 330, s: 190, pkg: 'bga' },
     connectors: [
@@ -113,7 +113,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 560, swX: 72, swY: 622, keyX: 620, keyY: 622, hexX: 560, hexY: 104 },
   },
   de1soc: {
-    h: 730, accent: '#7dd3fc', led: '#f87171',
+    h: 730, accent: '#38c8ff', led: '#f87171',
     title: 'DE1-SoC', subtitle: 'CYCLONE V SoC · ARM HPS', rev: 'REV F · VIRTUAL LAB',
     chip: { x: 330, y: 330, s: 190, pkg: 'bga' },
     connectors: [
@@ -141,7 +141,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 560, swX: 72, swY: 622, keyX: 620, keyY: 622, hexX: 470, hexY: 104 },
   },
   zybo20: {
-    h: 690, accent: '#f5b544', led: '#4ade80',
+    h: 690, accent: '#ffb02e', led: '#4ade80',
     title: 'ZYBO Z7-20', subtitle: 'ZYNQ-7000 · ARM + FPGA', rev: 'REV B · VIRTUAL LAB',
     chip: { x: 360, y: 320, s: 190, pkg: 'bga' },
     connectors: [
@@ -172,7 +172,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 448, swX: 72, swY: 576, keyX: 360, keyY: 576, hexX: 0, hexY: 0 },
   },
   zybo10: {
-    h: 690, accent: '#f5b544', led: '#4ade80',
+    h: 690, accent: '#ffb02e', led: '#4ade80',
     title: 'ZYBO Z7-10', subtitle: 'ZYNQ-7000 · ARM + FPGA', rev: 'REV B · VIRTUAL LAB',
     chip: { x: 360, y: 320, s: 190, pkg: 'bga' },
     connectors: [
@@ -203,7 +203,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 448, swX: 72, swY: 576, keyX: 360, keyY: 576, hexX: 0, hexY: 0 },
   },
   zybo: {
-    h: 690, accent: '#f5b544', led: '#4ade80',
+    h: 690, accent: '#ffb02e', led: '#4ade80',
     title: 'ZYBO', subtitle: 'ZYNQ-7000 · ORIGINAL', rev: 'VIRTUAL LAB',
     chip: { x: 360, y: 320, s: 190, pkg: 'bga' },
     connectors: [
@@ -233,7 +233,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 448, swX: 72, swY: 576, keyX: 360, keyY: 576, hexX: 0, hexY: 0 },
   },
   artya7: {
-    h: 690, accent: '#f87171', led: '#4ade80',
+    h: 690, accent: '#ff5a5a', led: '#4ade80',
     title: 'ARTY A7-100T', subtitle: 'ARTIX-7 · XC7A100T', rev: 'REV E · VIRTUAL LAB',
     chip: { x: 400, y: 320, s: 190, pkg: 'bga' },
     connectors: [
@@ -260,7 +260,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 448, swX: 72, swY: 576, keyX: 620, keyY: 576, hexX: 0, hexY: 0 },
   },
   icebreaker: {
-    h: 610, accent: '#2dd4bf', led: '#4ade80',
+    h: 610, accent: '#14e0c8', led: '#4ade80',
     title: 'iCEBreaker', subtitle: 'iCE40 UP5K · OPEN HARDWARE', rev: 'V1.0E · VIRTUAL LAB',
     chip: { x: 420, y: 300, s: 158, pkg: 'qfp' },
     connectors: [
@@ -305,7 +305,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 470, swX: 72, swY: 540, keyX: 470, keyY: 540, hexX: 0, hexY: 0 },
   },
   tangnano9k: {
-    h: 560, accent: '#fb7185', led: '#93c5fd',
+    h: 560, accent: '#ff5c8a', led: '#93c5fd',
     title: 'TANG NANO 9K', subtitle: 'GW1NR-9 · LITTLEBEE', rev: 'VIRTUAL LAB',
     chip: { x: 420, y: 270, s: 152, pkg: 'qfp' },
     connectors: [
@@ -325,7 +325,7 @@ const VISUALS: Record<string, PcbVisual> = {
     rows: { ledX: 56, ledY: 360, swX: 72, swY: 420, keyX: 680, keyY: 360, hexX: 0, hexY: 0, rgbX: 616 },
   },
   tangnano20k: {
-    h: 560, accent: '#fb7185', led: '#93c5fd',
+    h: 560, accent: '#ff5c8a', led: '#93c5fd',
     title: 'TANG NANO 20K', subtitle: 'GW2AR-18 · ARORA', rev: 'VIRTUAL LAB',
     chip: { x: 420, y: 270, s: 152, pkg: 'qfp' },
     connectors: [

@@ -153,6 +153,29 @@ const jsonLd = {
         { threshold: 0.1 },
       );
       document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+      // Static code blocks: language label + copy button chrome.
+      document.querySelectorAll('pre.astro-code').forEach((pre) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'codeblock';
+        const head = document.createElement('div');
+        head.className = 'codeblock-head';
+        const lang = document.createElement('span');
+        lang.textContent = pre.getAttribute('data-language') || 'code';
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'code-copy';
+        copy.textContent = 'Copy';
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(pre.textContent ?? '');
+            copy.textContent = 'Copied ✓';
+          } catch { copy.textContent = 'Copy failed'; }
+          setTimeout(() => { copy.textContent = 'Copy'; }, 1600);
+        });
+        head.append(lang, copy);
+        pre.replaceWith(wrap);
+        wrap.append(head, pre);
+      });
       if (innerHeight > 1400) {
         document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
       }

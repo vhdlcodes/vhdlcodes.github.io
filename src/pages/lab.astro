@@ -15,44 +15,56 @@ const boardOptions = Object.values(BOARDS);
   <div class="lab-page">
     <div class="lab-hero">
       <p class="eyebrow">// hdl lab · preview bench</p>
-      <h1>Write HDL. Run the board.<br /><span class="grad">Probe everything.</span></h1>
+      <h1>Write HDL. Run the board. <span class="grad">Probe everything.</span></h1>
       <p class="lede">
-        A chip-design bench in your browser: emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards — no physical board to program — the emulation is the showcase. Memory,
-        displays, protocols, and waveforms — structured for the full flow from RTL
-        to GDSII. This preview runs demo logic; the WASM simulation engine lands next.
+        Emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards in your browser —
+        no physical board to program; the emulation is the showcase. Preview bench:
+        demo logic today, WASM simulation engine next.
       </p>
-      <div class="lab-controls">
+    </div>
+
+    <div class="controlbar" role="toolbar" aria-label="Bench controls">
+      <label class="ctl"><span>Board</span>
         <select class="lab-select" id="board-select" aria-label="Select board">
           {boardOptions.map((b) => (
-            <option value={b.id} selected={b.id === DEFAULT_BOARD}>Board: {b.name}</option>
+            <option value={b.id} selected={b.id === DEFAULT_BOARD}>{b.name}</option>
           ))}
         </select>
+      </label>
+      <label class="ctl"><span>Example</span>
+        <select class="lab-select" id="example-select" aria-label="Select example"></select>
+      </label>
+      <label class="ctl"><span>Engine</span>
         <select class="lab-select" id="engine-select" aria-label="Select engine">
-          <option value="demo">Engine: Demo (JS preview)</option>
-          <option value="icarus" disabled>Engine: Verilog — Icarus WASM (Lab v1)</option>
-          <option value="ghdl" disabled>Engine: VHDL — GHDL WASM (Lab v2)</option>
+          <option value="demo">Demo (JS preview)</option>
+          <option value="icarus" disabled>Verilog — Icarus WASM (Lab v1)</option>
+          <option value="ghdl" disabled>VHDL — GHDL WASM (Lab v2)</option>
         </select>
+      </label>
+      <div class="ctl-btns">
         <button class="lab-btn warn" id="btn-reset" type="button">⟲ Reset</button>
         <button class="lab-btn" id="btn-step" type="button">Step ⏭</button>
         <button class="lab-btn run" id="btn-run" type="button">⏸ Pause</button>
       </div>
+      <div class="ctl-status">
+        <span id="sim-state">● running · clock scaled</span>
+        <span class="ctl-stats"><span id="stat-cycles">0</span> cycles · <span id="stat-time">0 ns</span></span>
+      </div>
     </div>
+    <div class="examples" id="examples" aria-label="Examples"></div>
 
-    <div class="shelf" role="list" aria-label="Peripherals">
-      <button class="periph on" type="button"><div class="ico">▦</div><b id="shelf-board">Zybo Z7-20</b><span id="shelf-board-sub">SW · BTN · LD · RGB</span></button>
-      <button class="periph on" type="button"><div class="ico">▤</div><b>Memory</b><span>SRAM · DRAM · Flash</span></button>
-      <button class="periph on" type="button"><div class="ico">▭</div><b>LCD 16×2</b><span>HD44780 · 4/8-bit</span></button>
-      <button class="periph on" type="button"><div class="ico">▩</div><b>LED Matrix 64×64</b><span>HUB75 · RGB</span></button>
-      <button class="periph on" type="button"><div class="ico">▣</div><b>VGA / HDMI</b><span>640×480 canvas</span></button>
-      <button class="periph" type="button"><div class="ico">♪</div><b>Speaker</b><span>WebAudio · I2S</span></button>
-      <button class="periph" type="button"><div class="ico">◎</div><b>Camera In</b><span>getUserMedia</span></button>
-    </div>
-
-    <div class="lab">
-      <section class="panel" aria-label="Source editor">
+    <div class="bench">
+      <section class="panel panel-editor" aria-label="Source editor">
         <div class="panel-head"><span><b>01</b> · Source</span><span id="editor-file">clock_divider.vhd</span></div>
         <div class="tabs" id="editor-tabs"></div>
-        <textarea class="editor" id="editor" spellcheck="false" aria-label="HDL source editor"></textarea>
+        <div class="editor-wrap">
+          <div class="editor-gutter" aria-hidden="true"><div id="editor-gutter-inner"></div></div>
+          <div class="editor-main">
+            <div class="editor-lineband" id="editor-lineband" aria-hidden="true"></div>
+            <pre class="editor-hl" aria-hidden="true"><code id="editor-hl"></code></pre>
+            <textarea class="editor" id="editor" spellcheck="false" aria-label="HDL source editor" wrap="off"></textarea>
+          </div>
+        </div>
         <div class="console" id="console">
           <div><span class="ok">✓</span> elaborated · top = clock_divider · 0 errors (demo)</div>
           <div><span class="ok">✓</span> pins mapped · SW · KEY/BTN · LEDR/LD · HEX · VGA · AUD · LCD · UART</div>
@@ -60,50 +72,22 @@ const boardOptions = Object.values(BOARDS);
         </div>
       </section>
 
-      <section class="panel" aria-label="Virtual board">
-        <div class="panel-head"><span><b>02</b> · Virtual board</span><span id="sim-state">● running · clock scaled</span></div>
+      <section class="panel panel-board" aria-label="Virtual board">
+        <div class="panel-head"><span><b>02</b> · Virtual board — click ports to plug in instruments</span><span id="engine-label">demo engine</span></div>
         <div class="board-wrap"><div class="board" id="board"></div><div class="port-status" id="port-status" role="status"></div></div>
       </section>
 
-      <div class="rightcol">
-        <section class="panel" aria-label="VGA HDMI output" data-instrument-panel="monitor">
-          <div class="panel-head"><span><b>03</b> · VGA / HDMI out</span><span>640×480</span></div>
-          <canvas class="vga" id="vga" width="720" height="500"></canvas>
-        </section>
-        <section class="panel" aria-label="Audio and camera">
-          <div class="media-row">
-            <div class="media" data-instrument-panel="speaker"><h4>Speaker · AUD / I2S</h4><div class="bars" id="bars"></div></div>
-            <div class="media" data-instrument-panel="camera"><h4>Camera in</h4><div class="cam">live pixels → design</div></div>
-          </div>
-        </section>
-        <section class="panel" aria-label="Run statistics">
-          <div class="panel-head"><span><b>04</b> · Run stats</span><span id="engine-label">demo engine</span></div>
-          <div class="console" style="border-top:none">
-            <div>cycles&nbsp;&nbsp;&nbsp;<span class="ok" id="stat-cycles">0</span></div>
-            <div>sim time&nbsp;<span class="ok" id="stat-time">0 ns</span> (scaled)</div>
-            <div>engine&nbsp;&nbsp;&nbsp;<span id="stat-engine">JS demo · WASM in Lab v1</span></div>
-            <div>share&nbsp;&nbsp;&nbsp;&nbsp;code + board state in URL (planned)</div>
-          </div>
-        </section>
-      </div>
-
-      <section class="panel" aria-label="LCD">
-        <div class="panel-head"><span><b>05</b> · LCD 16×2</span><span>HD44780</span></div>
-        <div style="padding:20px">
-          <div class="lcd">vhdlcodes LAB<br />COUNT = <span id="lcd-count">0000</span></div>
-          <div class="console" style="border:none;padding:14px 2px 0">
-            <div>RS/E/D[7:0] · 4-bit mode · busy-flag modelled</div>
-          </div>
+      <section class="panel panel-vga" aria-label="VGA HDMI output" data-instrument-panel="monitor">
+        <div class="panel-head"><span><b>03</b> · VGA / HDMI out</span><span>640×480</span></div>
+        <canvas class="vga" id="vga" width="720" height="500"></canvas>
+        <div class="media-row">
+          <div class="media" data-instrument-panel="speaker"><h4>Speaker · AUD / I2S</h4><div class="bars" id="bars"></div></div>
+          <div class="media" data-instrument-panel="camera"><h4>Camera in</h4><div class="cam">live pixels → design</div></div>
         </div>
       </section>
 
-      <section class="panel" aria-label="LED matrix">
-        <div class="panel-head"><span><b>06</b> · LED matrix 64×64</span><span>HUB75 RGB</span></div>
-        <div style="padding:20px"><canvas class="matrix" id="matrix" width="512" height="512"></canvas></div>
-      </section>
-
-      <section class="panel" aria-label="Protocols" data-instrument-panel="terminal">
-        <div class="panel-head"><span><b>07</b> · Protocols</span><span>UART · SPI · QSPI · I2C · I2S</span></div>
+      <section class="panel panel-term" aria-label="Protocols" data-instrument-panel="terminal">
+        <div class="panel-head"><span><b>04</b> · Terminal &amp; protocols</span><span>UART · SPI · QSPI · I2C · I2S</span></div>
         <div style="padding:18px">
           <div class="term" id="uart-term">
             <div class="dim">UART0 · 115200 8N1 — type below, design echoes upper-case</div>
@@ -124,8 +108,67 @@ const boardOptions = Object.values(BOARDS);
         </div>
       </section>
 
-      <section class="panel wave-panel" aria-label="Memory">
-        <div class="panel-head"><span><b>08</b> · Memory — SRAM · DRAM · Flash</span><span id="mem-board-label">memory map</span></div>
+      <section class="panel panel-stats" aria-label="Run statistics">
+        <div class="panel-head"><span><b>05</b> · Run stats</span><span>demo</span></div>
+        <div class="console" style="border-top:none">
+          <div>engine&nbsp;&nbsp;&nbsp;<span id="stat-engine">JS demo · WASM in Lab v1</span></div>
+          <div>clock&nbsp;&nbsp;&nbsp;&nbsp;scaled for viewing</div>
+          <div>share&nbsp;&nbsp;&nbsp;&nbsp;code + board state in URL (planned)</div>
+          <div>flow&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;RTL → emulate → GDSII showcase</div>
+        </div>
+      </section>
+
+      <section class="panel panel-wave" aria-label="Waveform viewer">
+        <div class="panel-head"><span><b>06</b> · Waveform viewer</span><span>VCD · zoom · cursors · export</span></div>
+        <canvas class="wave" id="wave" width="2400" height="380"></canvas>
+        <div class="decode">
+          <span style="color:#ffb454;border-color:rgba(255,180,84,.5)">UART: 48 45 4C 4C 4F</span>
+          <span style="color:#4fc3ff;border-color:rgba(79,195,255,.5)">I2C: START · 0x50 W · ACK</span>
+          <span style="color:#b78cff;border-color:rgba(183,140,255,.5)">SPI: 0x9F → EF 40 18</span>
+          <span style="color:#5eeaa0;border-color:rgba(94,234,160,.5)">I2S: L/R frames</span>
+        </div>
+        <div class="wave-legend">
+          <span><i style="background:#14e0c8"></i>CLOCK_50</span>
+          <span><i style="background:#ffb02e"></i>count[25]</span>
+          <span><i style="background:#9d6bff"></i>LEDR[0] / LD[0]</span>
+          <span><i style="background:#2fb9ff"></i>SW[0]</span>
+          <span style="margin-left:auto" id="wave-cursor">cursor t = 0 ns</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="shelf-head">
+      <h2>Peripheral shelf</h2>
+      <p>Instruments that plug into the board — toggle to arm, click the matching port on the PCB to connect.</p>
+    </div>
+    <div class="shelf" role="list" aria-label="Peripherals">
+      <button class="periph on" type="button"><div class="ico">▦</div><b id="shelf-board">Zybo Z7-20</b><span id="shelf-board-sub">SW · BTN · LD · RGB</span></button>
+      <button class="periph on" type="button"><div class="ico">▤</div><b>Memory</b><span>SRAM · DRAM · Flash</span></button>
+      <button class="periph on" type="button"><div class="ico">▭</div><b>LCD 16×2</b><span>HD44780 · 4/8-bit</span></button>
+      <button class="periph on" type="button"><div class="ico">▩</div><b>LED Matrix 64×64</b><span>HUB75 · RGB</span></button>
+      <button class="periph on" type="button"><div class="ico">▣</div><b>VGA / HDMI</b><span>640×480 canvas</span></button>
+      <button class="periph" type="button"><div class="ico">♪</div><b>Speaker</b><span>WebAudio · I2S</span></button>
+      <button class="periph" type="button"><div class="ico">◎</div><b>Camera In</b><span>getUserMedia</span></button>
+    </div>
+
+    <div class="bench bench-lower">
+      <section class="panel panel-lcd" aria-label="LCD">
+        <div class="panel-head"><span><b>07</b> · LCD 16×2</span><span>HD44780</span></div>
+        <div style="padding:20px">
+          <div class="lcd">vhdlcodes LAB<br />COUNT = <span id="lcd-count">0000</span></div>
+          <div class="console" style="border:none;padding:14px 2px 0">
+            <div>RS/E/D[7:0] · 4-bit mode · busy-flag modelled</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel panel-matrix" aria-label="LED matrix">
+        <div class="panel-head"><span><b>08</b> · LED matrix 64×64</span><span>HUB75 RGB</span></div>
+        <div style="padding:20px"><canvas class="matrix" id="matrix" width="512" height="512"></canvas></div>
+      </section>
+
+      <section class="panel panel-mem" aria-label="Memory">
+        <div class="panel-head"><span><b>09</b> · Memory — SRAM · DRAM · Flash</span><span id="mem-board-label">memory map</span></div>
         <div class="mem-tabs" id="mem-tabs"></div>
         <div class="hexdump" id="hexdump"></div>
         <div class="mem-bar">
@@ -133,12 +176,12 @@ const boardOptions = Object.values(BOARDS);
           <button class="lab-btn" type="button" id="mem-dump">⬇ Dump image</button>
           <button class="lab-btn warn" type="button" id="mem-erase">Erase flash</button>
           <span class="watch" id="mem-watch">watch 0x00000010 = DE AD BE EF</span>
-          <span class="mono" style="font-size:12px;color:#7d97a6">sparse functional model · full size addressable · persistence planned</span>
+          <span class="mono" style="font-size:12px;color:#7e97a1">sparse functional model · full size addressable · persistence planned</span>
         </div>
       </section>
 
-      <section class="panel wave-panel" aria-label="ASIC flow">
-        <div class="panel-head"><span><b>09</b> · RTL → GDSII flow</span><span>ASIC stages phased in</span></div>
+      <section class="panel panel-flow" aria-label="ASIC flow">
+        <div class="panel-head"><span><b>10</b> · RTL → GDSII flow</span><span>ASIC stages phased in</span></div>
         <div style="padding:20px">
           <div class="flow-strip lab-flow">
             <div class="flow-stage on"><b>RTL</b><span>editor · demo</span></div>
@@ -162,8 +205,8 @@ const boardOptions = Object.values(BOARDS);
         </div>
       </section>
 
-      <section class="panel wave-panel" aria-label="Processors">
-        <div class="panel-head"><span><b>10</b> · Processors — RISC-V + Linux</span><span>WASM showcase · staged</span></div>
+      <section class="panel panel-proc" aria-label="Processors">
+        <div class="panel-head"><span><b>11</b> · Processors — RISC-V + Linux</span><span>WASM showcase · staged</span></div>
         <div style="padding:18px">
           <div class="term">
             <div class="dim">riscv64 · Linux boot console (demo log — emulator path)</div>
@@ -181,35 +224,16 @@ const boardOptions = Object.values(BOARDS);
           </div>
         </div>
       </section>
-
-      <section class="panel wave-panel" aria-label="Waveform viewer">
-        <div class="panel-head"><span><b>11</b> · Waveform viewer</span><span>VCD · zoom · cursors · export</span></div>
-        <canvas class="wave" id="wave" width="2400" height="380"></canvas>
-        <div class="decode">
-          <span style="color:#fbbf24;border-color:rgba(251,191,36,.5)">UART: 48 45 4C 4C 4F</span>
-          <span style="color:#38bdf8;border-color:rgba(56,189,248,.5)">I2C: START · 0x50 W · ACK</span>
-          <span style="color:#c084fc;border-color:rgba(192,132,252,.5)">SPI: 0x9F → EF 40 18</span>
-          <span style="color:#34d399;border-color:rgba(52,211,153,.5)">I2S: L/R frames</span>
-        </div>
-        <div class="wave-legend">
-          <span><i style="background:#2dd4bf"></i>CLOCK_50</span>
-          <span><i style="background:#f59e0b"></i>count[25]</span>
-          <span><i style="background:#a78bfa"></i>LEDR[0] / LD[0]</span>
-          <span><i style="background:#38bdf8"></i>SW[0]</span>
-          <span style="margin-left:auto" id="wave-cursor">cursor t = 0 ns</span>
-        </div>
-      </section>
     </div>
 
-    <div class="examples" id="examples" aria-label="Examples"></div>
     <style>
-      .lab-flow .flow-stage{background:rgba(10,18,25,.8)}
-      .lab-flow .flow-stage b{color:#dbe7ee}
-      .lab-flow .flow-stage.on b{color:#2dd4bf}
-      .gds-wrap{margin-top:18px;border:1px solid rgba(148,197,216,.16);border-radius:16px;overflow:hidden;background:#05090d}
+      .lab-flow .flow-stage{background:rgba(4,10,18,.85)}
+      .lab-flow .flow-stage b{color:#e8f1f4}
+      .lab-flow .flow-stage.on b{color:#14e0c8}
+      .gds-wrap{margin-top:18px;border:1px solid rgba(120,200,220,.16);border-radius:16px;overflow:hidden;background:#01030a}
       .gds-wrap canvas{width:100%;height:260px;display:block}
-      .gds-note{padding:14px 18px;font-size:14px;color:#8aa5b4;border-top:1px solid rgba(148,197,216,.13)}
-      .gds-note b{color:#5eead4;font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+      .gds-note{padding:14px 18px;font-size:14px;color:#93aeb8;border-top:1px solid rgba(120,200,220,.13)}
+      .gds-note b{color:#2ee6c8;font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
     </style>
   </div>
 
@@ -219,6 +243,7 @@ const boardOptions = Object.values(BOARDS);
     import { DemoEngine } from '../lab/demo-engine';
     import { renderBoardPcb } from '../lab/pcb';
     import { SparseMemory, seedDemoMemory } from '../lab/memory';
+    import { highlightHdl, languageForFile, type HdlLanguage } from '../lab/highlight';
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const engine = new DemoEngine();
@@ -233,6 +258,39 @@ const boardOptions = Object.values(BOARDS);
 
     // ---------- Editor / examples ----------
     const editor = $<HTMLTextAreaElement>('editor');
+    const editorHl = $('editor-hl');
+    const gutterInner = $('editor-gutter-inner');
+    const lineBand = $('editor-lineband');
+    let editorLang: HdlLanguage = 'vhdl';
+    const LINE_H = 13.5 * 1.72;
+    function refreshEditor() {
+      const text = editor.value;
+      editorHl.innerHTML = highlightHdl(text, editorLang, editor.selectionStart ?? -1);
+      const lines = text.split('\n').length;
+      gutterInner.innerHTML = Array.from({ length: lines }, (_, i) => `<div>${i + 1}</div>`).join('');
+      syncEditorScroll();
+    }
+    function syncEditorScroll() {
+      const pre = editorHl.parentElement as HTMLElement;
+      pre.scrollTop = editor.scrollTop;
+      pre.scrollLeft = editor.scrollLeft;
+      gutterInner.style.transform = `translateY(${-editor.scrollTop}px)`;
+      const upto = editor.value.slice(0, editor.selectionStart ?? 0);
+      const line = upto.split('\n').length - 1;
+      lineBand.style.transform = `translateY(${18 + line * LINE_H - editor.scrollTop}px)`;
+    }
+    editor.addEventListener('input', refreshEditor);
+    editor.addEventListener('scroll', syncEditorScroll);
+    editor.addEventListener('click', refreshEditor);
+    editor.addEventListener('keyup', refreshEditor);
+    editor.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const a = editor.selectionStart ?? 0;
+        editor.setRangeText('  ', a, editor.selectionEnd ?? a, 'end');
+        refreshEditor();
+      }
+    });
     const tabsEl = $('editor-tabs');
     const examplesEl = $('examples');
     let currentExample = EXAMPLES[0];
@@ -245,6 +303,11 @@ const boardOptions = Object.values(BOARDS);
         ? file.text
         : `// ${ex.label}\n// Example content lands with the WASM engine phase.\n// The bench, board, and peripherals are already wired for it.\n`;
       $('editor-file').textContent = file ? file.name : `${ex.topModule} (planned)`;
+      editorLang = file ? languageForFile(file.name) : 'text';
+      editor.scrollTop = 0; editor.scrollLeft = 0;
+      refreshEditor();
+      const exSel = document.getElementById('example-select') as HTMLSelectElement | null;
+      if (exSel && exSel.value !== ex.id) exSel.value = ex.id;
       tabsEl.innerHTML = '';
       const files = ex.files.length ? ex.files : [{ name: `${ex.topModule} (planned)` }];
       files.forEach((f, i) => {
@@ -270,6 +333,14 @@ const boardOptions = Object.values(BOARDS);
       });
     }
 
+    const exampleSelect = $<HTMLSelectElement>('example-select');
+    EXAMPLES.forEach((ex) => {
+      const opt = document.createElement('option');
+      opt.value = ex.id;
+      opt.textContent = ex.label;
+      exampleSelect.appendChild(opt);
+    });
+    exampleSelect.addEventListener('change', () => loadExample(exampleSelect.value));
     EXAMPLES.forEach((ex) => {
       const b = document.createElement('button');
       b.type = 'button';

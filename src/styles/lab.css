@@ -108,3 +108,98 @@ canvas.vga,canvas.wave,.matrix{border-radius:0 0 22px 22px}
 @media (prefers-reduced-transparency:reduce){
   .panel,.periph{backdrop-filter:none;-webkit-backdrop-filter:none;background:#0a0c0f}
 }
+
+/* ============================================================
+   Build 6 (Prasad Dec 22): richer/darker palette, restructured
+   bench, syntax-highlighted editor overlay.
+   ============================================================ */
+.lab-page{color:#e8f1f4}
+.lab-hero{padding:34px 26px 4px}
+.lab-hero h1{font-size:clamp(30px,3.4vw,44px);margin:10px 0 8px}
+.lab-hero .lede{font-size:16.5px;max-width:900px}
+
+/* Sticky control bar */
+.controlbar{position:sticky;top:57px;z-index:20;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;
+  max-width:1720px;margin:16px auto 0;padding:14px 18px;border-radius:18px;
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.012)),rgba(3,6,12,.88);
+  border:1px solid rgba(255,255,255,.10);border-top-color:rgba(255,255,255,.24);
+  backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 24px 54px rgba(0,0,0,.65)}
+.controlbar .ctl{display:flex;flex-direction:column;gap:5px}
+.controlbar .ctl>span{font-family:ui-monospace,monospace;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#7e97a1}
+.ctl-btns{display:flex;gap:9px}
+.ctl-status{margin-left:auto;display:flex;flex-direction:column;gap:2px;text-align:right;
+  font-family:ui-monospace,monospace;font-size:12.5px;color:#2ee6c8}
+.ctl-stats{color:#93aeb8}
+.examples{padding:14px 16px 2px}
+
+/* Bench grid: board is hero, editor balanced beside it */
+.bench{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;padding:16px;max-width:1720px;margin:auto;align-items:start}
+.panel-editor{grid-column:span 5}
+.panel-board{grid-column:span 7}
+.panel-vga{grid-column:span 4}
+.panel-term{grid-column:span 5}
+.panel-stats{grid-column:span 3}
+.panel-wave{grid-column:span 12}
+.bench-lower .panel-lcd{grid-column:span 4}
+.bench-lower .panel-matrix{grid-column:span 3}
+.bench-lower .panel-mem{grid-column:span 5}
+.bench-lower .panel-flow,.bench-lower .panel-proc{grid-column:span 12}
+.panel{background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 46%,rgba(255,255,255,.026)),rgba(4,8,15,.86)}
+.panel-head{color:#93aeb8}
+.panel-head b{color:#14e0c8}
+canvas.vga{height:230px;border-radius:0}
+.media-row{border-top:1px solid rgba(255,255,255,.08)}
+.shelf-head{max-width:1720px;margin:22px auto 0;padding:0 26px;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+.shelf-head h2{font-size:24px}
+.shelf-head p{color:#7e97a1;font-size:14.5px}
+.shelf{padding-top:12px}
+.periph{padding:13px 10px}
+.periph .ico{font-size:21px;color:#14e0c8}
+
+/* Highlighted editor overlay */
+.editor-wrap{display:flex;background:#01030a;border-top:1px solid rgba(255,255,255,.06)}
+.editor-gutter{flex:0 0 54px;overflow:hidden;padding:18px 0;border-right:1px solid rgba(120,200,220,.12);
+  background:rgba(6,12,20,.65);user-select:none}
+.editor-gutter>div{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.72;
+  text-align:right;padding-right:14px;color:#4d6472;will-change:transform}
+.editor-main{position:relative;flex:1;min-width:0;height:548px;overflow:hidden}
+.editor-lineband{position:absolute;left:0;right:0;top:0;height:23.22px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(20,224,200,.10),rgba(20,224,200,.02) 70%);
+  border-left:2px solid rgba(20,224,200,.65);will-change:transform}
+.editor-hl{position:absolute;inset:0;overflow:hidden;margin:0;padding:18px 20px;pointer-events:none;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.72;tab-size:2;color:#e8f1f4}
+.editor-hl code{font:inherit;white-space:pre;display:block;min-width:max-content}
+textarea.editor{position:absolute;inset:0;width:100%;height:100%;min-height:0;resize:none;
+  padding:18px 20px;background:transparent;color:transparent;caret-color:#2ee6c8;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.72;tab-size:2;
+  white-space:pre;overflow:auto;outline:none;border:none}
+textarea.editor::selection{background:rgba(20,224,200,.28);color:transparent}
+.tok-kw{color:#b78cff}
+.tok-struct{color:#2ee6c8;font-weight:700;text-shadow:0 0 9px rgba(46,230,200,.35)}
+.tok-type{color:#4fc3ff}
+.tok-port{color:#ffd479}
+.tok-number{color:#ffb454}
+.tok-string{color:#5eeaa0}
+.tok-comment{color:#6b7f8c;font-style:italic}
+.tok-op{color:#ff8fa3}
+.tok-attr{color:#4fc3ff;font-style:italic}
+.tok-sys{color:#ff8fa3;font-weight:700}
+.tok-const{color:#ffb454;font-weight:700}
+.tok-ident{color:#e8f1f4}
+.tok-bracket{color:#fff;background:rgba(20,224,200,.32);border-radius:3px;box-shadow:0 0 0 1px rgba(46,230,200,.7)}
+.term{background:#01030a;color:#7df0d8}
+.hexdump .addr{color:#4fc3ff}.hexdump .asc{color:#5eeaa0}
+.proto-log .addr{color:#4fc3ff}
+@media(max-width:1180px){
+  .bench{grid-template-columns:1fr}
+  .panel-editor,.panel-board,.panel-vga,.panel-term,.panel-stats,.panel-wave,
+  .bench-lower .panel-lcd,.bench-lower .panel-matrix,.bench-lower .panel-mem,
+  .bench-lower .panel-flow,.bench-lower .panel-proc{grid-column:auto}
+  .panel-board{order:-1}
+  .editor-main{height:400px}
+  .controlbar{top:0;position:static}
+  .ctl-status{margin-left:0;text-align:left}
+  .shelf{grid-template-columns:repeat(2,1fr)}
+}
+@media (prefers-reduced-transparency:reduce){.controlbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:#04080f}}
