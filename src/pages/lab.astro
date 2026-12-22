@@ -140,20 +140,39 @@ const boardOptions = Object.values(BOARDS);
       </section>
 
       <section class="panel panel-wave" aria-label="Waveform viewer">
-        <div class="panel-head"><span><b>06</b> · Waveform viewer</span><span>VCD · zoom · cursors · export</span></div>
-        <canvas class="wave" id="wave" width="2400" height="380"></canvas>
-        <div class="decode">
-          <span style="color:#ffb454;border-color:rgba(255,180,84,.5)">UART: 48 45 4C 4C 4F</span>
-          <span style="color:#4fc3ff;border-color:rgba(79,195,255,.5)">I2C: START · 0x50 W · ACK</span>
-          <span style="color:#b78cff;border-color:rgba(183,140,255,.5)">SPI: 0x9F → EF 40 18</span>
-          <span style="color:#5eeaa0;border-color:rgba(94,234,160,.5)">I2S: L/R frames</span>
+        <div class="panel-head"><span><b>06</b> · Waveform viewer</span><span>signals · analog step · cursors A/B · demo timebase scaled</span></div>
+        <div class="wave-toolbar" role="toolbar" aria-label="Waveform controls">
+          <button class="wave-tool" id="wave-browser-toggle" type="button" aria-expanded="true">☰ Signals</button>
+          <span class="wave-tool-sep"></span>
+          <button class="wave-tool" id="wave-zoom-out" type="button" title="Zoom out">−</button>
+          <button class="wave-tool" id="wave-zoom-in" type="button" title="Zoom in">+</button>
+          <button class="wave-tool" id="wave-fit" type="button" title="Zoom to fit whole run">Fit</button>
+          <button class="wave-tool on" id="wave-follow" type="button" aria-pressed="true" title="Follow live edge">Follow</button>
+          <span class="wave-tool-sep"></span>
+          <button class="wave-tool on" id="wave-cursor-a" type="button" aria-pressed="true" title="Next click places cursor A">Cursor A</button>
+          <button class="wave-tool" id="wave-cursor-b" type="button" aria-pressed="false" title="Next click places cursor B">Cursor B</button>
+          <span class="wave-readout" id="wave-readout" role="status">A 0 ns · B 0 ns · Δ 0 ns</span>
         </div>
-        <div class="wave-legend">
-          <span><i style="background:#14e0c8"></i>CLOCK_50</span>
-          <span><i style="background:#ffb02e"></i>count[25]</span>
-          <span><i style="background:#9d6bff"></i>LEDR[0] / LD[0]</span>
-          <span><i style="background:#2fb9ff"></i>SW[0]</span>
-          <span style="margin-left:auto" id="wave-cursor">cursor t = 0 ns</span>
+        <div class="wave-body" id="wave-body">
+          <aside class="wave-browser" id="wave-browser" aria-label="Signal browser">
+            <input class="wave-search" id="wave-search" type="search" placeholder="Filter signals… (e.g. count, uart)" aria-label="Filter signals" />
+            <div class="wave-tree" id="wave-tree"></div>
+            <div class="wave-browser-note">Tick to add/remove. Counters &amp; buses can render as analog step — toggle <b>analog</b> on a row.</div>
+          </aside>
+          <div class="wave-main">
+            <div class="wave-rows" id="wave-rows"></div>
+            <canvas class="wave" id="wave" aria-label="Waveform traces"></canvas>
+          </div>
+        </div>
+        <div class="wave-foot">
+          <div id="wave-markers"></div>
+          <div class="decode">
+            <span style="color:#ffb454;border-color:rgba(255,180,84,.5)">UART: 48 45 4C 4C 4F</span>
+            <span style="color:#4fc3ff;border-color:rgba(79,195,255,.5)">I2C: START · 0x50 W · ACK</span>
+            <span style="color:#b78cff;border-color:rgba(183,140,255,.5)">SPI: 0x9F → EF 40 18</span>
+            <span style="color:#5eeaa0;border-color:rgba(94,234,160,.5)">I2S: L/R frames</span>
+            <span class="wave-hint">click = place cursor · drag = pan · wheel = zoom · ←/→ cursor A · ⇧←/→ cursor B · f = fit</span>
+          </div>
         </div>
       </section>
     </div>
@@ -267,6 +286,7 @@ const boardOptions = Object.values(BOARDS);
     import { highlightHdl, languageForFile, type HdlLanguage } from '../lab/highlight';
     import { ConsoleBus, type TransportId } from '../lab/console-bus';
     import { BenchShell, type BenchIO } from '../lab/bench-shell';
+    import { WaveformViewer } from '../lab/waveform';
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const engine = new DemoEngine();
@@ -353,6 +373,7 @@ const boardOptions = Object.values(BOARDS);
       examplesEl.querySelectorAll('.ex').forEach((el) =>
         el.classList.toggle('on', (el as HTMLElement).dataset.id === ex.id),
       );
+      waveViewer?.setExample(ex.id, ex.topModule, board, waveUrlIds);
       engine.compile({ files: ex.files, topModule: ex.topModule, boardId: board.id }).then((r) => {
         $('console').innerHTML = r.diagnostics
           .map(
@@ -567,6 +588,7 @@ const boardOptions = Object.values(BOARDS);
     function resetSim() {
       engine.reset();
       cycles = 0;
+      waveViewer?.resetTime();
       ledOverrideMask = 0;
       ledOverrideVal = 0;
       hexOverride = null;
@@ -973,43 +995,61 @@ const boardOptions = Object.values(BOARDS);
     }
     drawMatrix();
 
-    // ---------- Waveform ----------
-    const wave = $<HTMLCanvasElement>('wave');
-    const wx = wave.getContext('2d')!;
-    let wt = 0;
-    function trace(y: number, amp: number, fn: (p: number) => number, color: string) {
-      wx.beginPath();
-      for (let i = 0; i <= wave.width; i += 5) {
-        const yy = y - fn(i / 54 + wt) * amp;
-        if (i === 0) wx.moveTo(i, yy);
-        else wx.lineTo(i, yy);
-      }
-      wx.strokeStyle = color;
-      wx.lineWidth = 3.4;
-      wx.shadowColor = color;
-      wx.shadowBlur = 10;
-      wx.stroke();
-      wx.shadowBlur = 0;
+    // ---------- Waveform viewer (Surfer-class, src/lab/waveform.ts) ----------
+    const waveUrlIds = (() => {
+      const raw = new URLSearchParams(location.search).get('wave');
+      return raw ? raw.split(',').filter(Boolean) : null;
+    })();
+    const waveViewer = new WaveformViewer({
+      browserEl: $('wave-tree'),
+      rowsEl: $('wave-rows'),
+      canvas: $<HTMLCanvasElement>('wave'),
+      markerEl: $('wave-markers'),
+      readoutEl: $('wave-readout'),
+      getContext: () => ({ sw: swVal, key: keyVal, led: benchIO.getLeds(), cycles }),
+      getTimeNs: () => cycles * 2, // scaled demo timebase: 2 ns per cycle
+      isRunning: () => running,
+    });
+    $('wave-search').addEventListener('input', (e) =>
+      waveViewer.setSearch((e.target as HTMLInputElement).value));
+    $('wave-zoom-in').addEventListener('click', () => waveViewer.zoom(0.6));
+    $('wave-zoom-out').addEventListener('click', () => waveViewer.zoom(1.7));
+    $('wave-fit').addEventListener('click', () => {
+      waveViewer.fit();
+      $('wave-follow').classList.remove('on');
+      $('wave-follow').setAttribute('aria-pressed', 'false');
+    });
+    $('wave-follow').addEventListener('click', () => {
+      const on = !waveViewer.follow;
+      waveViewer.setFollow(on);
+      $('wave-follow').classList.toggle('on', on);
+      $('wave-follow').setAttribute('aria-pressed', String(on));
+    });
+    const setActiveCursor = (which: 'A' | 'B') => {
+      waveViewer.activeCursor = which;
+      $('wave-cursor-a').classList.toggle('on', which === 'A');
+      $('wave-cursor-b').classList.toggle('on', which === 'B');
+      $('wave-cursor-a').setAttribute('aria-pressed', String(which === 'A'));
+      $('wave-cursor-b').setAttribute('aria-pressed', String(which === 'B'));
+    };
+    $('wave-cursor-a').addEventListener('click', () => setActiveCursor('A'));
+    $('wave-cursor-b').addEventListener('click', () => setActiveCursor('B'));
+    $('wave-browser-toggle').addEventListener('click', () => {
+      const body = $('wave-body');
+      const hidden = body.classList.toggle('browser-hidden');
+      $('wave-browser-toggle').setAttribute('aria-expanded', String(!hidden));
+      $('wave-browser-toggle').classList.toggle('on', !hidden);
+    });
+    if (window.innerWidth < 760) {
+      $('wave-body').classList.add('browser-hidden');
+      $('wave-browser-toggle').setAttribute('aria-expanded', 'false');
+      $('wave-browser-toggle').classList.remove('on');
     }
-    function drawWave() {
-      wx.clearRect(0, 0, wave.width, wave.height);
-      wx.strokeStyle = 'rgba(94,234,212,.09)';
-      wx.lineWidth = 1;
-      for (let i = 0; i < wave.width; i += 72) {
-        wx.beginPath();
-        wx.moveTo(i, 0);
-        wx.lineTo(i, wave.height);
-        wx.stroke();
-      }
-      trace(58, 30, (p) => (Math.sin(p) > 0 ? 1 : -1), '#2dd4bf');
-      trace(148, 34, (p) => (Math.sin(p * 0.25) > 0 ? 1 : -1), '#f59e0b');
-      trace(238, 34, (p) => (Math.sin(p * 0.25 + 0.6) > 0 ? 1 : -1), '#a78bfa');
-      trace(328, 30, (p) => ((swVal & 1) ? 1 : -1) + Math.sin(p * 2) * 0.04, '#38bdf8');
-      if (running) wt += 0.045;
-      $('wave-cursor').textContent = `cursor t = ${Math.round(wt * 20) % 2000} ns`;
-      requestAnimationFrame(drawWave);
-    }
-    drawWave();
+    (window as unknown as { __wave: unknown }).__wave = waveViewer;
+    (function waveLoop() {
+      waveViewer.tick();
+      requestAnimationFrame(waveLoop);
+    })();
 
     // ---------- GDS placeholder ----------
     const gds = $<HTMLCanvasElement>('gds');

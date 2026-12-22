@@ -257,3 +257,91 @@ textarea.editor::selection{background:rgba(20,224,200,.28);color:transparent}
 .term-screen::-webkit-scrollbar{width:8px}
 .term-screen::-webkit-scrollbar-thumb{background:rgba(46,230,200,.3);border-radius:8px}
 .term-screen::-webkit-scrollbar-track{background:transparent}
+
+/* ============================================================
+   Build 9: Surfer-class waveform viewer — signal browser,
+   analog-step rows, cursors A/B, zoom/pan.
+   ============================================================ */
+.wave-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;
+  border-bottom:1px solid rgba(255,255,255,.08)}
+.wave-tool{font-family:ui-monospace,monospace;font-size:12px;padding:7px 13px;border-radius:999px;cursor:pointer;
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.012));
+  border:1px solid rgba(255,255,255,.12);color:#93aeb8;
+  box-shadow:4px 5px 12px rgba(0,0,0,.55),-2px -2px 7px rgba(255,255,255,.04)}
+.wave-tool:hover{border-color:rgba(46,230,200,.55);color:#c9f7ec}
+.wave-tool.on{color:#2ee6c8;border-color:rgba(46,230,200,.7);
+  box-shadow:inset 4px 5px 11px rgba(0,0,0,.65),0 0 14px rgba(46,230,200,.3)}
+.wave-tool-sep{width:1px;height:22px;background:rgba(255,255,255,.12)}
+.wave-readout{margin-left:auto;font-family:ui-monospace,monospace;font-size:12.5px;color:#2ee6c8;
+  text-shadow:0 0 9px rgba(46,230,200,.45)}
+.wave-body{display:grid;grid-template-columns:272px 1fr;min-height:0}
+.wave-body.browser-hidden{grid-template-columns:1fr}
+.wave-body.browser-hidden .wave-browser{display:none}
+.wave-browser{border-right:1px solid rgba(255,255,255,.08);padding:12px;display:flex;flex-direction:column;gap:10px;
+  background:rgba(2,6,11,.55)}
+.wave-search{width:100%;background:#01030a;border:1px solid rgba(255,255,255,.14);border-radius:10px;
+  color:#e8f1f4;padding:9px 12px;font-family:ui-monospace,monospace;font-size:12.5px;outline:none}
+.wave-search:focus{border-color:#2ee6c8;box-shadow:0 0 14px rgba(46,230,200,.3)}
+.wave-tree{overflow-y:auto;max-height:448px;scrollbar-width:thin;scrollbar-color:rgba(46,230,200,.35) transparent}
+.wave-group{margin-bottom:10px}
+.wave-group-head{display:flex;align-items:center;gap:6px;padding:4px 2px}
+.wave-group-name{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:11.5px;color:#c9f7ec;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wave-mini{font-family:ui-monospace,monospace;font-size:10.5px;padding:3px 8px;border-radius:7px;cursor:pointer;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#93aeb8}
+.wave-mini:hover{border-color:rgba(46,230,200,.55);color:#c9f7ec}
+.wave-mini.on{color:#2ee6c8;border-color:rgba(46,230,200,.7);box-shadow:inset 3px 4px 8px rgba(0,0,0,.6),0 0 10px rgba(46,230,200,.28)}
+.wave-sig{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 22px;border-radius:8px;cursor:pointer;
+  font-family:ui-monospace,monospace;font-size:12.5px;color:#a7c4d0}
+.wave-sig:hover{background:rgba(46,230,200,.07)}
+.wave-sig.on{color:#e8f1f4;background:rgba(46,230,200,.10)}
+.wave-sig input{accent-color:#14e0c8;width:15px;height:15px;cursor:pointer;flex:none}
+.wave-sig i{width:16px;height:3px;border-radius:2px;flex:none}
+.wave-sig span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wave-sig em{font-style:normal;font-size:10.5px;color:#5b7484}
+.wave-browser-note{font-size:11.5px;line-height:1.6;color:#5b7484}
+.wave-browser-note b{color:#2ee6c8;font-family:ui-monospace,monospace}
+.wave-empty{font-family:ui-monospace,monospace;font-size:12px;color:#5b7484;padding:14px}
+.wave-main{display:grid;grid-template-columns:304px 1fr;min-width:0;background:#02060b}
+.wave-rows{border-right:1px solid rgba(255,255,255,.09);background:rgba(4,10,16,.7)}
+.wave-rowhead{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:6px 10px;
+  border-bottom:1px solid rgba(255,255,255,.07);overflow:hidden}
+.wave-rowhead-top{display:flex;align-items:center;gap:7px;min-width:0}
+.wave-grip{color:#4d6472;cursor:grab;font-size:13px;flex:none}
+.wave-rowname{font-family:ui-monospace,monospace;font-size:13px;font-weight:650;flex:1;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wave-rowval{font-family:ui-monospace,monospace;font-size:12px;color:#e8f1f4;background:rgba(46,230,200,.10);
+  border:1px solid rgba(46,230,200,.30);border-radius:7px;padding:2px 8px;flex:none;
+  max-width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wave-rowctrls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wave-radix{background:#0a0c0f;color:#a7c4d0;border:1px solid rgba(255,255,255,.14);border-radius:7px;
+  font-family:ui-monospace,monospace;font-size:10.5px;padding:3px 4px}
+.wave-color{width:26px;height:20px;padding:0;border:1px solid rgba(255,255,255,.18);border-radius:6px;
+  background:transparent;cursor:pointer}
+.wave-range{display:flex;align-items:center;gap:6px;font-family:ui-monospace,monospace;font-size:11px;color:#5b7484}
+.wave-range-num{width:76px;background:#01030a;border:1px solid rgba(255,255,255,.14);border-radius:7px;
+  color:#e8f1f4;padding:3px 7px;font-family:ui-monospace,monospace;font-size:11px}
+.wave-range-num:disabled{opacity:.4}
+canvas.wave{width:100%;display:block;background:#02060b;border-radius:0;cursor:crosshair;touch-action:none;min-width:0}
+canvas.wave:focus-visible{outline:2px solid rgba(46,230,200,.7);outline-offset:-2px}
+.wave-foot{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:12px 16px;
+  border-top:1px solid rgba(255,255,255,.08)}
+.wave-markers{border-collapse:collapse;font-family:ui-monospace,monospace;font-size:11.5px;color:#a7c4d0}
+.wave-markers th{text-align:left;color:#5b7484;font-weight:600;padding:2px 14px 4px 0;letter-spacing:.08em}
+.wave-markers td{padding:2px 14px 2px 0}
+.wave-foot .decode{padding:0;flex:1;min-width:260px}
+.wave-hint{font-family:ui-monospace,monospace;font-size:11px;color:#5b7484;align-self:center}
+@media(max-width:900px){
+  .wave-body{grid-template-columns:1fr}
+  .wave-browser{border-right:none;border-bottom:1px solid rgba(255,255,255,.08);max-height:300px}
+  .wave-main{grid-template-columns:158px 1fr}
+  .wave-rowhead{padding:5px 7px;gap:4px}
+  .wave-grip,.wave-color,.wave-rowctrls [data-wave-up],.wave-rowctrls [data-wave-down]{display:none}
+  .wave-rowctrls{gap:4px;flex-wrap:nowrap}
+  .wave-rowctrls .wave-mini{padding:3px 6px}
+  .wave-tree{max-height:260px}
+  .wave-rowname{font-size:11.5px}
+  .wave-rowval{max-width:72px;font-size:10.5px;padding:1px 5px}
+  .wave-readout{margin-left:0;width:100%}
+  .wave-range-num{width:46px;padding:3px 4px}
+}
