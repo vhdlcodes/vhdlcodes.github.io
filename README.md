@@ -12,9 +12,16 @@ renders.
 
 ```sh
 npm install
-npm run dev      # local preview
-npm run build    # astro build + Pagefind search index into dist/
-npm run check    # type check
+npm run dev          # local preview
+npm run build        # examples index + astro build + Pagefind into dist/
+npm run check        # astro check (must be 0/0/0)
+npm run test:maker   # circuit solver / Maker unit tests
+npm run test:ai      # AI panel logic tests
+npm run test:rf      # antenna/QAM/noise maths tests
+npm run test:catalog # examples/ catalog drift guard
+npm run test:site    # headless site smoke + screenshots
+npm run test:qa      # full QA: all pages desktop+mobile, interactions, a11y
+npm run perf         # per-page initial KB (gzip) + lazy-pack assertions
 ```
 
 Node 22+. Astro + MDX + sitemap + RSS + Pagefind. Static output only —
@@ -35,6 +42,18 @@ deployable to GitHub Pages via `.github/workflows/deploy.yml`
   models), `examples.ts`.
 - `src/styles/` — Signal Lab design system (`global.css`) + Lab bench
   styles (`lab.css`).
+- `examples/` — **the examples catalog**: one folder per Lab/Maker
+  example (code files + `metadata.json`). Feeds Lab bubbles +
+  searchable list, Home gallery, Learn, and llms.txt. See
+  `examples/README.md` to add/expand examples.
+- `src/wireless/rf.ts` — antenna/bands/noise/QAM teaching maths
+  (exact wavelength/resonance; labelled simplified models for
+  impedance/gain/BER), unit-tested in `tests/rf-tests.ts`.
+- `scripts/test-qa.mjs` — full QA matrix; `scripts/perf-report.mjs`
+  — initial-transfer budget (worst page well under 500 KB gzipped;
+  engine/RISC-V/Pagefind packs lazy-load on user action only).
+  GitHub Pages note: no custom cache headers are possible on Pages;
+  content-hashed `/_astro/*` asset names make its default caching safe.
 
 ## Lab phases
 

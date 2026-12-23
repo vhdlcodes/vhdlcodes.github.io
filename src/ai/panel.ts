@@ -113,7 +113,7 @@ async function generate() {
   setStatus('On-device AI did not respond. The account links below are separate explicit actions.');
 }
 
-export async function initAiPanel() {
+export async function initAiPanel(opts: { open?: boolean } = {}) {
   const toggle = $('ai-toggle');
   const panel = $('ai-panel');
   if (!toggle || !panel) return;
@@ -207,6 +207,11 @@ export async function initAiPanel() {
   // ?code=<url-encoded> or ?example=<name> (example handled by benches).
   const params = new URLSearchParams(location.search);
   const codeParam = params.get('code');
+  if (opts.open && !codeParam) {
+    panel.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    ($('ai-ask') as HTMLTextAreaElement | null)?.focus();
+  }
   if (codeParam) {
     panel.hidden = false;
     showResult(codeParam, 'Loaded from a ?code= link. Review before inserting — links can carry anyone’s code.', 'deep-link');

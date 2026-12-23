@@ -391,7 +391,10 @@ export function initRiscvLinux(root: HTMLElement): void {
         `as needed · cached after first boot · nothing leaves your browser`;
     } catch { /* static fallback text stays */ }
   }
-  void loadManifest();
+  // Perf (build18): manifest loads on boot intent, not page load;
+  // the static size text in the markup covers the powered-off state.
+  btnBoot.addEventListener('pointerenter', () => void loadManifest(), { once: true });
+  btnBoot.addEventListener('focus', () => void loadManifest(), { once: true });
   setState('off', 'powered off — press Boot to start Linux');
   renderViews();
 }

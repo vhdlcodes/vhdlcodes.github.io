@@ -16,14 +16,18 @@
   "name": "vhdlcodes",
   "private": true,
   "scripts": {
-    "build": "astro build && pagefind --site dist",
+    "build": "node scripts/build-examples-index.mjs && astro build && pagefind --site dist",
     "build:astro": "astro build",
     "check": "astro check",
     "dev": "astro dev",
     "preview": "astro preview",
     "test:maker": "tsc tests/maker-tests.ts src/maker/circuit.ts src/maker/controller.ts src/maker/wireless.ts src/maker/bridge.ts src/maker/robot.ts src/maker/examples.ts src/maker/art.ts src/maker/dials.ts --outDir .maker-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .maker-test-build/tests/maker-tests.js",
     "test:ai": "tsc tests/ai-tests.ts src/ai/assistant.ts --outDir .ai-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .ai-test-build/tests/ai-tests.js",
-    "test:site": "node scripts/test-site.mjs"
+    "test:site": "node scripts/test-site.mjs",
+    "test:rf": "tsc tests/rf-tests.ts src/wireless/rf.ts --outDir .rf-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .rf-test-build/tests/rf-tests.js",
+    "test:catalog": "node scripts/build-examples-index.mjs && rm -rf .catalog-build && tsc src/maker/examples.ts src/wireless/rf.ts --outDir .catalog-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node scripts/test-catalog.mjs",
+    "test:qa": "node scripts/test-qa.mjs",
+    "perf": "node scripts/perf-report.mjs"
   },
   "type": "module",
   "version": "0.1.0"

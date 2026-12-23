@@ -232,14 +232,36 @@ const jsonLd = {
       <div id="ai-output" hidden></div>
       <details class="ai-details">
         <summary>Paste a reply back</summary>
-        <textarea id="ai-paste" rows="4" placeholder="Paste the AI reply (code block or circuit JSON)…"></textarea>
+        <textarea id="ai-paste" rows="4" aria-label="Paste the AI reply back" placeholder="Paste the AI reply (code block or circuit JSON)…"></textarea>
         <button id="ai-paste-import" type="button" class="chip-btn">Import pasted code</button>
       </details>
       <p class="ai-note">Generated code runs only in the bench’s sandboxed engines, and only after you insert it and press Build/Run. Real-hardware writes always ask first.</p>
     </section>
     <script>
-      import { initAiPanel } from '../ai/panel';
-      initAiPanel();
+      // Lazy AI panel (build18 perf): the assistant code is a separate
+      // chunk loaded on first intent (hover/focus/click), not on every
+      // page load. ?code= deep links still init immediately.
+      const aiToggle = document.getElementById('ai-toggle');
+      let aiLoading: Promise<void> | null = null;
+      let aiReady = false;
+      const loadAi = (open: boolean) => {
+        if (!aiLoading) {
+          aiLoading = import('../ai/panel')
+            .then((m) => m.initAiPanel({ open }))
+            .then(() => { aiReady = true; });
+        } else if (open && !aiReady) {
+          // Click landed while the chunk was loading: open on arrival.
+          void aiLoading.then(() => {
+            const panel = document.getElementById('ai-panel');
+            if (panel?.hidden) aiToggle?.click();
+          });
+        }
+        return aiLoading;
+      };
+      aiToggle?.addEventListener('pointerenter', () => void loadAi(false), { once: true });
+      aiToggle?.addEventListener('focus', () => void loadAi(false), { once: true });
+      aiToggle?.addEventListener('click', () => { if (!aiLoading) void loadAi(true); });
+      if (new URLSearchParams(location.search).has('code')) void loadAi(false);
     </script>
   </body>
 </html>
