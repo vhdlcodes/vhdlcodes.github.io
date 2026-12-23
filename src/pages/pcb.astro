@@ -132,6 +132,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     .card .meta a{color:#2dd4bf;text-decoration:none}
   </style>
   <script>
+    import { microstripZ0, clearanceViolations } from '../pcb/model';
     interface Pad { id: string; net: string; dx: number; dy: number }
     interface Part { ref: string; label: string; x: number; y: number; w: number; h: number; color: string; pads: Pad[] }
     interface Trace { net: string; layer: 'top' | 'bottom'; pts: [number, number][] }
@@ -312,22 +313,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       status.textContent = 'Board reset to the Maker blink circuit.'; draw();
     });
     (document.getElementById('pcb-drc') as HTMLButtonElement).addEventListener('click', () => {
-      const issues: string[] = [];
-      const segDist = (p: [number, number], a: [number, number], b: [number, number]) => {
-        const vx = b[0] - a[0], vy = b[1] - a[1];
-        const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1)));
-        return Math.hypot(p[0] - (a[0] + t * vx), p[1] - (a[1] + t * vy));
-      };
-      for (const t of traces) {
-        for (const { pad, pos: pp } of allPads()) {
-          if (pad.net === t.net) continue;
-          for (let i = 1; i < t.pts.length; i++) {
-            if (segDist(pp, t.pts[i - 1], t.pts[i]) < 22) {
-              issues.push(`clearance: ${t.net} trace passes within rule distance of ${pad.id} (${pad.net})`);
-            }
-          }
-        }
-      }
+      const issues: string[] = clearanceViolations(traces, allPads().map(({pad,pos})=>({id:pad.id,net:pad.net,pos})));
       for (const net of Object.keys(NET_COLORS)) if (!netDone(net)) issues.push(`unrouted net ${net}`);
       if (!pour) issues.push('ground pour off — return paths will suffer');
       status.textContent = issues.length
@@ -348,12 +334,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       (document.getElementById('imp-w-read') as HTMLElement).textContent = `${w.toFixed(2)} mm`;
       (document.getElementById('imp-h-read') as HTMLElement).textContent = `${h.toFixed(2)} mm`;
       (document.getElementById('imp-t-read') as HTMLElement).textContent = `${Math.round(t * 1000)} µm`;
-      const er = 4.2;
-      const weff = w + (t / Math.PI) * Math.log(4 * Math.E / Math.sqrt((t / h) ** 2 + (1 / Math.PI) / (w / t + 1.1) ** 2));
-      const eeff = (er + 1) / 2 + (er - 1) / 2 / Math.sqrt(1 + 12 * h / weff);
-      const z0 = weff / h <= 1
-        ? 60 / Math.sqrt(eeff) * Math.log(8 * h / weff + weff / (4 * h))
-        : 120 * Math.PI / (Math.sqrt(eeff) * (weff / h + 1.393 + 0.667 * Math.log(weff / h + 1.444)));
+      const z0 = microstripZ0(w, h, t);
       (document.getElementById('imp-out') as HTMLElement).textContent =
         `Z₀ ≈ ${z0.toFixed(1)} Ω` + (Math.abs(z0 - 50) < 5 ? '  ✓ in the 50 Ω window' : z0 > 50 ? '  · widen trace or thin dielectric to approach 50 Ω' : '  · narrow trace or thicken dielectric to approach 50 Ω');
     };

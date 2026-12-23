@@ -107,7 +107,7 @@ export function assemble(source: string): Instr[] {
     const num = (s: string) => Number(s);
     if (op === 'li') { op = 'addi'; rd = parseReg(args[0]); rs1 = 0; imm = num(args[1]); }
     else if (op === 'mv') { op = 'addi'; rd = parseReg(args[0]); rs1 = parseReg(args[1]); imm = 0; }
-    else if (op === 'j') { op = 'jal'; rd = 0; imm = (labels.get(args[0]) ?? 0) - pc; }
+    else if (op === 'j') { op = 'jal'; rd = 0; imm = labels.has(args[0]) ? labels.get(args[0])! - pc : num(args[0]); }
     else if (['add', 'sub', 'and', 'or', 'xor', 'slt'].includes(op)) {
       rd = parseReg(args[0]); rs1 = parseReg(args[1]); rs2 = parseReg(args[2]);
     } else if (['addi', 'andi', 'ori', 'xori', 'slli'].includes(op)) {
@@ -120,10 +120,10 @@ export function assemble(source: string): Instr[] {
       const m = args[1].match(/^(-?\d+)\((\w+)\)$/); imm = Number(m?.[1] ?? 0); rs1 = parseReg(m?.[2] ?? 'x0');
     } else if (['beq', 'bne', 'blt'].includes(op)) {
       rs1 = parseReg(args[0]); rs2 = parseReg(args[1]);
-      imm = (labels.get(args[2]) ?? num(args[2])) - pc;
+      imm = labels.has(args[2]) ? labels.get(args[2])! - pc : num(args[2]); // numeric = byte offset
     } else if (op === 'jal') {
-      if (args.length === 1) { rd = 1; imm = (labels.get(args[0]) ?? 0) - pc; }
-      else { rd = parseReg(args[0]); imm = (labels.get(args[1]) ?? 0) - pc; }
+      if (args.length === 1) { rd = 1; imm = labels.has(args[0]) ? labels.get(args[0])! - pc : num(args[0]); }
+      else { rd = parseReg(args[0]); imm = labels.has(args[1]) ? labels.get(args[1])! - pc : num(args[1]); }
     } else if (op === 'lui') { rd = parseReg(args[0]); imm = num(args[1]); }
     else if (op === 'nop' || op === 'ecall') { /* no operands */ }
     else throw new Error(`unsupported instruction ${op} (subset: ${SUPPORTED.join(' ')})`);

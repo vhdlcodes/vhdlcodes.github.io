@@ -29,7 +29,8 @@
     "test:qa": "node scripts/test-qa.mjs",
     "perf": "node scripts/perf-report.mjs",
     "test:fpga": "tsc tests/fpga-tests.ts src/fpga/fabric.ts --outDir .fpga-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .fpga-test-build/tests/fpga-tests.js",
-    "test:riscv": "tsc tests/riscv-tests.ts src/riscv/cpu.ts --outDir .riscv-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .riscv-test-build/tests/riscv-tests.js"
+    "test:riscv": "tsc tests/riscv-tests.ts src/riscv/cpu.ts --outDir .riscv-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .riscv-test-build/tests/riscv-tests.js",
+    "test:correctness": "tsc tests/correctness-tests.ts src/maker/circuit.ts src/maker/dials.ts src/maker/wireless.ts src/wireless/rf.ts src/fpga/fabric.ts src/riscv/cpu.ts src/lab/waveform.ts src/lab/harness.ts src/pcb/model.ts --outDir .correctness-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .correctness-build/tests/correctness-tests.js"
   },
   "type": "module",
   "version": "0.1.0"
