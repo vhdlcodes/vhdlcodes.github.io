@@ -250,6 +250,9 @@ export function createSim(exampleId: string): FabricSim {
     example, state, inputs, lutOut: {}, outputs: {}, cycles: 0, routes,
     utilization: {
       lutsUsed: example.luts.length,
+      // Denominator is CLB slots (80): each placed LUT occupies one CLB in
+      // this teaching model. Total LUT6 capacity is 2 per CLB = 160
+      // (FABRIC_SPEC.totalLuts); the UI labels both numbers.
       lutsTotal: FABRIC_COLS * FABRIC_ROWS - FABRIC_ROWS * 2,
       ffsUsed: example.luts.filter((l) => l.registered).length,
       bramUsed: 0, dspUsed: example.id === 'fpga-alu' ? 1 : 0,

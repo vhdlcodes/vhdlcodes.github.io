@@ -60,14 +60,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <div class="layer cu">BOTTOM copper — signals</div>
         </div>
         <div class="pcb-controls">
-          <label>Trace width <b id="imp-w-read">0.30 mm</b>
-            <input id="imp-w" type="range" min="0.1" max="1" step="0.02" value="0.3" aria-label="Trace width millimetres" /></label>
+          <label>Trace width <b id="imp-w-read">0.36 mm</b>
+            <input id="imp-w" type="range" min="0.1" max="1" step="0.02" value="0.36" aria-label="Trace width millimetres" /></label>
           <label>Dielectric height <b id="imp-h-read">0.20 mm</b>
             <input id="imp-h" type="range" min="0.05" max="0.6" step="0.01" value="0.2" aria-label="Dielectric height millimetres" /></label>
           <label>Copper thickness <b id="imp-t-read">35 µm (1 oz)</b>
             <input id="imp-t" type="range" min="18" max="70" step="1" value="35" aria-label="Copper thickness micrometres" /></label>
           <p class="mono" id="imp-out" aria-live="polite"></p>
-          <p class="note">Microstrip approximation (FR-4, εr≈4.2). 50 Ω is the RF/USB-class target; wider trace or thinner dielectric lowers impedance.</p>
+          <p class="note">Microstrip approximation (FR-4, εr≈4.2). The defaults (0.36 mm trace over 0.20 mm dielectric, 35 µm copper) give Z₀ ≈ 49.5 Ω by this formula — near, not exactly, the 50 Ω RF/USB-class target. Wider trace or thinner dielectric lowers impedance.</p>
         </div>
       </div>
     </section>
