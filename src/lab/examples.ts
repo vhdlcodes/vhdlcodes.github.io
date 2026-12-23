@@ -6,9 +6,15 @@ export interface LabExample {
   topModule: string;
   files: SourceFile[];
   /** 'real' = compiles + simulates in the browser engine (Lab v1).
-   *  'demo' = JS demo logic, honestly labelled. VHDL is demo until the
-   *  VHDL engine phase — never faked as compiled. */
-  engine: 'real' | 'demo';
+   *  'translated' = curated VHDL example translated to Verilog at
+   *  build time (provenance in docs/vhdl-spike.md + Advanced credits);
+   *  the translated design simulates for real, but edited VHDL is
+   *  refused honestly — user VHDL is never faked as compiled.
+   *  'demo' = JS demo logic, honestly labelled. */
+  engine: 'real' | 'translated' | 'demo';
+  /** Build-time translated Verilog for 'translated' examples. */
+  translatedSource?: string;
+  translatedFile?: string;
 }
 
 const ledCounterVerilog = `// LED counter — real simulation.
@@ -113,9 +119,12 @@ module uart_echo #(
 endmodule
 `;
 
-const clockDividerVhdl = `-- Simple clock divider: blink LEDR0 at 1 Hz
--- from the DE1 50 MHz clock. Try the switches!
--- (VHDL runs on the demo engine until the VHDL engine phase.)
+const clockDividerVhdl = `-- Clock divider (VHDL) — translated example.
+-- This curated VHDL was translated ahead of time and the
+-- translation simulates for real. Editing this VHDL will not
+-- run yet: in-browser VHDL is still in preview.
+-- Bench-scaled tap: LEDR shows count(19 downto 10) so the pattern
+-- moves visibly on the scaled bench clock. Flip SW to XOR the LEDs.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -140,9 +149,163 @@ begin
     end if;
   end process;
 
-  LEDR <= std_logic_vector(count(25 downto 16))
-          xor SW;
+  LEDR <= std_logic_vector(count(19 downto 10)) xor SW;
+  HEX0 <= (others => '1');
 end architecture;
+`;
+
+// Translated at build time from clock_divider.vhd (see docs/vhdl-spike.md).
+const clockDividerTranslated = `module clock_divider
+  (input  CLOCK_50,
+   input  [9:0] SW,
+   input  [3:0] KEY,
+   output [9:0] LEDR,
+   output [6:0] HEX0);
+  reg [25:0] count;
+  wire [25:0] n7;
+  wire [9:0] n10;
+  wire [9:0] n11;
+  localparam [6:0] n12 = 7'b1111111;
+  reg [25:0] n13;
+  assign LEDR = n11; //(module output)
+  assign HEX0 = n12; //(module output)
+  /*# clock_divider.vhd:22:10 */
+  always @*
+    count = n13; // (isignal)
+  initial
+    count = 26'b00000000000000000000000000;
+  /*# clock_divider.vhd:27:22 */
+  assign n7 = count + 26'b00000000000000000000000001;
+  /*# clock_divider.vhd:31:33 */
+  assign n10 = count[19:10]; // extract
+  /*# clock_divider.vhd:31:49 */
+  assign n11 = n10 ^ SW;
+  /*# clock_divider.vhd:26:5 */
+  always @(posedge CLOCK_50)
+    n13 <= n7;
+  initial
+    n13 = 26'b00000000000000000000000000;
+endmodule
+
+`;
+
+const seg7Vhdl = `-- 7-segment decoder (VHDL) — translated example.
+-- This curated VHDL was translated ahead of time and the
+-- translation simulates for real. Editing this VHDL will not
+-- run yet: in-browser VHDL is still in preview.
+-- SW[3:0] selects the hex digit; HEX0 shows it (active-low).
+library ieee;
+use ieee.std_logic_1164.all;
+
+entity seg7_vhdl is
+  port (
+    digit : in  std_logic_vector(3 downto 0);
+    seg   : out std_logic_vector(6 downto 0)
+  );
+end entity;
+
+architecture rtl of seg7_vhdl is
+begin
+  process (digit)
+  begin
+    case digit is
+      when x"0" => seg <= "1000000";
+      when x"1" => seg <= "1111001";
+      when x"2" => seg <= "0100100";
+      when x"3" => seg <= "0110000";
+      when x"4" => seg <= "0011001";
+      when x"5" => seg <= "0010010";
+      when x"6" => seg <= "0000010";
+      when x"7" => seg <= "1111000";
+      when x"8" => seg <= "0000000";
+      when x"9" => seg <= "0010000";
+      when x"A" => seg <= "0001000";
+      when x"B" => seg <= "0000011";
+      when x"C" => seg <= "1000110";
+      when x"D" => seg <= "0100001";
+      when x"E" => seg <= "0000110";
+      when others => seg <= "0001110";
+    end case;
+  end process;
+end architecture;
+`;
+
+// Translated at build time from seg7_vhdl.vhd (see docs/vhdl-spike.md).
+const seg7VhdlTranslated = `module seg7_vhdl
+  (input  [3:0] digit,
+   output [6:0] seg);
+  wire n4;
+  wire n6;
+  wire n8;
+  wire n10;
+  wire n12;
+  wire n14;
+  wire n16;
+  wire n18;
+  wire n20;
+  wire n22;
+  wire n24;
+  wire n26;
+  wire n28;
+  wire n30;
+  wire n32;
+  wire [14:0] n33;
+  reg [6:0] n50;
+  assign seg = n50; //(module output)
+  /*# seg7_vhdl.vhd:21:7 */
+  assign n4 = digit == 4'b0000;
+  /*# seg7_vhdl.vhd:22:7 */
+  assign n6 = digit == 4'b0001;
+  /*# seg7_vhdl.vhd:23:7 */
+  assign n8 = digit == 4'b0010;
+  /*# seg7_vhdl.vhd:24:7 */
+  assign n10 = digit == 4'b0011;
+  /*# seg7_vhdl.vhd:25:7 */
+  assign n12 = digit == 4'b0100;
+  /*# seg7_vhdl.vhd:26:7 */
+  assign n14 = digit == 4'b0101;
+  /*# seg7_vhdl.vhd:27:7 */
+  assign n16 = digit == 4'b0110;
+  /*# seg7_vhdl.vhd:28:7 */
+  assign n18 = digit == 4'b0111;
+  /*# seg7_vhdl.vhd:29:7 */
+  assign n20 = digit == 4'b1000;
+  /*# seg7_vhdl.vhd:30:7 */
+  assign n22 = digit == 4'b1001;
+  /*# seg7_vhdl.vhd:31:7 */
+  assign n24 = digit == 4'b1010;
+  /*# seg7_vhdl.vhd:32:7 */
+  assign n26 = digit == 4'b1011;
+  /*# seg7_vhdl.vhd:33:7 */
+  assign n28 = digit == 4'b1100;
+  /*# seg7_vhdl.vhd:34:7 */
+  assign n30 = digit == 4'b1101;
+  /*# seg7_vhdl.vhd:35:7 */
+  assign n32 = digit == 4'b1110;
+  /*# seg7_vhdl.vhd:20:5 */
+  assign n33 = {n32, n30, n28, n26, n24, n22, n20, n18, n16, n14, n12, n10, n8, n6, n4};
+  /*# seg7_vhdl.vhd:20:5 */
+  always @*
+    case (n33)
+      15'b100000000000000: n50 = 7'b0000110;
+      15'b010000000000000: n50 = 7'b0100001;
+      15'b001000000000000: n50 = 7'b1000110;
+      15'b000100000000000: n50 = 7'b0000011;
+      15'b000010000000000: n50 = 7'b0001000;
+      15'b000001000000000: n50 = 7'b0010000;
+      15'b000000100000000: n50 = 7'b0000000;
+      15'b000000010000000: n50 = 7'b1111000;
+      15'b000000001000000: n50 = 7'b0000010;
+      15'b000000000100000: n50 = 7'b0010010;
+      15'b000000000010000: n50 = 7'b0011001;
+      15'b000000000001000: n50 = 7'b0110000;
+      15'b000000000000100: n50 = 7'b0100100;
+      15'b000000000000010: n50 = 7'b1111001;
+      15'b000000000000001: n50 = 7'b1000000;
+      default: n50 = 7'b0001110;
+    endcase
+endmodule
+
 `;
 
 const seg7Verilog = `// 7-segment decoder: hex digit in, segments out.
@@ -234,10 +397,21 @@ export const EXAMPLES: LabExample[] = [
   },
   {
     id: 'clock-divider',
-    label: 'Clock divider (VHDL) · demo',
+    label: 'Clock divider (VHDL) · translated example',
     topModule: 'clock_divider',
-    engine: 'demo',
+    engine: 'translated',
     files: [{ name: 'clock_divider.vhd', language: 'vhdl', text: clockDividerVhdl }],
+    translatedSource: clockDividerTranslated,
+    translatedFile: 'clock_divider.translated.v',
+  },
+  {
+    id: 'seg7-vhdl',
+    label: '7-seg decoder (VHDL) · translated example',
+    topModule: 'seg7_vhdl',
+    engine: 'translated',
+    files: [{ name: 'seg7_vhdl.vhd', language: 'vhdl', text: seg7Vhdl }],
+    translatedSource: seg7VhdlTranslated,
+    translatedFile: 'seg7_vhdl.translated.v',
   },
   // Roadmap examples shown in the picker; content lands in later phases.
   { id: 'audio-tone', label: 'Audio tone generator', topModule: 'tone_gen', files: [], engine: 'demo' },

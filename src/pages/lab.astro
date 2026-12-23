@@ -20,7 +20,7 @@ const boardOptions = Object.values(BOARDS);
         Emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards in your browser —
         no physical board to program; the emulation is the showcase.
         Verilog/SystemVerilog examples <b>compile and simulate for real</b> in your
-        browser; VHDL is demo-labelled until its engine phase.
+        browser; curated VHDL examples run as clearly-labelled translated examples while in-browser VHDL is in preview — edited VHDL is not faked.
       </p>
     </div>
 
@@ -39,7 +39,7 @@ const boardOptions = Object.values(BOARDS);
         <select class="lab-select" id="engine-select" aria-label="Select engine">
           <option value="real">Real simulation · Verilog/SystemVerilog</option>
           <option value="demo">Demo (JS preview)</option>
-          <option value="vhdl" disabled>VHDL engine · coming</option>
+          <option value="vhdl" disabled>VHDL · translated examples only (preview)</option>
         </select>
       </label>
       <div class="ctl-btns">
@@ -139,6 +139,14 @@ const boardOptions = Object.values(BOARDS);
               licence at <a href="/engine/LICENSE">/engine/LICENSE</a>,
               source notes at <a href="/engine/SOURCE.md">/engine/SOURCE.md</a>.
               The engine pack is a separate work, lazy-loaded on first Build.
+              VHDL translated examples: clock_divider.vhd and seg7_vhdl.vhd
+              were translated to Verilog at build time with GHDL
+              7.0.0-dev (6.0.0.r515.g6ea214092, GPL-2.0-or-later,
+              github.com/ghdl/ghdl) via
+              <span class="mono">ghdl --synth --std=08 --out=verilog</span>;
+              source + hashes + spike evidence in
+              <span class="mono">docs/vhdl-spike.md</span> in the repo.
+              No VHDL engine is vendored; user-edited VHDL does not run yet.
             </div>
           </details>
         </div>
@@ -406,10 +414,15 @@ const boardOptions = Object.values(BOARDS);
       waveViewer?.setExample(ex.id, ex.topModule, board, waveUrlIds);
       realBuilt = false;
       realDirty = false;
-      engineMode = ex.engine;
-      ($('engine-select') as HTMLSelectElement).value = ex.engine;
+      engineMode = ex.engine === 'demo' ? 'demo' : 'real';
+      ($('engine-select') as HTMLSelectElement).value = engineMode;
       syncEngineLabels();
-      if (ex.engine === 'real') {
+      if (ex.engine === 'translated') {
+        $('console').innerHTML =
+          `<div><span class="warn">◐</span> <b>Translated example:</b> this curated VHDL was translated ahead of time — press <b>Build</b> and the translation simulates for real on the board, LEDs and waveform included.</div>` +
+          '<div class="dim">In-browser VHDL is still in preview, so editing this VHDL will not run yet. ' +
+          'First build downloads the engine pack (~1.1 MB, cached after).</div>';
+      } else if (ex.engine === 'real') {
         $('console').innerHTML =
           `<div>Press <b>Build</b> to compile <b>${ex.topModule}</b> in your browser, then <b>Run</b>.</div>` +
           '<div class="dim">First build downloads the engine pack (~1.1 MB, cached after). ' +
@@ -659,10 +672,10 @@ const boardOptions = Object.values(BOARDS);
     $('btn-build').addEventListener('click', () => { void buildCurrent(); });
     $<HTMLSelectElement>('engine-select').addEventListener('change', (e) => {
       const want = (e.target as HTMLSelectElement).value as 'demo' | 'real';
-      if (want === 'real' && currentExample.engine !== 'real') {
+      if (want === 'real' && currentExample.engine === 'demo') {
         (e.target as HTMLSelectElement).value = 'demo';
         $('console').innerHTML =
-          '<div><span class="warn">⚠</span> This example is VHDL — it runs on the demo engine until the VHDL engine phase. Pick a Verilog/SystemVerilog example for real simulation.</div>';
+          '<div><span class="warn">⚠</span> This example has no runnable design yet — it stays on the demo preview. Pick a Verilog/SystemVerilog or translated VHDL example for real simulation.</div>';
         return;
       }
       engineMode = want;
@@ -675,13 +688,18 @@ const boardOptions = Object.values(BOARDS);
 
     function syncEngineLabels() {
       const realMode = engineMode === 'real';
-      $('engine-label').textContent = realMode
-        ? (realBuilt ? 'real simulation · running' : 'real simulation · press Build')
-        : 'demo engine';
-      $('stat-mode').textContent = realMode ? 'real sim' : 'demo';
-      $('stat-engine').textContent = realMode
-        ? 'real simulation · in-browser'
-        : 'JS demo preview';
+      const translated = currentExample.engine === 'translated' && realMode;
+      $('engine-label').textContent = translated
+        ? (realBuilt ? 'translated example · simulating for real' : 'translated example · press Build')
+        : realMode
+          ? (realBuilt ? 'real simulation · running' : 'real simulation · press Build')
+          : 'demo engine';
+      $('stat-mode').textContent = translated ? 'translated · real sim' : realMode ? 'real sim' : 'demo';
+      $('stat-engine').textContent = translated
+        ? 'translated example · in-browser'
+        : realMode
+          ? 'real simulation · in-browser'
+          : 'JS demo preview';
       $('wave-timebase-label').textContent = realMode
         ? 'signals · analog step · cursors A/B · simulator time'
         : 'signals · analog step · cursors A/B · demo timebase scaled';
@@ -696,6 +714,17 @@ const boardOptions = Object.values(BOARDS);
       t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     async function buildCurrent() {
+      if (currentExample.engine === 'translated' && engineMode === 'real') {
+        const original = currentExample.files[0]?.text ?? '';
+        if (editor.value !== original) {
+          realBuilt = false;
+          $('console').innerHTML =
+            '<div><span class="warn">⚠</span> <b>Edited VHDL does not run yet.</b> In-browser VHDL is still in preview — only this curated example, translated ahead of time, can simulate. Your edit was <b>not</b> compiled or faked.</div>' +
+            '<div class="dim">Restore the example (re-pick it above) to run the translated version, or switch to a Verilog/SystemVerilog example to build your own design today.</div>';
+          syncEngineLabels();
+          return;
+        }
+      }
       if (engineMode !== 'real') {
         $('console').innerHTML =
           '<div><span class="ok">✓</span> demo engine — nothing to compile. Switch Engine to Real simulation for a true build.</div>';
@@ -708,7 +737,10 @@ const boardOptions = Object.values(BOARDS);
         '<div>Building in your browser… <span class="dim">first build downloads the engine pack (~1.1 MB, cached after)</span></div>';
       try {
         const file = currentExample.files[0];
-        const result = await real.build(editor.value, file?.name ?? 'design.v',
+        const isTranslated = currentExample.engine === 'translated';
+        const buildSource = isTranslated ? (currentExample.translatedSource ?? '') : editor.value;
+        const buildName = isTranslated ? (currentExample.translatedFile ?? 'translated.v') : (file?.name ?? 'design.v');
+        const result = await real.build(buildSource, buildName,
           currentExample.topModule, {
             switches: board.switches, keys: board.keys, leds: board.leds,
             sevenSegDigits: board.sevenSegDigits, family: board.family,
@@ -719,7 +751,7 @@ const boardOptions = Object.values(BOARDS);
           `<div><span class="${d.severity === 'error' ? 'err' : d.severity === 'warning' ? 'warn' : 'ok'}">${d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓'}</span> ` +
           `${d.file ? `<b>${escHtml(d.file)}${d.line ? ':' + d.line : ''}</b> ` : ''}${escHtml(d.message)}</div>`);
         if (result.ok) {
-          lines.unshift(`<div><span class="ok">✓</span> Build succeeded · top = ${escHtml(currentExample.topModule)} · ${Math.round(result.compileMs)} ms in your browser</div>`);
+          lines.unshift(`<div><span class="ok">✓</span> Build succeeded${currentExample.engine === 'translated' ? ' · translated example' : ''} · top = ${escHtml(currentExample.topModule)} · ${Math.round(result.compileMs)} ms in your browser</div>`);
           lines.push(`<div class="dim">pins bound: ${result.boundPorts.map(escHtml).join(' · ') || 'none'}` +
             (result.unboundPorts.length
               ? ` · observed only: ${result.unboundPorts.map(escHtml).join(' · ')}`
