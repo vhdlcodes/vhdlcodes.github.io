@@ -138,6 +138,78 @@ export function partThumbnail(type: string, params: Record<string, number | stri
         ${[0, 1, 2, 3, 4].map((k) => `<path d="M${19 + k * 8.5} 40v5" stroke="#d9a441" stroke-width="2.6" stroke-linecap="round"/>`).join('')}
         <path d="M50 10a9 9 0 0 1 9 0M46 5a15 15 0 0 1 17 0" fill="none" stroke="${accent}" stroke-width="2.2" stroke-linecap="round"/>`);
     }
+    case 'opamp':
+    case 'comparator': {
+      return S(`${shadow}<path d="M22 8v32l34-16z" fill="#14202c" stroke="#2dd4bf" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M8 14h14M8 34h14M56 24h12" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <text x="30" y="18" font-size="11" font-weight="bold" fill="#f2f8fa">−</text>
+      <text x="30" y="38" font-size="11" font-weight="bold" fill="#2dd4bf">+</text>
+      <text x="39" y="28" text-anchor="middle" font-size="7.5" fill="#9fb3c0">${type === 'opamp' ? 'AMP' : 'CMP'}</text>`);
+    }
+    case 'timer555': return S(`${shadow}<rect x="18" y="10" width="36" height="28" rx="4" fill="#14202c" stroke="#f59e0b" stroke-width="1.8"/>
+      ${[0,1,2,3].map((k)=>`<path d="M${24+k*8} 38v6M${24+k*8} 10V4" stroke="#c8d6de" stroke-width="2.2" stroke-linecap="round"/>`).join('')}
+      <path d="M36 10a5 5 0 0 1 10 0" fill="none" stroke="#f59e0b" stroke-width="2"/>
+      <text x="36" y="30" text-anchor="middle" font-size="12" font-weight="bold" fill="#fde68a">555</text>`);
+    case 'logic': {
+      const gate = String(params.gate ?? 'AND');
+      const body = gate === 'NOT'
+        ? `<path d="M24 10v28l26-14z" fill="#14202c" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/><circle cx="54" cy="24" r="4" fill="#0a121a" stroke="#38bdf8" stroke-width="2"/>`
+        : gate === 'OR' || gate === 'NOR' || gate === 'XOR'
+        ? `<path d="M20 9q10 15 0 30q22 0 34-15q-12-15-34-15z" fill="#14202c" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>`
+        : `<path d="M20 9h18a15 15 0 0 1 0 30H20z" fill="#14202c" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>`;
+      const bubble = (gate === 'NAND' || gate === 'NOR') ? `<circle cx="57" cy="24" r="3.6" fill="#0a121a" stroke="#38bdf8" stroke-width="2"/>` : '';
+      return S(`${shadow}<path d="M6 15h16M6 33h16M54 24h13" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>${body}${bubble}
+      <text x="36" y="28" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#bae6fd">${gate}</text>`);
+    }
+    case 'dff': return S(`${shadow}<rect x="20" y="8" width="34" height="32" rx="4" fill="#14202c" stroke="#a78bfa" stroke-width="1.8"/>
+      <path d="M6 16h14M6 32h14M54 16h13M54 32h13" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M20 27l7 5-7 5" fill="none" stroke="#a78bfa" stroke-width="2"/>
+      <text x="27" y="20" font-size="9" font-weight="bold" fill="#e9d5ff">D</text>
+      <text x="44" y="20" font-size="9" font-weight="bold" fill="#e9d5ff">Q</text>`);
+    case 'mosfet':
+    case 'jfet': {
+      const ch = type === 'jfet' ? 'JFET' : (String(params.channel ?? 'n') === 'p' ? 'P-MOS' : 'N-MOS');
+      return S(`${shadow}<path d="M26 34v9M36 34v9M46 34v9" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M22 34V16a14 12 0 0 1 28 0v18z" fill="#11161d" stroke="#34d399"/>
+      <rect x="26" y="15" width="20" height="3.4" rx="1.7" fill="rgba(255,255,255,.28)"/>
+      <text x="36" y="29" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#a7f3d0">${ch}</text>`);
+    }
+    case 'transformer': return S(`${shadow}<path d="M10 13h12M10 35h12M50 13h12M50 35h12" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M30 8v32M42 8v32" stroke="#8fa6b4" stroke-width="3"/>
+      <path d="M22 12a6 6 0 0 1 0 12a6 6 0 0 1 0 12" fill="none" stroke="#e08a3c" stroke-width="3.4"/>
+      <path d="M50 12a6 6 0 0 0 0 12a6 6 0 0 0 0 12" fill="none" stroke="#38bdf8" stroke-width="3.4"/>
+      <text x="36" y="47" text-anchor="middle" font-size="8" fill="#9fb3c0">${params.value ? Number(params.value).toFixed(2).replace(/0+$/,'').replace(/\.$/,'') + ':1' : 'n:1'}</text>`);
+    case 'xtal-osc': return S(`${shadow}<path d="M30 34v9M42 34v9" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="22" y="8" width="28" height="27" rx="11" fill="#9fb3c0" stroke="#e8f2f6"/>
+      <path d="M27 22h5l3-7 4 14 3-7h4" fill="none" stroke="#0f766e" stroke-width="2.4" stroke-linejoin="round"/>`);
+    case 'regulator': return S(`${shadow}<rect x="24" y="6" width="24" height="10" rx="3" fill="#8fa6b4"/>
+      <circle cx="36" cy="11" r="3.4" fill="#0a121a"/>
+      <rect x="20" y="16" width="32" height="20" rx="4" fill="#14202c" stroke="#f59e0b" stroke-width="1.8"/>
+      <path d="M26 36v8M36 36v8M46 36v8" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <text x="36" y="30" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#fde68a">${params.value ? Number(params.value).toFixed(1) + 'V' : 'REG'}</text>`);
+    case 'zener': return S(`${shadow}${lead(4, 22)}${lead(50, 68)}
+      <rect x="21" y="16" width="30" height="16" rx="5" fill="#1b2430" stroke="#f59e0b"/>
+      <path d="M43 16v16M43 16l5-4M43 32l5 4" stroke="#fde68a" stroke-width="2.6" fill="none"/>
+      <text x="36" y="12" text-anchor="middle" font-size="8" font-weight="bold" fill="#fde68a">${params.value ? Number(params.value).toFixed(1) + 'V' : 'Vz'}</text>`);
+    case 'optocoupler': return S(`${shadow}<rect x="16" y="9" width="40" height="30" rx="4" fill="#14202c" stroke="#f472b6" stroke-width="1.8"/>
+      <path d="M24 17l8 6-8 6z" fill="#f472b6"/><path d="M40 15v18M40 20l8-5M40 28l8 5" stroke="#f9a8d4" stroke-width="2.4" fill="none"/>
+      <path d="M28 24h7" stroke="#fde68a" stroke-width="2.4" stroke-dasharray="3 2"/>
+      <path d="M24 39v5M48 39v5M24 9V4M48 9V4" stroke="#c8d6de" stroke-width="2.2" stroke-linecap="round"/>`);
+    case 'scr':
+    case 'triac': return S(`${shadow}<path d="M26 34v9M36 34v9M46 34v9" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M22 34V16a14 12 0 0 1 28 0v18z" fill="#11161d" stroke="#fb923c"/>
+      <text x="36" y="29" text-anchor="middle" font-size="9" font-weight="bold" fill="#fed7aa">${type.toUpperCase()}</text>`);
+    case 'thermistor': return S(`${shadow}<path d="M31 33v9M42 33v9" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="36" cy="22" r="13" fill="#0f3d3a" stroke="#2dd4bf" stroke-width="1.8"/>
+      <path d="M27 27l6-10 4 6 4-8" fill="none" stroke="#5eead4" stroke-width="2.6" stroke-linejoin="round"/>
+      <text x="36" y="12" text-anchor="middle" font-size="8" fill="#99f6e4">NTC</text>`);
+    case 'photodiode': return S(`${shadow}<path d="M31 33v9M42 33v9" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M25 14l11 9-11 9z" fill="#38bdf8"/><path d="M38 14v18" stroke="#e0f2fe" stroke-width="3"/>
+      <path d="M14 6l7 7M24 4l5 8M46 4l-4 8" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/>`);
+    case 'hall': return S(`${shadow}<rect x="20" y="10" width="32" height="26" rx="4" fill="#14202c" stroke="#a3e635" stroke-width="1.8"/>
+      <path d="M26 36v8M36 36v8M46 36v8" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M28 16v14M28 16h9a7 7 0 0 1 0 14h-9" fill="none" stroke="#d9f99d" stroke-width="2.6"/>
+      <text x="45" y="27" font-size="8.5" font-weight="bold" fill="#d9f99d">H</text>`);
     default: return S(`${shadow}<rect x="16" y="13" width="40" height="23" rx="5" fill="#1b2430" stroke="#5b7183"/>
       <text x="36" y="28" text-anchor="middle" font-size="8.5" fill="#d7e3ea">${type}</text>`);
   }
@@ -148,6 +220,9 @@ export const THUMBNAIL_TYPES = [
   'pot', 'encoder', 'ldr', 'npn', 'relay', 'motor', 'stepper', 'servo', 'hbridge',
   'buzzer-active', 'buzzer-passive', 'speaker', 'mic', 'jack', 'sevenseg', 'sensor',
   'antenna', 'array-element', 'crystal', 'rf-module', 'wifi-module', 'ble-module',
+  'opamp', 'comparator', 'timer555', 'logic', 'dff', 'mosfet', 'jfet', 'transformer',
+  'xtal-osc', 'regulator', 'zener', 'optocoupler', 'scr', 'triac', 'thermistor',
+  'photodiode', 'hall',
 ];
 
 /* ---------------- virtual boards ---------------- */

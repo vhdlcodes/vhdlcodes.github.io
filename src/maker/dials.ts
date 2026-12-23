@@ -108,6 +108,11 @@ export const DIAL_SPECS: Record<string, DialSpec> = {
   supply: { min: 0, max: 24, log: false, unit: 'V', eSeries: false },
   speaker: { min: 2, max: 64, log: true, unit: 'Ω', eSeries: false },
   stepper: { min: 1e-4, max: 0.1, log: true, unit: 'H', eSeries: true },
+  transformer: { min: 0.1, max: 10, log: true, unit: ':1', eSeries: false },
+  regulator: { min: 1.2, max: 15, log: false, unit: 'V', eSeries: false },
+  zener: { min: 2.4, max: 15, log: false, unit: 'V', eSeries: true },
+  thermistor: { min: 100, max: 1e6, log: true, unit: 'Ω', eSeries: true },
+  'xtal-osc': { min: 10, max: 20000, log: true, unit: 'Hz', eSeries: false },
 };
 
 /** Bench (decade-box) supply dials. */
@@ -317,4 +322,9 @@ export const STANDARD_VALUES: Record<string, number[]> = {
   battery: [1.5, 3.3, 3.7, 5, 9, 12, 24],
   supply: [3.3, 5, 9, 12, 15, 24],
   speaker: [4, 8, 16, 32, 64],
+  transformer: [0.25, 0.5, 1, 2, 4, 10],
+  regulator: [1.8, 2.5, 3.3, 5, 9, 12],
+  zener: [2.7, 3.3, 3.9, 4.7, 5.1, 6.2, 9.1, 12],
+  thermistor: [1000, 4700, 10000, 47000, 100000],
+  'xtal-osc': [100, 440, 1000, 4000, 10000],
 };

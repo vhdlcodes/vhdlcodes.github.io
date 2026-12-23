@@ -60,13 +60,24 @@ import '../styles/maker.css';
           <div class="bench-layout">
             <div class="palette-wrap">
               <label class="field">find a part
-                <input id="palette-search" type="search" placeholder="resistor, antenna, Wi-Fi…" autocomplete="off" />
+                <input id="palette-search" type="search" placeholder="resistor, op-amp, 555, logic, antenna…" autocomplete="off" />
               </label>
               <div class="palette" id="palette" aria-label="Component palette"></div>
             </div>
             <div>
               <div class="canvas-shell">
                 <canvas id="bench-canvas" width="980" height="600" aria-label="Circuit canvas. Use the control strip below for keyboard operation of switches and buttons."></canvas>
+                <div id="probe-hover" class="probe-hover" hidden></div>
+              </div>
+              <div class="probe-bar" aria-label="Tap probing">
+                <span class="probe-title">Tap probe</span>
+                <button type="button" class="neu-btn probe-arm" id="probe-arm-a" aria-pressed="false">Probe A</button>
+                <button type="button" class="neu-btn probe-arm" id="probe-arm-b" aria-pressed="false">Probe B</button>
+                <button type="button" class="chip-btn" id="probe-wave-a">＋ wave A</button>
+                <button type="button" class="chip-btn" id="probe-wave-b">＋ wave B</button>
+                <button type="button" class="chip-btn" id="probe-clear">clear probes</button>
+                <span class="note" id="probe-hint">arm A or B, then tap the canvas · hover previews · values are live from the solver</span>
+                <div class="probe-read" id="probe-read" aria-live="off"></div>
               </div>
               <div class="legend-bar">
                 <span>0 V</span><div class="legend-grad" aria-hidden="true"></div><span id="legend-max">5 V</span>

@@ -24,7 +24,10 @@ export type CompType =
   | 'buzzer-passive' | 'speaker' | 'mic' | 'jack' | 'relay' | 'motor'
   | 'stepper' | 'hbridge' | 'servo' | 'sevenseg' | 'supply' | 'battery'
   | 'pin' | 'sensor' | 'encoder'
-  | 'antenna' | 'array-element' | 'crystal' | 'rf-module' | 'wifi-module' | 'ble-module';
+  | 'antenna' | 'array-element' | 'crystal' | 'rf-module' | 'wifi-module' | 'ble-module'
+  | 'opamp' | 'comparator' | 'timer555' | 'logic' | 'dff' | 'mosfet' | 'jfet'
+  | 'transformer' | 'xtal-osc' | 'regulator' | 'zener' | 'optocoupler'
+  | 'scr' | 'triac' | 'thermistor' | 'photodiode' | 'hall';
 
 export interface Comp {
   id: string;
@@ -55,6 +58,8 @@ export interface SolveResult {
   voltages: Record<string, number>;
   /** Current through each component (pin0 -> pin1 convention), amps. */
   currents: Record<string, number>;
+  /** Current into each pin of each component, amps (KCL: sums to ~0). */
+  pinCurrents: Record<string, number[]>;
   powers: Record<string, number>;
   states: Record<string, Record<string, number>>;
   events: BurnEvent[];
@@ -75,6 +80,84 @@ function limitDrop(i: number, limit: number): number {
   const over = Math.abs(i) - limit;
   if (over <= 0) return 0;
   return Math.sign(i) * (over * 40 + 0.05 * Math.log1p(Math.exp(Math.min(60, over * 400))));
+}
+
+
+/** NTC thermistor resistance: R = R25 * exp(beta*(1/T - 1/298.15)). */
+export function thermistorResistance(r25: number, beta: number, tempC: number): number {
+  const t = tempC + 273.15;
+  return r25 * Math.exp(beta * (1 / t - 1 / 298.15));
+}
+/** 555 astable frequency f = 1.44 / ((R1 + 2*R2) * C). */
+export function timer555AstableHz(r1: number, r2: number, cap: number): number {
+  return 1.44 / ((r1 + 2 * r2) * cap);
+}
+/** 555 monostable pulse width t = 1.1 * R * C. */
+export function timer555MonostableS(r: number, cap: number): number {
+  return 1.1 * r * cap;
+}
+/** Logic gate truth function (inputs already thresholded). */
+export function logicEval(gate: string, a: boolean, b: boolean): boolean {
+  switch (gate.toUpperCase()) {
+    case 'AND': return a && b;
+    case 'OR': return a || b;
+    case 'NAND': return !(a && b);
+    case 'NOR': return !(a || b);
+    case 'XOR': return a !== b;
+    case 'XNOR': return a === b;
+    case 'NOT': return !a;
+    case 'BUF': return a;
+    default: return a && b;
+  }
+}
+
+export interface ProbeBranch { compId: string; label: string; current: number; power: number }
+export interface ProbeReading {
+  nodeA: string; voltageA: number;
+  nodeB: string | null; voltageB: number | null;
+  /** V(A) - V(B) when a second probe is placed, else null. */
+  differential: number | null;
+  branches: ProbeBranch[];
+}
+/**
+ * Tap-probe reading straight from a solver result: node voltage(s),
+ * A-B differential, and every branch touching node A with its current
+ * (pin0->pin1 convention of SolveResult) and dissipated power.
+ */
+export function probeReading(
+  result: SolveResult, comps: Comp[], nodeA: string, nodeB: string | null = null,
+): ProbeReading {
+  const voltageA = result.voltages[nodeA] ?? 0;
+  const voltageB = nodeB === null ? null : (result.voltages[nodeB] ?? 0);
+  const branches: ProbeBranch[] = [];
+  for (const c of comps) {
+    const k = c.pins.indexOf(nodeA);
+    if (k < 0) continue;
+    branches.push({
+      compId: c.id, label: c.label ?? c.id,
+      // Current into this pin of the part (not just pin 0).
+      current: result.pinCurrents?.[c.id]?.[k] ?? result.currents[c.id] ?? 0,
+      power: result.powers[c.id] ?? 0,
+    });
+  }
+  return {
+    nodeA, voltageA, nodeB, voltageB,
+    differential: voltageB === null ? null : voltageA - voltageB,
+    branches,
+  };
+}
+
+/** Diode/LED Shockley current with series R (bisection, monotonic). */
+function diodeShockley(vd: number, vf: number, n: number, rs: number): number {
+  const is = 0.01 * Math.exp(-vf / (n * VT));
+  const f = (i: number) => is * (Math.exp(clamp((vd - i * rs) / (n * VT), -60, 60)) - 1) - i;
+  let lo = -0.01;
+  let hi = Math.max(0.01, vd / Math.max(rs, 0.1) + 0.5);
+  for (let k = 0; k < 48; k++) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) > 0) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
 }
 
 interface Branch { comp: Comp; index: number }
@@ -110,6 +193,13 @@ export class Circuit {
     if (c.type === 'servo') { s.angle ??= 90; s.target ??= 90; }
     if (c.type === 'crystal') s.vc ??= 0;
     if (c.type === 'switch' || c.type === 'button') s.closed ??= c.params?.closed ? 1 : 0;
+    if (c.type === 'opamp') { s.voutPrev ??= 0; }
+    if (c.type === 'comparator') { s.outHigh ??= 0; }
+    if (c.type === 'timer555') { s.outHigh ??= 0; }
+    if (c.type === 'dff') { s.q ??= 0; s.prevClk ??= 0; }
+    if (c.type === 'transformer') { s.iMag ??= 0; }
+    if (c.type === 'xtal-osc') { s.phase ??= 0; }
+    if (c.type === 'scr' || c.type === 'triac') { s.on ??= 0; }
   }
 
   get(id: string): Comp | undefined {
@@ -181,29 +271,18 @@ export class Circuit {
         return [iA, -(iA + iB), iB];
       }
       case 'diode':
-      case 'led': {
+      case 'led':
+      case 'zener': {
         const vf = Number(p.vf ?? (c.type === 'led' ? 2.0 : 0.7));
         const n = Number(p.n ?? (c.type === 'led' ? 2.2 : 1.6));
         const rs = Number(p.rs ?? (c.type === 'led' ? 4 : 1.5));
-        // Is chosen so I = 10 mA at V = vf (before series drop).
-        const is = 0.01 * Math.exp(-vf / (n * VT));
         const vd = v[0] - v[1];
-        const vz = Number(p.vz ?? 0);
+        const vz = c.type === 'zener' ? Math.max(0.5, c.value || Number(p.vz ?? 5.1)) : Number(p.vz ?? 0);
         if (vz > 0 && vd < -vz) {
           // Zener reverse breakdown: soft knee, 1 mA at -vz.
           return two(-Math.min(2, 0.001 * Math.exp(Math.min(40, (-vd - vz) / 0.06))));
         }
-        // Solve I = Is(exp((vd - I*rs)/(nVt)) - 1) by bisection:
-        // monotonic in I, smooth, no fixed-point oscillation.
-        const f = (i: number) => is * (Math.exp(clamp((vd - i * rs) / (n * VT), -60, 60)) - 1) - i;
-        let lo = -0.01;
-        let hi = Math.max(0.01, vd / Math.max(rs, 0.1) + 0.5);
-        for (let k = 0; k < 48; k++) {
-          const mid = (lo + hi) / 2;
-          if (f(mid) > 0) lo = mid; else hi = mid;
-        }
-        const i = (lo + hi) / 2;
-        return two(i);
+        return two(diodeShockley(vd, vf, n, rs));
       }
       case 'npn': {
         // pins: collector, base, emitter. Simplified Ebers-Moll:
@@ -333,6 +412,260 @@ export class Circuit {
         const draw = powered ? Number(p.drawA ?? (c.type === 'wifi-module' ? 0.16 : c.type === 'ble-module' ? 0.035 : 0.02)) : (v[0] - v[1]) / 200000;
         const iSig = (v[2] - v[1]) / 100000;
         return [draw, -(draw + iSig), iSig];
+      }
+      case 'opamp': {
+        // pins: out, in+, in-, vcc, vee. Ideal finite-gain core with
+        // soft saturation inside the rails. Simplified, labelled:
+        // gain-bandwidth is a parameter note (single-pole roll-off is
+        // not integrated at bench timesteps); slew limiting applies
+        // only when the timestep actually resolves it (slew*dt < span),
+        // otherwise the DC-exact finite-gain model stands.
+        const vcc = v[3]; const vee = v[4];
+        const sat = Number(p.satV ?? 0.15);
+        const hi = vcc - sat; const lo = vee + sat;
+        const mid = (hi + lo) / 2; const span = Math.max(0.05, (hi - lo) / 2);
+        const gain = Number(p.gain ?? 2000);
+        const diff = (v[1] - v[2]) + Number(p.offsetV ?? 0);
+        let target = mid + span * Math.tanh((gain * diff) / span);
+        const slew = Number(p.slewVus ?? 0.5) * 1e6; // V/s
+        if (slew * dt < span * 2) {
+          const prev = s.voutPrev ?? mid;
+          target = clamp(target, prev - slew * dt, prev + slew * dt);
+        }
+        const rout = Number(p.rout ?? 50);
+        const iOut = (v[0] - target) / rout;
+        const iPlus = (v[1] - v[4]) / 1e9;
+        const iMinus = (v[2] - v[4]) / 1e9;
+        const iq = clamp((vcc - vee) / 5, 0, 2) * Number(p.iq ?? 0.001);
+        const iVcc = iq + Math.max(0, -iOut);
+        const iVee = -(iq + Math.max(0, iOut));
+        return [iOut, iPlus, iMinus, iVcc, iVee - iPlus - iMinus];
+      }
+      case 'comparator': {
+        // pins: out, in+, in-, vcc, vee. Hysteresis via state: the
+        // threshold shifts by +/-hyst/2 depending on the output.
+        const vcc = v[3]; const vee = v[4];
+        const hyst = Number(p.hysteresis ?? 0.05);
+        const high = (s.outHigh ?? 0) > 0.5;
+        const diff = (v[1] - v[2]) - (high ? -hyst / 2 : hyst / 2);
+        const mid = (vcc + vee) / 2; const span = Math.max(0.05, (vcc - vee) / 2);
+        const target = mid + span * Math.tanh(diff / 0.01);
+        const openCollector = p.openCollector === true;
+        const rout = Number(p.rout ?? 40);
+        let iOut: number;
+        if (openCollector && target > mid) iOut = (v[0] - vcc) / 1e7; // released: hi-Z
+        else iOut = (v[0] - target) / rout;
+        const iPlus = (v[1] - v[4]) / 1e9;
+        const iMinus = (v[2] - v[4]) / 1e9;
+        const iq = clamp((vcc - vee) / 5, 0, 2) * 0.0008;
+        return [iOut, iPlus, iMinus, iq + Math.max(0, -iOut), -(iq + Math.max(0, iOut)) - iPlus - iMinus];
+      }
+      case 'timer555': {
+        // pins: vcc, gnd, out, trig, thresh, discharge. Simplified
+        // push-pull output; thresholds at 1/3 and 2/3 of supply.
+        const supply = v[0] - v[1];
+        const high = (s.outHigh ?? 1) > 0.5;
+        const drop = Number(p.outDrop ?? 0.1);
+        const target = high ? v[0] - drop : v[1] + drop;
+        const iOut = (v[2] - target) / Number(p.rout ?? 30);
+        const iTrig = (v[3] - v[1]) / 2e6;
+        const iThresh = (v[4] - v[1]) / 2e6;
+        const iDis = high ? (v[5] - v[1]) / 1e8 : (v[5] - v[1]) / Number(p.disR ?? 12);
+        const iq = supply > 2 ? 0.004 : supply / 20000;
+        const iVcc = iq + Math.max(0, -iOut);
+        return [iVcc, -(iVcc + iOut + iTrig + iThresh + iDis), iOut, iTrig, iThresh, iDis];
+      }
+      case 'logic': {
+        // pins: a, b, out, vcc, gnd (NOT/BUF use a only, b tied off).
+        const gate = String(p.gate ?? 'AND');
+        const vth = (v[3] + v[4]) / 2;
+        const span = Math.max(0.05, (v[3] - v[4]) / 2);
+        const soft = (x: number) => 0.5 + 0.5 * Math.tanh((x - vth) / 0.08);
+        const a = soft(v[0]); const b = soft(v[1]);
+        let y: number;
+        switch (gate.toUpperCase()) {
+          case 'OR': y = 1 - (1 - a) * (1 - b); break;
+          case 'NAND': y = 1 - a * b; break;
+          case 'NOR': y = (1 - a) * (1 - b); break;
+          case 'XOR': y = a * (1 - b) + (1 - a) * b; break;
+          case 'XNOR': y = a * b + (1 - a) * (1 - b); break;
+          case 'NOT': y = 1 - a; break;
+          case 'BUF': y = a; break;
+          default: y = a * b; break; // AND
+        }
+        const target = v[4] + y * (v[3] - v[4]);
+        void span;
+        const iOut = (v[2] - target) / Number(p.rout ?? 50);
+        const iA = (v[0] - v[4]) / 1e6;
+        const iB = gate.toUpperCase() === 'NOT' || gate.toUpperCase() === 'BUF' ? 0 : (v[1] - v[4]) / 1e6;
+        const iq = clamp((v[3] - v[4]) / 5, 0, 2) * 0.0002;
+        return [iA, iB, iOut, iq + Math.max(0, -iOut), -(iq + Math.max(0, iOut)) - iA - iB];
+      }
+      case 'dff': {
+        // pins: d, clk, q, qbar, vcc, gnd. Rising-edge, state-held.
+        const q = (s.q ?? 0) > 0.5;
+        const rout = Number(p.rout ?? 50);
+        const iQ = (v[2] - (q ? v[4] : v[5])) / rout;
+        const iQb = (v[3] - (q ? v[5] : v[4])) / rout;
+        const iD = (v[0] - v[5]) / 1e6;
+        const iClk = (v[1] - v[5]) / 1e6;
+        const iq = clamp((v[4] - v[5]) / 5, 0, 2) * 0.0004;
+        const iVcc = iq + Math.max(0, -iQ) + Math.max(0, -iQb);
+        return [iD, iClk, iQ, iQb, iVcc, -(iVcc + iQ + iQb) - iD - iClk];
+      }
+      case 'mosfet': {
+        // pins: drain, gate, source. Square-law, simplified: linear /
+        // saturation regions, body diode, no gate charge (labelled).
+        const channel = String(p.channel ?? 'n');
+        const vth = Number(p.vth ?? 2.0);
+        const k = Number(p.k ?? 0.35); // A/V^2
+        const lambda = Number(p.lambda ?? 0.01);
+        const iGate = (v[1] - v[2]) / 1e9;
+        let iDrain: number;
+        if (channel === 'p') {
+          const vsg = v[2] - v[1]; const vsd = v[2] - v[0];
+          const vov = vsg - Math.abs(vth);
+          let isd = 0;
+          if (vov > 0 && vsd > 0) {
+            isd = vsd < vov
+              ? k * (vov * vsd - (vsd * vsd) / 2)
+              : (k / 2) * vov * vov * (1 + lambda * vsd);
+          }
+          if (vsd < -0.6) isd += diodeShockley(-vsd, 0.7, 1.6, 1.5); // body diode
+          iDrain = -isd;
+          return [iDrain, iGate, -(iDrain + iGate)];
+        }
+        const vgs = v[1] - v[2]; const vds = v[0] - v[2];
+        const vov = vgs - vth;
+        let id = 0;
+        if (vov > 0 && vds > 0) {
+          id = vds < vov
+            ? k * (vov * vds - (vds * vds) / 2)
+            : (k / 2) * vov * vov * (1 + lambda * vds);
+        }
+        if (vds < -0.6) id -= diodeShockley(-vds, 0.7, 1.6, 1.5); // body diode
+        iDrain = id;
+        return [iDrain, iGate, -(iDrain + iGate)];
+      }
+      case 'jfet': {
+        // pins: drain, gate, source. N-channel, Idss / Vp square law.
+        const idss = Number(p.idss ?? 0.008);
+        const vp = Number(p.vp ?? -3.0);
+        const vgs = v[1] - v[2]; const vds = v[0] - v[2];
+        const ratio = clamp(1 - vgs / vp, 0, 1.5);
+        const idSat = idss * ratio * ratio;
+        const vdsat = Math.max(0.05, vgs - vp);
+        let id = vds >= 0 ? idSat * Math.tanh(vds / vdsat) : idSat * Math.tanh(vds / vdsat);
+        if (vgs > 0.55) id += 0; // gate diode handled on gate pin
+        const iGate = vgs > 0.4 ? diodeShockley(vgs, 0.7, 1.6, 20) : (v[1] - v[2]) / 1e9;
+        return [id, iGate, -(id + iGate)];
+      }
+      case 'transformer': {
+        // pins: p1, p2, s1, s2. Ideal turns ratio n = Ns/Np (value)
+        // + magnetizing inductance across the primary (labelled
+        // simplified: no core saturation / hysteresis).
+        const n = Math.max(0.01, c.value || Number(p.ratio ?? 1));
+        const lm = Number(p.lm ?? 0.5);
+        const rPrim = Number(p.rPrim ?? 2);
+        const rSec = Number(p.rSec ?? 2);
+        const vp = v[0] - v[1];
+        const iMag = (vp + (lm / dt) * (s.iMag ?? 0)) / (lm / dt + rPrim);
+        const rout = rSec + n * n * rPrim;
+        const target = v[3] + n * vp;
+        const iS1 = (v[2] - target) / rout;
+        const iP = iMag + n * (-iS1);
+        return [iP, -iP, iS1, -iS1];
+      }
+      case 'xtal-osc': {
+        // pins: out, vcc, gnd. Crystal + sustaining amp as a labelled
+        // simplified oscillator; frequency is bench-scaled (a real
+        // MHz crystal cannot be resolved at bench timesteps).
+        const freq = Math.max(0.01, c.value || Number(p.freqHz ?? 1000));
+        const phase = (s.phase ?? 0) % 1;
+        const square = p.waveform !== 'sine';
+        const frac = square ? (phase < 0.5 ? 1 : 0) : 0.5 + 0.5 * Math.sin(2 * Math.PI * phase);
+        const powered = v[1] - v[2] > 1.8;
+        const target = powered ? v[2] + frac * (v[1] - v[2]) : v[2];
+        const iOut = (v[0] - target) / Number(p.rout ?? 80);
+        const iq = powered ? 0.003 : (v[1] - v[2]) / 200000;
+        void freq;
+        return [iOut, iq + Math.max(0, -iOut), -(iq + Math.max(0, -iOut)) - iOut];
+      }
+      case 'regulator': {
+        // pins: in, gnd, out. Value = regulated volts. Dropout: the
+        // output can never exceed Vin - dropout; current limit folds
+        // the output down under overload. Simplified, labelled.
+        const voutSet = Math.max(0, c.value || Number(p.vout ?? 5));
+        const dropout = Number(p.dropout ?? 2.0);
+        const limit = Number(p.limit ?? 1.0);
+        const target = Math.max(v[1], Math.min(v[1] + voutSet, v[0] - dropout));
+        const rout = Number(p.rout ?? 0.08);
+        const deliveredRaw = (target - v[2]) / rout;
+        const delivered = deliveredRaw <= limit
+          ? deliveredRaw
+          : limit + (deliveredRaw - limit) * 0.02;
+        const iOut = -delivered;
+        const iq = v[0] - v[1] > 1 ? Number(p.iq ?? 0.005) : 0;
+        const iIn = Math.max(0, delivered) + iq;
+        return [iIn, -(iIn + iOut), iOut];
+      }
+      case 'optocoupler': {
+        // pins: led+, led-, collector, emitter. Ic = CTR * Iled with
+        // soft saturation. Simplified, labelled.
+        const iLed = diodeShockley(v[0] - v[1], Number(p.vf ?? 1.2), 1.8, 3);
+        const ctr = Number(p.ctr ?? 1.0);
+        const vce = v[2] - v[3];
+        const ic = vce >= 0
+          ? ctr * Math.max(0, iLed) * (1 - Math.exp(-vce / 0.2))
+          : -ctr * Math.max(0, iLed) * 0.05;
+        return [iLed, -iLed, ic, -ic];
+      }
+      case 'scr':
+      case 'triac': {
+        // scr pins: anode, cathode, gate. triac pins: mt2, mt1, gate.
+        // Latching switch: gate trigger turns it on, it stays on
+        // until main current falls below the holding current.
+        const on = (s.on ?? 0) > 0.5;
+        const vMain = v[0] - v[1];
+        const ron = Number(p.ron ?? 1.5);
+        const vDrop = Number(p.vDrop ?? 1.0);
+        let iMain: number;
+        if (on) {
+          iMain = c.type === 'triac'
+            ? (vMain - Math.sign(vMain) * Math.min(vDrop, Math.abs(vMain))) / ron
+            : Math.max(0, (vMain - vDrop) / ron) + (vMain < 0 ? vMain / 1e7 : 0);
+        } else {
+          iMain = vMain / 1e7;
+        }
+        const vGate = v[2] - v[1];
+        const iGate = vGate > 0.4 ? Math.max(0, (vGate - 0.7) / Number(p.gateR ?? 60)) : vGate / 1e8;
+        return [iMain, -(iMain + iGate), iGate];
+      }
+      case 'thermistor': {
+        // pins: a, b. Value = R25, beta + temperature in params.
+        const r = thermistorResistance(
+          Math.max(1, c.value || 10000), Number(p.beta ?? 3950), Number(p.tempC ?? 25));
+        return two((v[0] - v[1]) / r);
+      }
+      case 'photodiode': {
+        // pins: anode, cathode. Diode + photocurrent (reverse
+        // current proportional to light). Simplified, labelled.
+        const lux = Number(p.lux ?? 300);
+        const iph = Number(p.iphPerLux ?? 3e-8) * Math.max(0, lux);
+        const i = diodeShockley(v[0] - v[1], 0.55, 1.3, 2) - iph;
+        return two(i);
+      }
+      case 'hall': {
+        // pins: vcc, gnd, out. Ratiometric output: offset (default
+        // half supply) + sensitivity * field, clamped to the rails.
+        const supply = v[0] - v[1];
+        const offset = p.offsetV !== undefined ? Number(p.offsetV) : supply / 2;
+        const sens = Number(p.sensVperMt ?? 0.025);
+        const field = Number(p.fieldMt ?? 0);
+        const target = clamp(v[1] + offset + sens * field, v[1], v[0]);
+        const iOut = (v[2] - target) / Number(p.rout ?? 100);
+        const iq = supply > 2.4 ? 0.005 : supply / 200000;
+        return [iq + Math.max(0, -iOut), -(iq + Math.max(0, -iOut)) - iOut, iOut];
       }
       default:
         return c.pins.map(() => 0);
@@ -465,6 +798,7 @@ export class Circuit {
     const voltages: Record<string, number> = { gnd: 0 };
     nodes.forEach((node, k) => { voltages[node] = x[k]; });
     const currents: Record<string, number> = {};
+    const pinCurrents: Record<string, number[]> = {};
     const powers: Record<string, number> = {};
     let supplyCurrent = 0;
     let shortCircuit = false;
@@ -483,6 +817,9 @@ export class Circuit {
         i = this.pinCurrents(c, vs, dt)[0];
       }
       currents[c.id] = i;
+      pinCurrents[c.id] = branchOf.has(c.id)
+        ? c.pins.map((_, k) => (k === 0 ? i : k === 1 ? -i : 0))
+        : this.pinCurrents(c, vs, dt);
       powers[c.id] = Math.abs((vs[0] - (vs[1] ?? 0)) * i);
       this.advanceState(c, vs, i, dt);
     }
@@ -490,7 +827,7 @@ export class Circuit {
     const events = this.checkBurning(voltages, currents, powers, dt);
     const states: Record<string, Record<string, number>> = {};
     for (const c of this.comps) states[c.id] = { ...(c.state ?? {}) };
-    return { voltages, currents, powers, states, events, supplyCurrent, shortCircuit, converged };
+    return { voltages, currents, pinCurrents, powers, states, events, supplyCurrent, shortCircuit, converged };
   }
 
   private advanceState(c: Comp, v: number[], i: number, dt: number): void {
@@ -557,6 +894,52 @@ export class Circuit {
         const speed = 360; // deg/s
         const diff = target - (s.angle ?? 90);
         s.angle = (s.angle ?? 90) + clamp(diff, -speed * dt, speed * dt);
+        break;
+      }
+      case 'opamp':
+        s.voutPrev = v[0];
+        break;
+      case 'comparator': {
+        const mid = (v[3] + v[4]) / 2;
+        s.outHigh = v[0] > mid ? 1 : 0;
+        break;
+      }
+      case 'timer555': {
+        const supply = v[0] - v[1];
+        if (supply > 1) {
+          if (v[3] - v[1] < supply / 3) s.outHigh = 1;
+          else if (v[4] - v[1] > (2 * supply) / 3) s.outHigh = 0;
+        }
+        s.out = s.outHigh ?? 1;
+        break;
+      }
+      case 'dff': {
+        const vth = (v[4] + v[5]) / 2;
+        const clk = v[1] > vth ? 1 : 0;
+        if (clk === 1 && (s.prevClk ?? 0) === 0) s.q = v[0] > vth ? 1 : 0;
+        s.prevClk = clk;
+        break;
+      }
+      case 'transformer': {
+        const lm = Number(p.lm ?? 0.5);
+        const rPrim = Number(p.rPrim ?? 2);
+        s.iMag = (v[0] - v[1] + (lm / dt) * (s.iMag ?? 0)) / (lm / dt + rPrim);
+        break;
+      }
+      case 'xtal-osc': {
+        const freq = Math.max(0.01, c.value || Number(p.freqHz ?? 1000));
+        s.phase = ((s.phase ?? 0) + freq * dt) % 1;
+        break;
+      }
+      case 'scr':
+      case 'triac': {
+        const igt = Number(p.igt ?? 0.005);
+        const ihold = Number(p.ihold ?? 0.005);
+        const vGate = v[2] - v[1];
+        const iGate = vGate > 0.4 ? Math.max(0, (vGate - 0.7) / Number(p.gateR ?? 60)) : 0;
+        const mainOk = c.type === 'triac' ? Math.abs(v[0] - v[1]) > 0.5 : v[0] - v[1] > 0.5;
+        if ((s.on ?? 0) < 0.5 && iGate > igt && mainOk) s.on = 1;
+        else if ((s.on ?? 0) > 0.5 && Math.abs(i) < ihold && iGate <= igt) s.on = 0;
         break;
       }
       default:

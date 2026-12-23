@@ -6,7 +6,7 @@
  * coloured wires, current-flow dots, glow/heat/charge from solver
  * state — never decoration.
  */
-import { Circuit, voltageColor, rgbCss, currentDot, resistorBands, BAND_HEX, bounceClosed, type Comp, type SolveResult } from './circuit';
+import { Circuit, voltageColor, rgbCss, currentDot, resistorBands, BAND_HEX, bounceClosed, probeReading, type Comp, type SolveResult } from './circuit';
 import { Controller, BOARDS, type BoardKind } from './controller';
 import { buildExamples, CATALOG, type Example, type UiComp } from './examples';
 import { RobotArena } from './robot';
@@ -278,6 +278,50 @@ const PALETTE: { group: string; items: { type: string; name: string; value: numb
     ],
   },
   {
+    group: 'Analog',
+    items: [
+      { type: 'opamp', name: 'Op-amp', value: 0, color: '#2dd4bf', pins: ['out', 'plus', 'minus', 'vcc', 'vee'], params: { gain: 2000, slewVus: 0.5, gbwMHz: 1 } },
+      { type: 'comparator', name: 'Comparator (hysteresis)', value: 0, color: '#2dd4bf', pins: ['out', 'plus', 'minus', 'vcc', 'vee'], params: { hysteresis: 0.05 } },
+      { type: 'timer555', name: '555 timer', value: 0, color: '#f59e0b', pins: ['vcc', 'gnd', 'out', 'trig', 'thresh', 'dis'] },
+      { type: 'regulator', name: 'Regulator 5 V (7805-class)', value: 5, color: '#f59e0b', pins: ['in', 'gnd', 'out'], params: { dropout: 2.0, limit: 1.0 } },
+      { type: 'regulator', name: 'Regulator 3.3 V (AMS1117-class)', value: 3.3, color: '#f59e0b', pins: ['in', 'gnd', 'out'], params: { dropout: 1.1, limit: 0.8 } },
+      { type: 'zener', name: 'Zener reference 5.1 V', value: 5.1, color: '#f59e0b', pins: ['a', 'b'] },
+      { type: 'transformer', name: 'Transformer 2:1', value: 2, color: '#e08a3c', pins: ['p1', 'p2', 's1', 's2'], params: { lm: 0.5 } },
+      { type: 'xtal-osc', name: 'Crystal oscillator (scaled)', value: 1000, color: '#c8d6de', pins: ['out', 'vcc', 'gnd'] },
+    ],
+  },
+  {
+    group: 'Logic',
+    items: [
+      { type: 'logic', name: 'AND gate', value: 0, color: '#38bdf8', pins: ['a', 'b', 'out', 'vcc', 'gnd'], params: { gate: 'AND' } },
+      { type: 'logic', name: 'OR gate', value: 0, color: '#38bdf8', pins: ['a', 'b', 'out', 'vcc', 'gnd'], params: { gate: 'OR' } },
+      { type: 'logic', name: 'NOT gate', value: 0, color: '#38bdf8', pins: ['a', 'b', 'out', 'vcc', 'gnd'], params: { gate: 'NOT' } },
+      { type: 'logic', name: 'NAND gate', value: 0, color: '#38bdf8', pins: ['a', 'b', 'out', 'vcc', 'gnd'], params: { gate: 'NAND' } },
+      { type: 'logic', name: 'NOR gate', value: 0, color: '#38bdf8', pins: ['a', 'b', 'out', 'vcc', 'gnd'], params: { gate: 'NOR' } },
+      { type: 'logic', name: 'XOR gate', value: 0, color: '#38bdf8', pins: ['a', 'b', 'out', 'vcc', 'gnd'], params: { gate: 'XOR' } },
+      { type: 'dff', name: 'D flip-flop', value: 0, color: '#a78bfa', pins: ['d', 'clk', 'q', 'qb', 'vcc', 'gnd'] },
+    ],
+  },
+  {
+    group: 'Semiconductors',
+    items: [
+      { type: 'mosfet', name: 'MOSFET N-channel', value: 0, color: '#34d399', pins: ['d', 'g', 's'], params: { channel: 'n', vth: 2.0 } },
+      { type: 'mosfet', name: 'MOSFET P-channel', value: 0, color: '#34d399', pins: ['d', 'g', 's'], params: { channel: 'p', vth: -2.0 } },
+      { type: 'jfet', name: 'JFET N-channel', value: 0, color: '#34d399', pins: ['d', 'g', 's'], params: { idss: 0.008, vp: -3 } },
+      { type: 'optocoupler', name: 'Optocoupler', value: 0, color: '#f472b6', pins: ['led+', 'led-', 'c', 'e'], params: { ctr: 1.0 } },
+      { type: 'scr', name: 'SCR thyristor', value: 0, color: '#fb923c', pins: ['a', 'k', 'g'] },
+      { type: 'triac', name: 'Triac', value: 0, color: '#fb923c', pins: ['mt2', 'mt1', 'g'] },
+    ],
+  },
+  {
+    group: 'Sensors',
+    items: [
+      { type: 'thermistor', name: 'Thermistor NTC 10 kΩ', value: 10000, color: '#2dd4bf', pins: ['a', 'b'], params: { beta: 3950, tempC: 25 } },
+      { type: 'photodiode', name: 'Photodiode', value: 0, color: '#38bdf8', pins: ['a', 'k'], params: { lux: 300 } },
+      { type: 'hall', name: 'Hall sensor', value: 0, color: '#a3e635', pins: ['vcc', 'gnd', 'out'], params: { fieldMt: 0 } },
+    ],
+  },
+  {
     group: 'Wireless / RF',
     items: [
       { type: 'antenna', name: 'Whip antenna', value: 0, color: '#38bdf8', pins: ['a', 'b'], params: { radiationR: 50, kind: 'whip' } },
@@ -301,7 +345,7 @@ function renderPalette(): void {
   const q = paletteQuery.trim().toLowerCase();
   let shown = 0;
   for (const group of PALETTE) {
-    const items = group.items.filter((i) => !q || i.name.toLowerCase().includes(q) || group.group.toLowerCase().includes(q));
+    const items = group.items.filter((i) => !q || i.name.toLowerCase().includes(q) || i.type.includes(q) || group.group.toLowerCase().includes(q));
     if (!items.length) continue;
     const h = document.createElement('h3');
     h.textContent = group.group;
@@ -478,10 +522,23 @@ function pinPos(c: UiComp, k: number): [number, number] {
   const offsets: Record<number, [number, number][]> = {
     2: [[-1.1, 0], [1.1, 0]],
     3: [[-1.1, -0.5], [0, 0.7], [1.1, -0.5]],
+    4: [[-1.2, -0.6], [-1.2, 0.6], [1.2, -0.6], [1.2, 0.6]],
+    6: [[-1.3, -0.8], [-1.3, 0], [-1.3, 0.8], [1.3, -0.8], [1.3, 0], [1.3, 0.8]],
     5: [[-1.2, -0.6], [-1.2, 0.6], [1.2, -0.7], [1.2, 0], [1.2, 0.7]],
     8: [[-1.2, -0.9], [-1.2, -0.3], [-1.2, 0.3], [-1.2, 0.9], [1.2, -0.9], [1.2, -0.3], [1.2, 0.3], [1.2, 0.9]],
   };
-  const off = (offsets[c.pins.length] ?? offsets[2])[k] ?? [0, 0];
+  // Per-type pin geometry so leads land on the drawn symbol.
+  const byType: Record<string, [number, number][]> = {
+    opamp: [[1.25, 0], [-1.25, 0.55], [-1.25, -0.55], [0, -1.05], [0, 1.05]],
+    comparator: [[1.25, 0], [-1.25, 0.55], [-1.25, -0.55], [0, -1.05], [0, 1.05]],
+    logic: [[-1.25, -0.55], [-1.25, 0.55], [1.25, 0], [0, -1.05], [0, 1.05]],
+    dff: [[-1.25, -0.6], [-1.25, 0.6], [1.25, -0.6], [1.25, 0.6], [0, -1.15], [0, 1.15]],
+    timer555: [[-0.8, -1.05], [-0.8, 1.05], [1.25, -0.55], [-1.25, 0.35], [1.25, 0.35], [0.8, -1.05]],
+    regulator: [[-0.85, 0.9], [0, 0.9], [0.85, 0.9]],
+    hall: [[-0.85, 0.9], [0, 0.9], [0.85, 0.9]],
+    'xtal-osc': [[0.85, 0.9], [-0.85, 0.9], [0, 0.9]],
+  };
+  const off = (byType[c.type] ?? offsets[c.pins.length] ?? offsets[2])[k] ?? [0, 0];
   const rot = ((c.rot ?? 0) * Math.PI) / 180;
   const rx = off[0] * Math.cos(rot) - off[1] * Math.sin(rot);
   const ry = off[0] * Math.sin(rot) + off[1] * Math.cos(rot);
@@ -516,6 +573,7 @@ function drawBench(now: number): void {
   for (const c of state.comps) if (c.type === 'wire') drawWire(ctx, c, vmax);
   for (const c of state.comps) if (c.type !== 'wire') drawComp(ctx, c, vmax, now);
   drawWirelessOverlay(ctx, now);
+  drawProbeMarkers(ctx);
   drawSmoke(ctx);
   void now;
 }
@@ -1009,6 +1067,157 @@ function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: n
       ctx.beginPath(); ctx.arc(21, -11, 3.2, 0, Math.PI * 2); ctx.fill();
       break;
     }
+    case 'opamp':
+    case 'comparator': {
+      ctx.fillStyle = '#14202c';
+      ctx.beginPath(); ctx.moveTo(-20, -20); ctx.lineTo(-20, 20); ctx.lineTo(24, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#f2f8fa'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('−', -11, -7);
+      ctx.fillStyle = '#2dd4bf';
+      ctx.fillText('+', -11, 15);
+      ctx.fillStyle = '#9fb3c0'; ctx.font = '8px sans-serif';
+      ctx.fillText(c.type === 'opamp' ? 'AMP' : 'CMP', 2, 3);
+      const sat = Math.abs(nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[3])) < 0.25
+        || Math.abs(nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[4])) < 0.25;
+      if (state.running && sat) {
+        ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 8.5px sans-serif';
+        ctx.fillText('SAT', 2, -24);
+      }
+      break;
+    }
+    case 'timer555': {
+      ctx.fillStyle = '#14202c'; roundRect(ctx, -22, -18, 44, 36, 5); ctx.fill();
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#fde68a'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('555', 0, 5);
+      const hi = nodeVoltage(c.pins[2]) - nodeVoltage(c.pins[1]) > 1;
+      ctx.fillStyle = hi && state.running ? '#34d399' : '#33465a';
+      ctx.beginPath(); ctx.arc(15, -11, 3.6, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'logic': {
+      const gate = String(c.params?.gate ?? 'AND');
+      ctx.fillStyle = '#14202c'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (gate === 'NOT' || gate === 'BUF') { ctx.moveTo(-18, -16); ctx.lineTo(-18, 16); ctx.lineTo(14, 0); ctx.closePath(); }
+      else if (gate === 'OR' || gate === 'NOR' || gate === 'XOR' || gate === 'XNOR') {
+        ctx.moveTo(-18, -17); ctx.quadraticCurveTo(-8, 0, -18, 17); ctx.quadraticCurveTo(8, 17, 20, 0); ctx.quadraticCurveTo(8, -17, -18, -17);
+      } else { ctx.moveTo(-18, -17); ctx.lineTo(2, -17); ctx.arc(2, 0, 17, -Math.PI / 2, Math.PI / 2); ctx.lineTo(-18, 17); ctx.closePath(); }
+      ctx.fill(); ctx.stroke();
+      if (gate === 'NAND' || gate === 'NOR' || gate === 'NOT') {
+        ctx.fillStyle = '#0a121a'; ctx.beginPath(); ctx.arc(23, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(gate, -2, 3);
+      break;
+    }
+    case 'dff': {
+      ctx.fillStyle = '#14202c'; roundRect(ctx, -20, -20, 40, 40, 5); ctx.fill();
+      ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#e9d5ff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('D', -11, -8); ctx.fillText('Q', 11, -8);
+      ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-20, 8); ctx.lineTo(-12, 14); ctx.lineTo(-20, 20); ctx.stroke();
+      const q = nodeVoltage(c.pins[2]) - nodeVoltage(c.pins[5]) > 1;
+      ctx.fillStyle = q && state.running ? '#a78bfa' : '#33465a';
+      ctx.beginPath(); ctx.arc(11, 12, 4, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'mosfet':
+    case 'jfet':
+    case 'scr':
+    case 'triac': {
+      const label = c.type === 'jfet' ? 'JFET' : c.type === 'mosfet'
+        ? (String(c.params?.channel ?? 'n') === 'p' ? 'P-MOS' : 'N-MOS') : c.type.toUpperCase();
+      ctx.fillStyle = '#11161d';
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = c.type === 'mosfet' || c.type === 'jfet' ? '#34d399' : '#fb923c'; ctx.stroke();
+      ctx.fillStyle = '#e5e7eb'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, 0, 3);
+      if (Math.abs(i) > 0.001 && state.running) {
+        ctx.fillStyle = '#2dd4bf'; ctx.beginPath(); ctx.arc(11, -11, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+    case 'transformer': {
+      ctx.strokeStyle = '#8fa6b4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-4, -20); ctx.lineTo(-4, 20); ctx.moveTo(4, -20); ctx.lineTo(4, 20); ctx.stroke();
+      ctx.strokeStyle = '#e08a3c'; ctx.lineWidth = 3.4;
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(-13, -13 + k * 13, 6.5, Math.PI / 2, Math.PI * 1.5); ctx.stroke(); }
+      ctx.strokeStyle = '#38bdf8';
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(13, -13 + k * 13, 6.5, -Math.PI / 2, Math.PI / 2); ctx.stroke(); }
+      ctx.fillStyle = '#9fb3c0'; ctx.font = '8.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${c.value}:1`, 0, 30);
+      break;
+    }
+    case 'xtal-osc': {
+      ctx.fillStyle = '#9fb3c0'; roundRect(ctx, -14, -19, 28, 38, 12); ctx.fill();
+      ctx.strokeStyle = '#e8f2f6'; ctx.stroke();
+      ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-4, 0); ctx.lineTo(-1, -8); ctx.lineTo(3, 8); ctx.lineTo(6, 0); ctx.lineTo(10, 0); ctx.stroke();
+      break;
+    }
+    case 'regulator': {
+      ctx.fillStyle = '#8fa6b4'; roundRect(ctx, -13, -22, 26, 10, 3); ctx.fill();
+      ctx.fillStyle = '#14202c'; roundRect(ctx, -19, -12, 38, 28, 5); ctx.fill();
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#fde68a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${c.value}V`, 0, 6);
+      const vin = nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[1]);
+      const vout = nodeVoltage(c.pins[2]) - nodeVoltage(c.pins[1]);
+      if (state.running && vin > 1 && vout < c.value - 0.3) {
+        ctx.fillStyle = '#f59e0b'; ctx.font = 'bold 8px sans-serif';
+        ctx.fillText('DROPOUT', 0, -27);
+      }
+      break;
+    }
+    case 'zener': {
+      ctx.fillStyle = '#1f2937'; roundRect(ctx, -16, -7, 32, 14, 4); ctx.fill();
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(8, -7); ctx.lineTo(8, 7); ctx.moveTo(8, -7); ctx.lineTo(13, -11); ctx.moveTo(8, 7); ctx.lineTo(13, 11); ctx.stroke();
+      ctx.fillStyle = '#fde68a'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${c.value}V`, -3, -12);
+      break;
+    }
+    case 'optocoupler': {
+      ctx.fillStyle = '#14202c'; roundRect(ctx, -22, -17, 44, 34, 5); ctx.fill();
+      ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath(); ctx.moveTo(-15, -7); ctx.lineTo(-5, 0); ctx.lineTo(-15, 7); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#f9a8d4'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(6, -11); ctx.lineTo(6, 11); ctx.moveTo(6, -5); ctx.lineTo(15, -11); ctx.moveTo(6, 5); ctx.lineTo(15, 11); ctx.stroke();
+      ctx.strokeStyle = '#fde68a'; ctx.setLineDash([3, 2]);
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(5, 0); ctx.stroke(); ctx.setLineDash([]);
+      break;
+    }
+    case 'thermistor': {
+      ctx.fillStyle = '#0f3d3a'; ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(-8, 5); ctx.lineTo(-3, -6); ctx.lineTo(2, 2); ctx.lineTo(7, -7); ctx.stroke();
+      ctx.fillStyle = '#99f6e4'; ctx.font = '8.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${Number(c.params?.tempC ?? 25).toFixed(0)}°C`, 0, -19);
+      break;
+    }
+    case 'photodiode': {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(4, 0); ctx.lineTo(-10, 10); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(7, -10); ctx.lineTo(7, 10); ctx.stroke();
+      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-16, -18); ctx.lineTo(-9, -11); ctx.moveTo(-4, -20); ctx.lineTo(0, -12); ctx.stroke();
+      break;
+    }
+    case 'hall': {
+      ctx.fillStyle = '#14202c'; roundRect(ctx, -18, -15, 36, 30, 5); ctx.fill();
+      ctx.strokeStyle = '#a3e635'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.strokeStyle = '#d9f99d'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-8, -9); ctx.lineTo(-8, 9); ctx.moveTo(-8, -9); ctx.lineTo(2, -9); ctx.arc(2, 0, 9, -Math.PI / 2, Math.PI / 2); ctx.lineTo(-8, 9); ctx.stroke();
+      ctx.fillStyle = '#d9f99d'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('H', 11, 3);
+      break;
+    }
     default: {
       ctx.fillStyle = '#1f2937';
       roundRect(ctx, -20, -13, 40, 26, 6); ctx.fill();
@@ -1128,6 +1337,151 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 }
 
+
+/* ---------------- tap probing (A/B) ----------------
+ * Arm probe A or B in the probe bar, then click/tap any node, wire or
+ * component pin: the marker persists on the canvas and the readout
+ * shows live node voltage, branch currents and power straight from
+ * the solver result, plus the A-B differential. Hover (desktop)
+ * previews the nearest node/part without arming anything. */
+interface TapProbe { node: string; x: number; y: number; compId: string | null }
+const tapProbes: { A: TapProbe | null; B: TapProbe | null } = { A: null, B: null };
+let probeArm: 'A' | 'B' | null = null;
+let lastProbeUiMs = 0;
+
+function drawProbeMarkers(ctx: CanvasRenderingContext2D): void {
+  for (const key of ['A', 'B'] as const) {
+    const probe = tapProbes[key];
+    if (!probe) continue;
+    const color = key === 'A' ? '#fbbf24' : '#38bdf8';
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(probe.x, probe.y, 11, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(probe.x - 16, probe.y); ctx.lineTo(probe.x - 6, probe.y);
+    ctx.moveTo(probe.x + 6, probe.y); ctx.lineTo(probe.x + 16, probe.y);
+    ctx.moveTo(probe.x, probe.y - 16); ctx.lineTo(probe.x, probe.y - 6);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(probe.x + 13, probe.y - 13, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0a121a';
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(key, probe.x + 13, probe.y - 9);
+    const label = `${probe.node} ${fmtVolts(nodeVoltage(probe.node))}`;
+    ctx.font = '11px ui-monospace, monospace';
+    const w = ctx.measureText(label).width + 12;
+    const lx = Math.max(4, Math.min(980 - w - 4, probe.x - w / 2));
+    const ly = probe.y > 70 ? probe.y - 44 : probe.y + 20;
+    ctx.fillStyle = 'rgba(6,14,20,.88)';
+    roundRect(ctx, lx, ly, w, 19, 6); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#e8f6f8';
+    ctx.fillText(label, lx + w / 2, ly + 13.5);
+    ctx.restore();
+  }
+}
+
+/** Resolve a canvas tap to the nearest pin/node (or part pin 0). */
+function probeTargetAt(x: number, y: number): TapProbe | null {
+  let best: TapProbe | null = null;
+  let bestD = 72;
+  for (const c of state.comps) {
+    c.pins.forEach((node, k) => {
+      const [lx, ly] = pinPos(c, k);
+      const d = Math.hypot(lx - x, ly - y);
+      if (d < bestD) { bestD = d; best = { node, x: lx, y: ly, compId: c.id }; }
+    });
+    if (c.type === 'wire') {
+      const [x1, y1] = pinPos(c, 0);
+      const [x2, y2] = pinPos(c, 1);
+      const mx = (x1 + x2) / 2; const my = Math.min(y1, y2) - Math.min(46, Math.abs(x2 - x1) * 0.22 + 14);
+      const d = Math.hypot(mx - x, my - y);
+      if (d < bestD) {
+        bestD = d;
+        const nearFirst = Math.hypot(x1 - x, y1 - y) <= Math.hypot(x2 - x, y2 - y);
+        best = { node: c.pins[nearFirst ? 0 : 1], x: mx, y: my, compId: c.id };
+      }
+    }
+  }
+  if (!best) {
+    const c = compAt(x, y);
+    if (c) {
+      const [lx, ly] = pinPos(c, 0);
+      best = { node: c.pins[0], x: lx, y: ly, compId: c.id };
+    }
+  }
+  return best;
+}
+
+function setTapProbe(key: 'A' | 'B', probe: TapProbe | null): void {
+  tapProbes[key] = probe;
+  if (probe && key === 'A') {
+    state.probeNode = probe.node;
+    scopeHistory.length = 0;
+    refreshProbeOptions();
+  }
+  updateProbeReadout();
+}
+
+function fmtPower(w: number): string {
+  const a = Math.abs(w);
+  if (a < 1e-6) return '0 µW';
+  if (a < 1e-3) return `${(w * 1e6).toFixed(0)} µW`;
+  if (a < 1) return `${(w * 1000).toFixed(1)} mW`;
+  return `${w.toFixed(2)} W`;
+}
+
+function updateProbeReadout(): void {
+  const host = document.getElementById('probe-read');
+  if (!host) return;
+  const r = state.result;
+  const line = (key: 'A' | 'B'): string => {
+    const probe = tapProbes[key];
+    if (!probe) return `<span class="probe-key ${key.toLowerCase()}">${key}</span> not placed — arm ${key}, tap a node / wire / pin`;
+    if (!r) return `<span class="probe-key ${key.toLowerCase()}">${key}</span> ${escapeHtml(probe.node)} — press Run`;
+    const reading = probeReading(r, state.comps, probe.node);
+    const branches = reading.branches.slice(0, 4)
+      .map((b) => `${escapeHtml(b.label)} ${fmtCurrent(b.current)} · ${fmtPower(b.power)}`)
+      .join(' &nbsp;|&nbsp; ');
+    return `<span class="probe-key ${key.toLowerCase()}">${key}</span> <b>${escapeHtml(probe.node)}</b> ` +
+      `<span class="readout">${fmtVolts(reading.voltageA)}</span>` +
+      (branches ? `<span class="note"> ${branches}</span>` : '');
+  };
+  let diff = '';
+  if (tapProbes.A && tapProbes.B && r) {
+    const reading = probeReading(r, state.comps, tapProbes.A.node, tapProbes.B.node);
+    diff = `<div class="probe-diff">A − B = <span class="readout">${fmtVolts(reading.differential ?? 0)}</span></div>`;
+  }
+  host.innerHTML = `<div>${line('A')}</div><div>${line('B')}</div>${diff}`;
+}
+
+function initProbeBar(): void {
+  const arm = (key: 'A' | 'B' | null) => {
+    probeArm = probeArm === key ? null : key;
+    for (const k of ['a', 'b'] as const) {
+      document.getElementById(`probe-arm-${k}`)?.setAttribute(
+        'aria-pressed', String(probeArm === k.toUpperCase()));
+    }
+    const hint = document.getElementById('probe-hint');
+    if (hint) hint.textContent = probeArm
+      ? `probe ${probeArm} armed — tap any node, wire or pin on the canvas`
+      : 'arm A or B, then tap the canvas · hover previews · values are live from the solver';
+  };
+  document.getElementById('probe-arm-a')?.addEventListener('click', () => arm('A'));
+  document.getElementById('probe-arm-b')?.addEventListener('click', () => arm('B'));
+  document.getElementById('probe-wave-a')?.addEventListener('click', () => {
+    if (tapProbes.A) { addWaveSignal('node', tapProbes.A.node); bus.write(`[probe] A node ${tapProbes.A.node} -> wave viewer\n`); }
+  });
+  document.getElementById('probe-wave-b')?.addEventListener('click', () => {
+    if (tapProbes.B) { addWaveSignal('node', tapProbes.B.node); bus.write(`[probe] B node ${tapProbes.B.node} -> wave viewer\n`); }
+  });
+  document.getElementById('probe-clear')?.addEventListener('click', () => {
+    tapProbes.A = null; tapProbes.B = null; arm(null); updateProbeReadout();
+  });
+  updateProbeReadout();
+}
+
 /* ---------------- interaction ---------------- */
 
 function canvasPos(e: PointerEvent): [number, number] {
@@ -1168,6 +1522,27 @@ function nearestNode(x: number, y: number): { node: string; gx: number; gy: numb
   return best;
 }
 
+
+function updateHover(e: PointerEvent): void {
+  const tip = document.getElementById('probe-hover');
+  if (!tip) return;
+  const [x, y] = canvasPos(e);
+  const target = probeTargetAt(x, y);
+  const shell = document.querySelector('.canvas-shell') as HTMLElement | null;
+  if (!target || !shell) { tip.hidden = true; return; }
+  const comp = state.comps.find((c) => c.id === target.compId);
+  const r = state.result;
+  tip.innerHTML = `<b>${escapeHtml(target.node)}</b> ${fmtVolts(nodeVoltage(target.node))}` +
+    (comp ? `<br>${escapeHtml(comp.label)} · ${fmtCurrent(r?.currents[comp.id] ?? 0)} · ${fmtPower(r?.powers[comp.id] ?? 0)}` : '');
+  const rect = ($('bench-canvas') as HTMLCanvasElement).getBoundingClientRect();
+  const shellRect = shell.getBoundingClientRect();
+  const left = ((x / 980) * rect.width) + (rect.left - shellRect.left);
+  const top = ((y / 600) * rect.height) + (rect.top - shellRect.top);
+  tip.style.left = `${Math.max(4, Math.min(shellRect.width - 190, left + 14))}px`;
+  tip.style.top = `${Math.max(4, top - 52)}px`;
+  tip.hidden = false;
+}
+
 let dragComp: UiComp | null = null;
 
 function initCanvas(): void {
@@ -1197,6 +1572,24 @@ function initCanvas(): void {
         return;
       }
     }
+    if (probeArm) {
+      const target = probeTargetAt(x, y);
+      if (target) {
+        setTapProbe(probeArm, target);
+        bus.write(`[probe ${probeArm}] ${target.node} = ${fmtVolts(nodeVoltage(target.node))}\n`);
+        // Advance A -> B for a quick differential pair, then disarm.
+        probeArm = probeArm === 'A' && !tapProbes.B ? 'B' : null;
+        for (const k of ['a', 'b'] as const) {
+          document.getElementById(`probe-arm-${k}`)?.setAttribute(
+            'aria-pressed', String(probeArm === k.toUpperCase()));
+        }
+        const hint = document.getElementById('probe-hint');
+        if (hint) hint.textContent = probeArm
+          ? `probe ${probeArm} armed — tap a second node for the A-B differential`
+          : 'probes placed — markers persist; arm again to move one';
+        return;
+      }
+    }
     if (e.altKey) {
       const target = nearestNode(x, y);
       if (target) { addWaveSignal('node', target.node); bus.write(`[wave] added node ${target.node}\n`); return; }
@@ -1214,6 +1607,7 @@ function initCanvas(): void {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && !dragComp) updateHover(e);
     if (!dragComp || dragComp.type === 'switch' || dragComp.type === 'button') return;
     const [x, y] = canvasPos(e);
     dragComp.x = Math.max(0, Math.round((x - OX) / UNIT));
@@ -1224,7 +1618,11 @@ function initCanvas(): void {
     dragComp = null;
   };
   canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointerleave', release);
+  canvas.addEventListener('pointerleave', () => {
+    release();
+    const tip = document.getElementById('probe-hover');
+    if (tip) tip.hidden = true;
+  });
   document.addEventListener('keydown', (e) => {
     const target = e.target as HTMLElement;
     if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT') return;
@@ -1252,6 +1650,12 @@ function placeComp(name: string, gx: number, gy: number): void {
     : `n-${id}-${k}`;
   const pins = item.pins.map((_, k) => nodeFor(k));
   if (item.type === 'servo' || item.type.endsWith('-module')) pins[0] = 'rail', pins[1] = 'gnd';
+  if (item.type === 'opamp' || item.type === 'comparator') { pins[3] = 'rail'; pins[4] = 'gnd'; }
+  if (item.type === 'logic') { pins[3] = 'rail'; pins[4] = 'gnd'; }
+  if (item.type === 'dff') { pins[4] = 'rail'; pins[5] = 'gnd'; }
+  if (item.type === 'timer555' || item.type === 'hall') { pins[0] = 'rail'; pins[1] = 'gnd'; }
+  if (item.type === 'xtal-osc') { pins[1] = 'rail'; pins[2] = 'gnd'; }
+  if (item.type === 'regulator') { pins[0] = 'rail'; pins[1] = 'gnd'; }
   const comp: UiComp = {
     id, type: item.type as UiComp['type'], x: gx, y: gy,
     x2: gx + 3, y2: gy, value: item.value, label: item.name,
@@ -1469,7 +1873,8 @@ function renderKnobPopup(c: UiComp): void {
   hideKnobPopup();
   const spec = DIAL_SPECS[c.type];
   const isDiode = c.type === 'diode' || c.type === 'led';
-  if (!spec && !isDiode) return;
+  const hasParamDials = (PARAM_DIALS[c.type] ?? []).length > 0;
+  if (!spec && !isDiode && !hasParamDials && c.type !== 'timer555' && c.type !== 'logic') return;
   const shell = document.querySelector('.canvas-shell') as HTMLElement | null;
   const canvas = $('bench-canvas') as HTMLCanvasElement;
   if (!shell || !canvas) return;
@@ -1557,6 +1962,13 @@ function renderKnobPopup(c: UiComp): void {
     markActiveChip();
   }
 
+  appendParamDials(card, c, refreshPopupThumb);
+  if (c.type === 'timer555' || c.type === 'logic') {
+    const note = document.createElement('span');
+    note.className = 'note';
+    note.textContent = PART_NOTES[c.type] ?? '';
+    card.append(note);
+  }
   if (isDiode) {
     const chips = document.createElement('div');
     chips.className = 'knob-chips';
@@ -1600,6 +2012,89 @@ document.addEventListener('pointerdown', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hideKnobPopup();
 });
+
+
+/** Param dials per new part type (inspector + pop-up share these). */
+interface ParamDial { key: string; label: string; spec: DialSpec; def: number; note?: string }
+const PARAM_DIALS: Record<string, ParamDial[]> = {
+  opamp: [
+    { key: 'gain', label: 'open-loop gain (simplified)', spec: { min: 100, max: 20000, log: true, unit: 'x', eSeries: false }, def: 2000 },
+    { key: 'slewVus', label: 'slew rate (simplified)', spec: { min: 0.05, max: 20, log: true, unit: 'V/µs', eSeries: false }, def: 0.5 },
+    { key: 'gbwMHz', label: 'gain-bandwidth (note only)', spec: { min: 0.1, max: 50, log: true, unit: 'MHz', eSeries: false }, def: 1 },
+  ],
+  comparator: [
+    { key: 'hysteresis', label: 'hysteresis', spec: { min: 0, max: 1, log: false, unit: 'V', eSeries: false }, def: 0.05 },
+  ],
+  transformer: [
+    { key: 'lm', label: 'magnetizing inductance (simplified)', spec: { min: 0.001, max: 10, log: true, unit: 'H', eSeries: true }, def: 0.5 },
+  ],
+  regulator: [
+    { key: 'dropout', label: 'dropout voltage', spec: { min: 0.1, max: 3, log: false, unit: 'V', eSeries: false }, def: 2.0 },
+    { key: 'limit', label: 'current limit', spec: { min: 0.05, max: 3, log: false, unit: 'A', eSeries: false }, def: 1.0 },
+  ],
+  thermistor: [
+    { key: 'tempC', label: 'temperature', spec: { min: -20, max: 125, log: false, unit: '°C', eSeries: false }, def: 25 },
+    { key: 'beta', label: 'beta constant', spec: { min: 2000, max: 6000, log: false, unit: 'K', eSeries: false }, def: 3950 },
+  ],
+  hall: [
+    { key: 'fieldMt', label: 'magnetic field', spec: { min: -100, max: 100, log: false, unit: 'mT', eSeries: false }, def: 0 },
+  ],
+  photodiode: [
+    { key: 'lux', label: 'light', spec: { min: 1, max: 10000, log: true, unit: 'lux', eSeries: false }, def: 300 },
+  ],
+  mosfet: [
+    { key: 'vth', label: 'threshold Vth', spec: { min: -5, max: 5, log: false, unit: 'V', eSeries: false }, def: 2.0 },
+  ],
+  optocoupler: [
+    { key: 'ctr', label: 'current transfer ratio', spec: { min: 0.1, max: 5, log: true, unit: 'x', eSeries: false }, def: 1.0 },
+  ],
+  scr: [
+    { key: 'igt', label: 'gate trigger current', spec: { min: 0.0005, max: 0.05, log: true, unit: 'A', eSeries: false }, def: 0.005 },
+  ],
+  triac: [
+    { key: 'igt', label: 'gate trigger current', spec: { min: 0.0005, max: 0.05, log: true, unit: 'A', eSeries: false }, def: 0.005 },
+  ],
+};
+
+const PART_NOTES: Record<string, string> = {
+  opamp: 'pins: out, in+, in-, Vcc, Vee (rails auto-wired to bench supply + gnd; dial the bench supply for rail voltage). Simplified: finite gain, saturation 0.15 V inside rails, slew only when the timestep resolves it, GBW is a labelled parameter.',
+  comparator: 'pins: out, in+, in-, Vcc, Vee. Hysteresis shifts the threshold by ±hyst/2 with output state (Schmitt action). Push-pull simplified output.',
+  timer555: 'pins: Vcc, gnd, out, trig, thresh, discharge. Astable f = 1.44/((R1+2R2)C) — dial the external R1/R2/C parts. Monostable pulse = 1.1RC (trig low, discharge+thresh tied to the RC node). Simplified push-pull output.',
+  logic: 'pins: a, b, out, Vcc, gnd. Simplified CMOS: threshold at half supply, 50 Ω output.',
+  dff: 'pins: d, clk, q, qbar, Vcc, gnd. Rising-edge capture.',
+  mosfet: 'pins: drain, gate, source. Square-law simplified model + body diode; no gate charge.',
+  jfet: 'pins: drain, gate, source. Idss/Vp square law, simplified.',
+  transformer: 'pins: p1, p2, s1, s2. Value dial = turns ratio Ns:Np. Magnetizing inductance across the primary; no core saturation (labelled simplified). DC in = magnetizing current ramp, no steady secondary.',
+  'xtal-osc': 'pins: out, Vcc, gnd. Bench-scaled frequency — a real MHz crystal cannot be resolved at bench timesteps (labelled simplified).',
+  regulator: 'pins: in, gnd, out. Value dial = regulated volts. Output cannot exceed Vin − dropout; overload folds the output down at the current limit (simplified).',
+  zener: 'value dial = Vz. Wire cathode to the node, anode to gnd for a shunt reference through a series resistor.',
+  optocoupler: 'pins: led+, led-, collector, emitter. Ic = CTR × Iled, soft saturation (simplified).',
+  scr: 'pins: anode, cathode, gate. Latches on gate trigger, releases below holding current.',
+  triac: 'pins: mt2, mt1, gate. Bidirectional latch (simplified).',
+  thermistor: 'value dial = R25. R(T) = R25·exp(beta·(1/T − 1/298.15)). Dial temperature live.',
+  photodiode: 'pins: anode, cathode. Reverse photocurrent ∝ lux (simplified); bias it reverse through a load resistor.',
+  hall: 'pins: Vcc, gnd, out. Output = half supply + 25 mV/mT × field, clamped to rails (simplified ratiometric).',
+};
+
+function appendParamDials(host: HTMLElement, c: UiComp, refreshThumb?: () => void): void {
+  for (const d of PARAM_DIALS[c.type] ?? []) {
+    host.append(makeDial({
+      label: d.label, spec: d.spec, value: Number(c.params?.[d.key] ?? d.def), snapDefault: false,
+      onChange: (v) => {
+        c.params = { ...(c.params ?? {}), [d.key]: v };
+        solverUpdate(c.id, { params: { [d.key]: v } });
+        refreshThumb?.();
+      },
+    }));
+  }
+  const note = PART_NOTES[c.type];
+  if (note) {
+    const el = document.createElement('span');
+    el.className = 'note';
+    el.textContent = note;
+    host.append(el);
+  }
+}
 
 function renderInspector(): void {
   const el = $('inspector');
@@ -1792,6 +2287,25 @@ function renderInspector(): void {
     note.className = 'note';
     note.textContent = 'wireless part — wavefronts emanate when powered + running; instruments in the wireless panel';
     el.append(note);
+  }
+  appendParamDials(el, c, refreshThumb);
+  if (c.type === 'logic') {
+    const row = document.createElement('div');
+    row.className = 'diode-row';
+    const gates = ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUF'];
+    const current = String(c.params?.gate ?? 'AND');
+    row.innerHTML = `<label class="field">gate
+      <select id="insp-gate" aria-label="Logic gate type">
+        ${gates.map((g) => `<option value="${g}"${g === current ? ' selected' : ''}>${g}</option>`).join('')}
+      </select></label>`;
+    el.append(row);
+    (row.querySelector('#insp-gate') as HTMLSelectElement).addEventListener('change', (e) => {
+      const gate = (e.target as HTMLSelectElement).value;
+      c.params = { ...(c.params ?? {}), gate };
+      c.label = `${gate} gate`;
+      solverUpdate(c.id, { params: { gate } });
+      refreshThumb();
+    });
   }
   const actions = document.createElement('div');
   actions.className = 'insp-actions';
@@ -2449,6 +2963,10 @@ function updateMeters(): void {
   mSupply.textContent = fmtCurrent(supply) + (r?.shortCircuit ? ' ⚠ LIMIT' : '');
   mSupply.className = `v ${r?.shortCircuit ? 'red' : 'amber'}`;
   $('m-time').textContent = `${state.simTime.toFixed(1)} s`;
+  if ((tapProbes.A || tapProbes.B) && performance.now() - lastProbeUiMs > 150) {
+    lastProbeUiMs = performance.now();
+    updateProbeReadout();
+  }
   const insp = document.getElementById('insp-read');
   if (insp && sel) {
     const v = nodeVoltage(sel.pins[0]) - nodeVoltage(sel.pins[1] ?? 'gnd');
@@ -3483,6 +4001,7 @@ function init(): void {
   renderCapabilities();
   initSerial();
   initCanvas();
+  initProbeBar();
   initPanels();
   initWaveViewer();
   $('catalog-grid').innerHTML = CATALOG.map((entry) => `
@@ -3509,6 +4028,19 @@ function init(): void {
     $('robot-demo').setAttribute('aria-pressed', 'true');
   }
   if (hash.get('run') === '1') void toggleRun();
+  // Deep-link probes: #probeA=<node>&probeB=<node> places markers.
+  for (const key of ['A', 'B'] as const) {
+    const node = hash.get(`probe${key}`);
+    if (!node) continue;
+    for (const c of state.comps) {
+      const k = c.pins.indexOf(node);
+      if (k >= 0) {
+        const [lx, ly] = pinPos(c, k);
+        setTapProbe(key, { node, x: lx, y: ly, compId: c.id });
+        break;
+      }
+    }
+  }
   const scrollTo = hash.get('scroll');
   if (scrollTo) {
     document.querySelector(`[data-panel="${scrollTo}"]`)?.scrollIntoView();

@@ -6,7 +6,7 @@
  *
  * Run: npm run test:maker   (tsc -> node)
  */
-import { Circuit, voltageColor, currentDot, bounceClosed, resistorBands, type Comp } from '../src/maker/circuit.js';
+import { Circuit, voltageColor, currentDot, bounceClosed, resistorBands, probeReading, thermistorResistance, timer555AstableHz, timer555MonostableS, logicEval, type Comp } from '../src/maker/circuit.js';
 import { Controller, preprocessSketch, BOARDS } from '../src/maker/controller.js';
 import {
   lcResonanceHz, generateRadio, fftMagnitudesDb, peakBin, arrayFactor, beamPeakDeg,
@@ -610,6 +610,360 @@ async function controllerTests(): Promise<void> {
     STANDARD_VALUES.capacitor.includes(25e-12) && STANDARD_VALUES.capacitor.includes(100e-6));
   check('battery chips include 3.3/5/9V',
     [3.3, 5, 9].every((v) => STANDARD_VALUES.battery.includes(v)));
+}
+
+
+/* ---- build21: opamp / comparator ---- */
+{
+  const rails = [
+    comp({ id: 'vp', type: 'supply', pins: ['vcc', 'gnd'], value: 12 }),
+    comp({ id: 'vn', type: 'supply', pins: ['gnd', 'vee'], value: 12 }),
+  ];
+  // Inverting: gain -Rf/Rin = -20k/10k = -2, Vin 1 V -> -2 V.
+  const inv = new Circuit([...rails,
+    comp({ id: 'vin', type: 'supply', pins: ['vin', 'gnd'], value: 1 }),
+    comp({ id: 'rin', type: 'resistor', pins: ['vin', 'nm'], value: 10000 }),
+    comp({ id: 'rf', type: 'resistor', pins: ['nm', 'out'], value: 20000 }),
+    comp({ id: 'oa', type: 'opamp', pins: ['out', 'gnd', 'nm', 'vcc', 'vee'] }),
+  ]);
+  let r = inv.step(0.0005);
+  for (let k = 0; k < 20; k++) r = inv.step(0.0005);
+  console.log(`  [measure] opamp inverting out=${r.voltages['out'].toFixed(4)}V (theory -2)`);
+  check('opamp inverting gain -Rf/Rin', approx(r.voltages['out'], -2, 0.04), `got ${r.voltages['out']}`);
+  check('opamp virtual earth', approx(r.voltages['nm'], 0, 0.01), `got ${r.voltages['nm']}`);
+  // Non-inverting: gain 1+Rf/Rin = 3, Vin 1 V -> 3 V.
+  const non = new Circuit([...rails,
+    comp({ id: 'vin', type: 'supply', pins: ['vin', 'gnd'], value: 1 }),
+    comp({ id: 'rin', type: 'resistor', pins: ['nm', 'gnd'], value: 10000 }),
+    comp({ id: 'rf', type: 'resistor', pins: ['nm', 'out'], value: 20000 }),
+    comp({ id: 'oa', type: 'opamp', pins: ['out', 'vin', 'nm', 'vcc', 'vee'] }),
+  ]);
+  for (let k = 0; k < 20; k++) r = non.step(0.0005);
+  console.log(`  [measure] opamp non-inverting out=${r.voltages['out'].toFixed(4)}V (theory 3)`);
+  check('opamp non-inverting gain 1+Rf/Rin', approx(r.voltages['out'], 3, 0.06), `got ${r.voltages['out']}`);
+  // Differential: (V+ - V-) with matched resistors = V+ - V- = 1 V.
+  const diff = new Circuit([...rails,
+    comp({ id: 'vp1', type: 'supply', pins: ['vp1', 'gnd'], value: 3 }),
+    comp({ id: 'vm1', type: 'supply', pins: ['vm1', 'gnd'], value: 2 }),
+    comp({ id: 'r1', type: 'resistor', pins: ['vm1', 'nm'], value: 10000 }),
+    comp({ id: 'rf', type: 'resistor', pins: ['nm', 'out'], value: 10000 }),
+    comp({ id: 'r2', type: 'resistor', pins: ['vp1', 'np'], value: 10000 }),
+    comp({ id: 'r3', type: 'resistor', pins: ['np', 'gnd'], value: 10000 }),
+    comp({ id: 'oa', type: 'opamp', pins: ['out', 'np', 'nm', 'vcc', 'vee'] }),
+  ]);
+  for (let k = 0; k < 20; k++) r = diff.step(0.0005);
+  check('opamp differential V+ - V-', approx(r.voltages['out'], 1, 0.04), `got ${r.voltages['out']}`);
+  // Saturation clamps inside rails (5 V rail, sat 0.15 -> ~4.85).
+  const sat = new Circuit([
+    comp({ id: 'vp', type: 'supply', pins: ['vcc', 'gnd'], value: 5 }),
+    comp({ id: 'vn', type: 'supply', pins: ['gnd', 'vee'], value: 5 }),
+    comp({ id: 'vin', type: 'supply', pins: ['vin', 'gnd'], value: 10 }),
+    comp({ id: 'oa', type: 'opamp', pins: ['out', 'vin', 'gnd', 'vcc', 'vee'] }),
+  ]);
+  for (let k = 0; k < 20; k++) r = sat.step(0.0005);
+  console.log(`  [measure] opamp saturation out=${r.voltages['out'].toFixed(4)}V (rail 5 - 0.15)`);
+  check('opamp saturation clamp at rail-0.15', approx(r.voltages['out'], 4.85, 0.06), `got ${r.voltages['out']}`);
+  // Comparator threshold + hysteresis 0.4 around 2.5 V ref.
+  const cmp = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'ref', type: 'supply', pins: ['ref', 'gnd'], value: 2.5 }),
+    comp({ id: 'vin', type: 'supply', pins: ['vin', 'gnd'], value: 2.0 }),
+    comp({ id: 'c', type: 'comparator', pins: ['out', 'vin', 'ref', 'rail', 'gnd'], params: { hysteresis: 0.4 } }),
+    comp({ id: 'rl', type: 'resistor', pins: ['out', 'gnd'], value: 10000 }),
+  ]);
+  const settle = () => { let x = cmp.step(0.0005); for (let k = 0; k < 9; k++) x = cmp.step(0.0005); return x.voltages['out']; };
+  check('comparator low below threshold', settle() < 0.2);
+  cmp.update('vin', { value: 2.6 });
+  check('comparator hysteresis holds low at 2.6 (<2.7)', settle() < 0.2);
+  cmp.update('vin', { value: 2.8 });
+  check('comparator trips high at 2.8', settle() > 4.7);
+  cmp.update('vin', { value: 2.4 });
+  check('comparator hysteresis holds high at 2.4 (>2.3)', settle() > 4.7);
+  cmp.update('vin', { value: 2.2 });
+  check('comparator releases low at 2.2', settle() < 0.2);
+}
+
+/* ---- build21: 555 astable + monostable ---- */
+{
+  check('555 astable formula helper', approx(timer555AstableHz(10000, 10000, 10e-6), 4.8, 0.01));
+  check('555 monostable formula helper', approx(timer555MonostableS(10000, 10e-6), 0.11, 1e-9));
+  const ast = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'r1', type: 'resistor', pins: ['rail', 'ndis'], value: 10000 }),
+    comp({ id: 'r2', type: 'resistor', pins: ['ndis', 'nth'], value: 10000 }),
+    comp({ id: 'cap', type: 'capacitor', pins: ['nth', 'gnd'], value: 10e-6, params: { rating: 16, rLeak: 1e9 } }),
+    comp({ id: 't', type: 'timer555', pins: ['rail', 'gnd', 'out', 'nth', 'nth', 'ndis'] }),
+  ]);
+  const dt = 0.0002;
+  const edges: number[] = [];
+  let prev = 0;
+  for (let k = 0; k < 20000; k++) {
+    const o = ast.step(dt).voltages['out'] > 2.5 ? 1 : 0;
+    if (o && !prev) edges.push(k * dt);
+    prev = o;
+  }
+  const period = edges[3] - edges[2];
+  const freq = 1 / period;
+  console.log(`  [measure] 555 astable f=${freq.toFixed(3)}Hz (theory 4.800)`);
+  check('555 astable f = 1.44/((R1+2R2)C)', approx(freq, 4.8, 0.25), `got ${freq}`);
+  // Monostable: R=10k C=10u -> 0.11 s pulse.
+  const mono = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'r', type: 'resistor', pins: ['rail', 'nth'], value: 10000 }),
+    comp({ id: 'cap', type: 'capacitor', pins: ['nth', 'gnd'], value: 10e-6, params: { rating: 16, rLeak: 1e9 } }),
+    comp({ id: 'trig', type: 'supply', pins: ['ntr', 'gnd'], value: 5 }),
+    comp({ id: 't', type: 'timer555', pins: ['rail', 'gnd', 'out', 'ntr', 'nth', 'nth'] }),
+  ]);
+  for (let k = 0; k < 50; k++) mono.step(dt);
+  mono.update('trig', { value: 0 });
+  let highTime = 0;
+  let started = false;
+  for (let k = 0; k < 3000; k++) {
+    const hi = mono.step(dt).voltages['out'] > 2.5;
+    if (k === 5) mono.update('trig', { value: 5 });
+    if (hi) { started = true; highTime += dt; }
+    else if (started) break;
+  }
+  console.log(`  [measure] 555 monostable pulse=${highTime.toFixed(4)}s (theory 0.1100)`);
+  check('555 monostable pulse = 1.1RC', approx(highTime, 0.11, 0.012), `got ${highTime}`);
+}
+
+/* ---- build21: logic truth tables + D flip-flop ---- */
+{
+  const tables: Record<string, boolean[]> = {
+    AND: [false, false, false, true], OR: [false, true, true, true],
+    NAND: [true, true, true, false], NOR: [true, false, false, false],
+    XOR: [false, true, true, false],
+  };
+  for (const [gate, table] of Object.entries(tables)) {
+    const combos: [number, number][] = [[0, 0], [0, 5], [5, 0], [5, 5]];
+    combos.forEach(([a, b], idx) => {
+      const ckt = new Circuit([
+        comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+        comp({ id: 'sa', type: 'supply', pins: ['na', 'gnd'], value: a }),
+        comp({ id: 'sb', type: 'supply', pins: ['nb', 'gnd'], value: b }),
+        comp({ id: 'g', type: 'logic', pins: ['na', 'nb', 'out', 'rail', 'gnd'], params: { gate } }),
+        comp({ id: 'rl', type: 'resistor', pins: ['out', 'gnd'], value: 10000 }),
+      ]);
+      let r = ckt.step(0.0005);
+      for (let k = 0; k < 9; k++) r = ckt.step(0.0005);
+      check(`logic ${gate}(${a ? 1 : 0},${b ? 1 : 0})`, (r.voltages['out'] > 2.5) === table[idx],
+        `got ${r.voltages['out']}`);
+      check(`logicEval ${gate}(${a ? 1 : 0},${b ? 1 : 0})`, logicEval(gate, a > 0, b > 0) === table[idx]);
+    });
+  }
+  for (const a of [0, 5]) {
+    const ckt = new Circuit([
+      comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+      comp({ id: 'sa', type: 'supply', pins: ['na', 'gnd'], value: a }),
+      comp({ id: 'g', type: 'logic', pins: ['na', 'gnd', 'out', 'rail', 'gnd'], params: { gate: 'NOT' } }),
+      comp({ id: 'rl', type: 'resistor', pins: ['out', 'gnd'], value: 10000 }),
+    ]);
+    let r = ckt.step(0.0005);
+    for (let k = 0; k < 9; k++) r = ckt.step(0.0005);
+    check(`logic NOT(${a ? 1 : 0})`, (r.voltages['out'] > 2.5) === (a === 0), `got ${r.voltages['out']}`);
+  }
+  const ff = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'd', type: 'supply', pins: ['nd', 'gnd'], value: 5 }),
+    comp({ id: 'clk', type: 'supply', pins: ['nclk', 'gnd'], value: 0 }),
+    comp({ id: 'ff', type: 'dff', pins: ['nd', 'nclk', 'q', 'qb', 'rail', 'gnd'] }),
+    comp({ id: 'rl', type: 'resistor', pins: ['q', 'gnd'], value: 10000 }),
+    comp({ id: 'rl2', type: 'resistor', pins: ['qb', 'gnd'], value: 10000 }),
+  ]);
+  const settleFf = () => { let x = ff.step(0.0005); for (let k = 0; k < 4; k++) x = ff.step(0.0005); return x; };
+  check('dff Q starts low', settleFf().voltages['q'] < 0.2);
+  ff.update('clk', { value: 5 });
+  let fr = settleFf();
+  check('dff rising edge captures D=1', fr.voltages['q'] > 4.7 && fr.voltages['qb'] < 0.2,
+    `q=${fr.voltages['q']} qb=${fr.voltages['qb']}`);
+  ff.update('d', { value: 0 });
+  check('dff holds without clock edge', settleFf().voltages['q'] > 4.7);
+  ff.update('clk', { value: 0 });
+  settleFf();
+  ff.update('clk', { value: 5 });
+  fr = settleFf();
+  check('dff next rising edge captures D=0', fr.voltages['q'] < 0.2 && fr.voltages['qb'] > 4.7);
+}
+
+/* ---- build21: MOSFET / JFET / regulator / transformer / sensors ---- */
+{
+  const mosOn = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'rl', type: 'resistor', pins: ['rail', 'nd'], value: 100 }),
+    comp({ id: 'm', type: 'mosfet', pins: ['nd', 'rail', 'gnd'], params: { channel: 'n', vth: 2 } }),
+  ]);
+  let r = mosOn.step(0.0005);
+  for (let k = 0; k < 9; k++) r = mosOn.step(0.0005);
+  console.log(`  [measure] mosfet on Vd=${r.voltages['nd'].toFixed(4)}V I=${(r.currents['m'] * 1000).toFixed(2)}mA`);
+  check('mosfet N on: drain pulled near gnd', r.voltages['nd'] < 0.2, `got ${r.voltages['nd']}`);
+  const mosOff = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'rl', type: 'resistor', pins: ['rail', 'nd'], value: 100 }),
+    comp({ id: 'm', type: 'mosfet', pins: ['nd', 'gnd', 'gnd'], params: { channel: 'n', vth: 2 } }),
+  ]);
+  for (let k = 0; k < 10; k++) r = mosOff.step(0.0005);
+  check('mosfet N off: drain at rail, no current', r.voltages['nd'] > 4.9 && Math.abs(r.currents['m']) < 1e-6,
+    `Vd=${r.voltages['nd']} I=${r.currents['m']}`);
+  const pmos = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'm', type: 'mosfet', pins: ['nd', 'gnd', 'rail'], params: { channel: 'p', vth: -2 } }),
+    comp({ id: 'rl', type: 'resistor', pins: ['nd', 'gnd'], value: 100 }),
+  ]);
+  for (let k = 0; k < 10; k++) r = pmos.step(0.0005);
+  check('mosfet P on: drain near rail', r.voltages['nd'] > 4.8, `got ${r.voltages['nd']}`);
+  const jfet = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'rd', type: 'resistor', pins: ['rail', 'nd'], value: 1000 }),
+    comp({ id: 'j', type: 'jfet', pins: ['nd', 'gnd', 'gnd'], params: { idss: 0.008, vp: -3 } }),
+  ]);
+  for (let k = 0; k < 10; k++) r = jfet.step(0.0005);
+  check('jfet conducts at Vgs=0', r.currents['j'] > 0.001 && r.currents['j'] < 0.008, `got ${r.currents['j']}`);
+  // Regulator: 7805-class dropout 2 V.
+  const regAt = (vin: number, vout: number, dropout: number) => {
+    const ckt = new Circuit([
+      comp({ id: 's', type: 'supply', pins: ['vin', 'gnd'], value: vin }),
+      comp({ id: 'reg', type: 'regulator', pins: ['vin', 'gnd', 'out'], value: vout, params: { dropout, limit: 1 } }),
+      comp({ id: 'rl', type: 'resistor', pins: ['out', 'gnd'], value: 100 }),
+    ]);
+    let x = ckt.step(0.0005);
+    for (let k = 0; k < 9; k++) x = ckt.step(0.0005);
+    return x.voltages['out'];
+  };
+  console.log(`  [measure] regulator 9V->${regAt(9, 5, 2).toFixed(4)}V 6V->${regAt(6, 5, 2).toFixed(4)}V`);
+  check('regulator regulates 9V -> 5V', approx(regAt(9, 5, 2), 5, 0.05));
+  check('regulator dropout: 6V in -> 4V out', approx(regAt(6, 5, 2), 4, 0.05), `got ${regAt(6, 5, 2)}`);
+  check('regulator 1117-class: 4.5V -> 3.3V', approx(regAt(4.5, 3.3, 1.1), 3.3, 0.05));
+  check('regulator 1117 dropout: 4V -> 2.9V', approx(regAt(4, 3.3, 1.1), 2.9, 0.05));
+  // Transformer 2:1, 10 V primary step -> ~20 V secondary (open-ish).
+  const xf = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['p1', 'gnd'], value: 10 }),
+    comp({ id: 'xf', type: 'transformer', pins: ['p1', 'gnd', 's1', 'gnd'], value: 2, params: { lm: 10 } }),
+    comp({ id: 'rl', type: 'resistor', pins: ['s1', 'gnd'], value: 100000 }),
+  ]);
+  r = xf.step(0.0001);
+  console.log(`  [measure] transformer 2:1 secondary=${r.voltages['s1'].toFixed(4)}V (theory 20)`);
+  check('transformer voltage ratio Ns/Np', approx(r.voltages['s1'], 20, 0.2), `got ${r.voltages['s1']}`);
+  // Thermistor beta equation.
+  check('thermistor R(25C) = R25', approx(thermistorResistance(10000, 3950, 25), 10000, 1));
+  check('thermistor R(50C) ~3.59k', approx(thermistorResistance(10000, 3950, 50), 3588, 40),
+    `got ${thermistorResistance(10000, 3950, 50)}`);
+  check('thermistor R(0C) ~33.6k', approx(thermistorResistance(10000, 3950, 0), 33621, 300));
+  const therm = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'r1', type: 'resistor', pins: ['rail', 'n1'], value: 10000 }),
+    comp({ id: 'th', type: 'thermistor', pins: ['n1', 'gnd'], value: 10000, params: { beta: 3950, tempC: 50 } }),
+  ]);
+  for (let k = 0; k < 10; k++) r = therm.step(0.0005);
+  const expectV = 5 * 3588 / (10000 + 3588);
+  check('thermistor divider at 50C', approx(r.voltages['n1'], expectV, 0.03), `got ${r.voltages['n1']} want ${expectV}`);
+  // Zener reference part.
+  const zen = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 9 }),
+    comp({ id: 'rz', type: 'resistor', pins: ['rail', 'nz'], value: 1000 }),
+    comp({ id: 'z', type: 'zener', pins: ['gnd', 'nz'], value: 5.1 }),
+  ]);
+  for (let k = 0; k < 10; k++) r = zen.step(0.0005);
+  check('zener part clamps at Vz', approx(r.voltages['nz'], 5.1, 0.25), `got ${r.voltages['nz']}`);
+  // Optocoupler: LED on -> collector pulled down.
+  const opt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'rled', type: 'resistor', pins: ['rail', 'na'], value: 330 }),
+    comp({ id: 'opt', type: 'optocoupler', pins: ['na', 'gnd', 'nc', 'gnd'], params: { ctr: 1 } }),
+    comp({ id: 'rc', type: 'resistor', pins: ['rail', 'nc'], value: 1000 }),
+  ]);
+  for (let k = 0; k < 10; k++) r = opt.step(0.0005);
+  check('optocoupler LED on pulls collector low', r.voltages['nc'] < 0.6, `got ${r.voltages['nc']}`);
+  // Hall: 40 mT -> 2.5 + 25mV/mT*40 = 3.5 V.
+  const hall = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'h', type: 'hall', pins: ['rail', 'gnd', 'out'], params: { fieldMt: 40 } }),
+    comp({ id: 'rl', type: 'resistor', pins: ['out', 'gnd'], value: 100000 }),
+  ]);
+  for (let k = 0; k < 10; k++) r = hall.step(0.0005);
+  check('hall output vs field', approx(r.voltages['out'], 3.5, 0.03), `got ${r.voltages['out']}`);
+  // Photodiode: 1000 lux -> 30 uA through 100k -> node at 5-3 = 2 V.
+  const pd = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'pd', type: 'photodiode', pins: ['gnd', 'na'], params: { lux: 1000 } }),
+    comp({ id: 'rl', type: 'resistor', pins: ['rail', 'na'], value: 100000 }),
+  ]);
+  for (let k = 0; k < 10; k++) r = pd.step(0.0005);
+  check('photodiode photocurrent node', approx(r.voltages['na'], 2.0, 0.08), `got ${r.voltages['na']}`);
+  // SCR latch.
+  const scr = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 12 }),
+    comp({ id: 'rl', type: 'resistor', pins: ['rail', 'na'], value: 100 }),
+    comp({ id: 'gate', type: 'supply', pins: ['ng', 'gnd'], value: 0 }),
+    comp({ id: 'scr', type: 'scr', pins: ['na', 'gnd', 'ng'] }),
+  ]);
+  const settleScr = () => { let x = scr.step(0.0005); for (let k = 0; k < 9; k++) x = scr.step(0.0005); return x.voltages['na']; };
+  check('scr off blocks', settleScr() > 11.5);
+  scr.update('gate', { value: 5 });
+  check('scr gate trigger turns on', settleScr() < 2);
+  scr.update('gate', { value: 0 });
+  check('scr latches after gate removed', settleScr() < 2);
+  // Crystal oscillator (scaled): 1 kHz square toggles.
+  const xtal = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5 }),
+    comp({ id: 'x', type: 'xtal-osc', pins: ['out', 'rail', 'gnd'], value: 1000 }),
+    comp({ id: 'rl', type: 'resistor', pins: ['out', 'gnd'], value: 10000 }),
+  ]);
+  const samples: number[] = [];
+  for (let k = 0; k < 40; k++) samples.push(xtal.step(0.0001).voltages['out']);
+  check('xtal-osc toggles high and low', Math.max(...samples) > 4.5 && Math.min(...samples) < 0.5);
+}
+
+/* ---- build21: tap probe readings ---- */
+{
+  // Divider 5V -10k- n1 -10k- gnd: probe A on n1 = 2.5 V exact,
+  // probe B on rail = 5 V, A-B = -2.5 V. Branch current 0.25 mA.
+  const comps = [
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, label: 'supply' }),
+    comp({ id: 'r1', type: 'resistor', pins: ['rail', 'n1'], value: 10000, label: '10k top' }),
+    comp({ id: 'r2', type: 'resistor', pins: ['n1', 'gnd'], value: 10000, label: '10k bottom' }),
+  ];
+  const ckt = new Circuit(comps);
+  let r = ckt.step(0.0005);
+  for (let k = 0; k < 9; k++) r = ckt.step(0.0005);
+  const reading = probeReading(r, comps, 'n1', 'rail');
+  console.log(`  [measure] probe A n1=${reading.voltageA.toFixed(4)}V B rail=${reading.voltageB?.toFixed(4)}V A-B=${reading.differential?.toFixed(4)}V`);
+  check('probe node voltage = divider exact', approx(reading.voltageA, 2.5, 0.01), `got ${reading.voltageA}`);
+  check('probe A-B differential', approx(reading.differential ?? 0, -2.5, 0.01), `got ${reading.differential}`);
+  const r1Branch = reading.branches.find((b) => b.compId === 'r1');
+  check('probe branch current 0.25mA', approx(Math.abs(r1Branch?.current ?? 0), 0.00025, 0.00002),
+    `got ${r1Branch?.current}`);
+  check('probe branch power V*I', approx(r1Branch?.power ?? 0, 2.5 * 0.00025, 0.0001),
+    `got ${r1Branch?.power}`);
+  check('probe lists both divider branches', reading.branches.length === 2);
+}
+
+/* ---- build21: catalog + examples + thumbnails ---- */
+{
+  const newTypes = ['opamp', 'comparator', 'timer555', 'logic', 'dff', 'mosfet', 'jfet',
+    'transformer', 'xtal-osc', 'regulator', 'zener', 'optocoupler', 'scr', 'triac',
+    'thermistor', 'photodiode', 'hall'];
+  for (const t of newTypes) {
+    check(`catalog working: ${t}`, CATALOG.some((e) => e.type === t && e.status === 'working'));
+    check(`thumbnail: ${t}`, THUMBNAIL_TYPES.includes(t) && partThumbnail(t).includes('<svg'));
+  }
+  const examples = buildExamples();
+  for (const id of ['opamp-amp', 'comparator-thermostat', 'timer555-blinker', 'logic-playground']) {
+    check(`example exists: ${id}`, examples.some((e) => e.id === id));
+  }
+  // Every example circuit solves without NaN (new parts included).
+  for (const ex of examples) {
+    const ckt = new Circuit([
+      comp({ id: 'rail-supply', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+      ...ex.comps.map((c) => comp({ id: c.id, type: c.type, pins: c.pins, value: c.value, params: c.params ?? {}, label: c.label })),
+    ]);
+    let ok = true;
+    for (let k = 0; k < 12; k++) {
+      const res = ckt.step(0.0005);
+      if (Object.values(res.voltages).some((v) => !Number.isFinite(v))) ok = false;
+    }
+    check(`example solves finite: ${ex.id}`, ok);
+  }
 }
 
 async function main(): Promise<void> {

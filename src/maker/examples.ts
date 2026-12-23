@@ -633,6 +633,97 @@ void loop() { delay(1000); }`,
     ],
   });
 
+  examples.push({
+    id: 'opamp-amp', title: 'Op-amp amplifier — gain from two resistors', board: 'uno',
+    teach: 'Non-inverting amplifier: the divider makes 1.25 V, gain = 1 + Rf/Rin = 1 + 20k/10k = 3, so the output sits at 3.75 V and lights the LED. The op-amp fights to keep its two inputs equal — that one rule derives every op-amp circuit. Tap the output node with probe A to read it live. Simplified model, labelled: finite gain, saturation 0.15 V inside the rails, slew/GBW are parameters, not a transistor-level core. Try Rf = 100k: the output saturates at the rail instead of reaching 13.75 V.',
+    code: `// Analog circuit: no sketch needed, the solver does it all.
+void setup() {
+  Serial.begin(9600);
+  Serial.println("op-amp gain = 1 + Rf/Rin = 3, in 1.25V out 3.75V");
+}
+void loop() { delay(1000); }`,
+    comps: [
+      wire(2, 2, 8, 2, 'rail', 'nrail', '#ef4444'),
+      c('resistor', 9, 3, 30000, '30 kΩ', ['nrail', 'nin']),
+      c('resistor', 9, 7, 10000, '10 kΩ', ['nin', 'gnd']),
+      c('opamp', 15, 5, 0, 'op-amp (simplified)', ['nout', 'nin', 'nm', 'rail', 'gnd'], { params: { gain: 2000, slewVus: 0.5, gbwMHz: 1 } }),
+      c('resistor', 15, 2, 20000, 'Rf 20 kΩ', ['nm', 'nout']),
+      c('resistor', 12, 8, 10000, 'Rin 10 kΩ', ['nm', 'gnd']),
+      c('resistor', 20, 5, 470, '470 Ω', ['nout', 'nled']),
+      c('led', 24, 5, 0, 'LED', ['nled', 'gnd'], { color: '#2dd4bf', params: { vf: 2.0 } }),
+    ],
+  });
+
+  examples.push({
+    id: 'comparator-thermostat', title: 'Comparator thermostat — hysteresis stops chatter', board: 'uno',
+    teach: 'The NTC thermistor divider falls as temperature rises; the comparator trips when it crosses the 2.73 V reference and the LED (your heater/fan) switches. Click the thermistor and dial the temperature up past ~22 C. Hysteresis (0.1 V here) means the switch-off point is lower than switch-on — without it, noise at the threshold makes the output chatter. Same circuit with positive feedback is a Schmitt trigger.',
+    code: `// Analog thermostat: dial the thermistor temperature.
+void setup() {
+  Serial.begin(9600);
+  Serial.println("thermostat: heat past ~22C, LED on");
+}
+void loop() { delay(1000); }`,
+    comps: [
+      c('resistor', 8, 3, 10000, '10 kΩ', ['rail', 'nsense']),
+      c('thermistor', 8, 7, 10000, 'NTC 10 kΩ', ['nsense', 'gnd'], { params: { beta: 3950, tempC: 20 } }),
+      c('resistor', 12, 3, 10000, '10 kΩ', ['rail', 'nref']),
+      c('resistor', 12, 7, 12000, '12 kΩ', ['nref', 'gnd']),
+      c('comparator', 17, 5, 0, 'comparator', ['nout', 'nref', 'nsense', 'rail', 'gnd'], { params: { hysteresis: 0.1 } }),
+      c('resistor', 21, 5, 330, '330 Ω', ['nout', 'nled']),
+      c('led', 25, 5, 0, 'heater LED', ['nled', 'gnd'], { color: '#f59e0b', params: { vf: 2.0 } }),
+    ],
+  });
+
+  examples.push({
+    id: 'timer555-blinker', title: '555 blinker — astable timing from R and C', board: 'uno',
+    teach: 'The classic 555 astable: the capacitor charges through R1+R2 and discharges through R2, bouncing between 1/3 and 2/3 of the supply. f = 1.44 / ((R1 + 2*R2) * C) = 1.44 / (30k * 10u) = 4.8 Hz. Click R1, R2 or the capacitor and dial them — the blink rate follows the formula. Probe the capacitor node to watch the exponential sawtooth between the thresholds. Simplified push-pull output, labelled.',
+    code: `// 555 astable: f = 1.44/((R1+2R2)C) = 4.8 Hz
+void setup() {
+  Serial.begin(9600);
+  Serial.println("555 blinking at 4.8 Hz - dial R or C");
+}
+void loop() { delay(1000); }`,
+    comps: [
+      c('resistor', 8, 3, 10000, 'R1 10 kΩ', ['rail', 'ndis']),
+      c('resistor', 12, 3, 10000, 'R2 10 kΩ', ['ndis', 'nth']),
+      c('capacitor', 12, 7, 10e-6, '10 µF', ['nth', 'gnd'], { params: { rating: 16, electrolytic: true } }),
+      c('timer555', 17, 5, 0, '555 timer', ['rail', 'gnd', 'nout', 'nth', 'nth', 'ndis']),
+      c('resistor', 21, 5, 220, '220 Ω', ['nout', 'nled']),
+      c('led', 25, 5, 0, 'LED', ['nled', 'gnd'], { color: '#ff4444', params: { vf: 2.0 } }),
+    ],
+  });
+
+  examples.push({
+    id: 'logic-playground', title: 'Logic playground — gates + D flip-flop', board: 'uno',
+    teach: 'Flip switches A and B and read the truth tables off the LEDs: AND needs both, OR needs either, XOR needs exactly one. The D flip-flop below copies D (= switch A) to Q only on the rising edge of the clock button — that edge-triggered memory is the atom every register and counter is built from. Simplified CMOS levels, labelled: threshold at half supply.',
+    code: `// Logic playground: switches A/B, clock button for the DFF.
+void setup() {
+  Serial.begin(9600);
+  Serial.println("AND OR XOR + D flip-flop: flip A and B");
+}
+void loop() { delay(1000); }`,
+    comps: [
+      c('switch', 5, 3, 0, 'switch A', ['rail', 'na'], { params: { kind: 'toggle', closed: true } }),
+      c('resistor', 8, 3, 10000, '10 kΩ pull-down', ['na', 'gnd']),
+      c('switch', 5, 6, 0, 'switch B', ['rail', 'nb'], { params: { kind: 'toggle', closed: false } }),
+      c('resistor', 8, 6, 10000, '10 kΩ pull-down', ['nb', 'gnd']),
+      c('logic', 13, 3, 0, 'AND gate', ['na', 'nb', 'nand', 'rail', 'gnd'], { params: { gate: 'AND' } }),
+      c('resistor', 17, 3, 330, '330 Ω', ['nand', 'nled1']),
+      c('led', 20, 3, 0, 'AND LED', ['nled1', 'gnd'], { color: '#2dd4bf', params: { vf: 2.0 } }),
+      c('logic', 13, 6, 0, 'OR gate', ['na', 'nb', 'nor', 'rail', 'gnd'], { params: { gate: 'OR' } }),
+      c('resistor', 17, 6, 330, '330 Ω', ['nor', 'nled2']),
+      c('led', 20, 6, 0, 'OR LED', ['nled2', 'gnd'], { color: '#38bdf8', params: { vf: 2.0 } }),
+      c('logic', 13, 9, 0, 'XOR gate', ['na', 'nb', 'nxor', 'rail', 'gnd'], { params: { gate: 'XOR' } }),
+      c('resistor', 17, 9, 330, '330 Ω', ['nxor', 'nled3']),
+      c('led', 20, 9, 0, 'XOR LED', ['nled3', 'gnd'], { color: '#f59e0b', params: { vf: 2.0 } }),
+      c('button', 5, 12, 0, 'clock button', ['rail', 'nclk'], { params: { momentary: true } }),
+      c('resistor', 8, 12, 10000, '10 kΩ pull-down', ['nclk', 'gnd']),
+      c('dff', 13, 12, 0, 'D flip-flop', ['na', 'nclk', 'nq', 'nqb', 'rail', 'gnd']),
+      c('resistor', 17, 12, 330, '330 Ω', ['nq', 'nled4']),
+      c('led', 20, 12, 0, 'Q LED', ['nled4', 'gnd'], { color: '#a78bfa', params: { vf: 2.0 } }),
+    ],
+  });
+
   return examples;
 }
 
@@ -675,6 +766,23 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'rf-module', name: 'RF receiver/transmitter module', status: 'working', note: 'Supply draw + signal pin; simplified demod model.' },
   { type: 'wifi-module', name: 'Wi-Fi module', status: 'working', note: 'Breadboard radio for boards without one; scan/connect/HTTP.' },
   { type: 'ble-module', name: 'BLE module', status: 'working', note: 'Advertising + GATT virtual; real devices via bridge.' },
+  { type: 'opamp', name: 'Op-amp', status: 'working', note: 'Ideal finite-gain core, saturation inside rails; GBW/slew labelled simplified.' },
+  { type: 'comparator', name: 'Comparator (hysteresis)', status: 'working', note: 'Schmitt thresholds from state; open-collector option.' },
+  { type: 'timer555', name: '555 timer', status: 'working', note: 'Astable f=1.44/((R1+2R2)C), monostable 1.1RC; simplified push-pull out.' },
+  { type: 'logic', name: 'Logic gates AND/OR/NOT/NAND/NOR/XOR', status: 'working', note: 'CMOS levels, threshold at half supply, simplified.' },
+  { type: 'dff', name: 'D flip-flop', status: 'working', note: 'Rising-edge capture, Q + Qbar.' },
+  { type: 'mosfet', name: 'MOSFET N/P channel', status: 'working', note: 'Square-law linear/saturation + body diode; no gate charge, labelled.' },
+  { type: 'jfet', name: 'JFET (N-channel)', status: 'working', note: 'Idss/Vp square law, simplified.' },
+  { type: 'transformer', name: 'Transformer', status: 'working', note: 'Turns ratio + magnetizing inductance; no core saturation, labelled.' },
+  { type: 'xtal-osc', name: 'Crystal oscillator', status: 'working', note: 'Bench-scaled frequency (MHz unresolved at bench timesteps), labelled.' },
+  { type: 'regulator', name: 'Voltage regulator (7805 / AMS1117-class)', status: 'working', note: 'Dropout + current limit fold-down, simplified.' },
+  { type: 'zener', name: 'Zener reference diode', status: 'working', note: 'Reverse breakdown clamp at Vz, soft knee.' },
+  { type: 'optocoupler', name: 'Optocoupler', status: 'working', note: 'Ic = CTR x Iled with soft saturation, simplified.' },
+  { type: 'scr', name: 'SCR (thyristor)', status: 'working', note: 'Gate trigger + holding-current latch.' },
+  { type: 'triac', name: 'Triac', status: 'working', note: 'Bidirectional latch, simplified.' },
+  { type: 'thermistor', name: 'Thermistor NTC', status: 'working', note: 'Beta equation R(T), temperature dial.' },
+  { type: 'photodiode', name: 'Photodiode', status: 'working', note: 'Photocurrent proportional to lux, simplified.' },
+  { type: 'hall', name: 'Hall sensor', status: 'working', note: 'Ratiometric output vs field (mT dial), simplified.' },
   { type: 'lcd', name: 'LCD 16×2 (I2C)', status: 'planned', note: 'Catalogued honestly — next Maker increment.' },
   { type: 'temp', name: 'Temperature/humidity sensor', status: 'planned', note: 'Virtual Wi-Fi example already returns fake telemetry; part model planned.' },
   { type: 'imu', name: 'IMU (accel/gyro)', status: 'planned', note: 'Planned with the robot arena expansion.' },
