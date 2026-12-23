@@ -32,7 +32,8 @@ export interface Example {
   code: string;
   comps: UiComp[];
   robot?: boolean;
-  wireless?: 'radio' | 'wifi';
+  wireless?: 'radio' | 'wifi' | 'ble' | 'beam';
+  mode?: 'breadboard' | 'grid';
 }
 
 let seq = 0;
@@ -521,6 +522,97 @@ void loop() {
     ],
   });
 
+  examples.push({
+    id: 'fm-radio-breadboard', title: 'FM radio — built on the breadboard', board: 'giga', wireless: 'radio',
+    teach: 'Every part is on the breadboard: whip antenna feeds the LC tank (100 nH + 25 pF resonates near 100 MHz, f = 1/2π√LC), the RF module demodulates (simplified model), audio drives the speaker. Drag L or C values in the inspector and the resonance readout follows. The Giga R1-class board just supervises over serial.',
+    code: `// FM radio on the breadboard; Giga-class board supervises.
+void setup() {
+  Serial.begin(115200);
+  Serial.println("FM bench: tank ~100 MHz, antenna up");
+}
+void loop() { delay(2000); }`,
+    comps: [
+      c('antenna', 4, 3, 0, 'whip antenna', ['nant', 'gnd'], { params: { radiationR: 50, kind: 'whip' } }),
+      wire(4, 5, 9, 5, 'nant', 'ntank', '#38bdf8'),
+      c('inductor', 11, 4, 100e-9, '100 nH tank coil', ['ntank', 'gnd'], { params: { rw: 0.5 } }),
+      c('capacitor', 15, 4, 25e-12, '25 pF tank cap', ['ntank', 'gnd'], { params: { rating: 50 } }),
+      c('rf-module', 19, 5, 0, 'FM receiver module', ['rail', 'gnd', 'ntank'], { params: { drawA: 0.02 } }),
+      wire(19, 8, 22, 8, 'ntank', 'naud', '#f59e0b'),
+      c('capacitor', 22, 6, 10e-6, '10 µF audio coupling', ['ntank', 'naud'], { params: { rating: 16 } }),
+      c('speaker', 24, 4, 32, '32 Ω speaker', ['naud', 'gnd'], { params: { rating: 0.25 } }),
+    ],
+  });
+
+  examples.push({
+    id: 'wifi-module-breadboard', title: 'Wi-Fi module on the breadboard — web LED', board: 'uno', wireless: 'wifi',
+    teach: 'An Uno-class board has no radio, so you add one: the Wi-Fi module sits on the breadboard, powered from the rail (watch its 160 mA TX draw in the supply meter), enable pin driven by D8. Run, then scan/connect/HTTP in the wireless panel — packets animate from the placed module. Unplug its power wire and the radio dies: modules are circuits too.',
+    code: `// Wi-Fi module on the breadboard, enable on D8.
+void setup() {
+  pinMode(8, OUTPUT);
+  pinMode(13, OUTPUT);
+  Serial.begin(9600);
+  digitalWrite(8, HIGH);
+  Serial.println("wifi module enabled - scan in wireless panel");
+  WiFi.begin("vhdlcodes-lab", "password");
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+}
+void loop() {
+  digitalWrite(13, HIGH);
+  delay(700);
+  digitalWrite(13, LOW);
+  delay(700);
+}`,
+    comps: [
+      c('wifi-module', 14, 4, 0, 'Wi-Fi module', ['rail', 'gnd', 'nen'], { params: { drawA: 0.16 } }),
+      wire(4, 2, 14, 2, 'pin:D8', 'nen', '#a78bfa'),
+      c('antenna', 20, 3, 0, '2.4 GHz antenna', ['nant', 'gnd'], { params: { radiationR: 50, kind: 'patch' } }),
+      wire(18, 5, 20, 5, 'rail', 'nant', '#38bdf8'),
+      wire(4, 8, 12, 8, 'pin:D13', 'n1'),
+      c('resistor', 14, 8, 220, '220 Ω', ['n1', 'n2']),
+      c('led', 18, 8, 0, 'web LED', ['n2', 'gnd'], { color: '#38bdf8', params: { vf: 2.0 } }),
+    ],
+  });
+
+  examples.push({
+    id: 'ble-beacon-breadboard', title: 'BLE beacon — advertise from the breadboard', board: 'giga', wireless: 'ble',
+    teach: 'The BLE module on the breadboard advertises on channels 37/38/39 (watch the wavefronts), drawing only ~35 mA. The Giga R1-class board also has built-in BLE — compare: module on a breadboard vs radio on the board. Scan in the wireless panel to see the GATT tree.',
+    code: `// BLE beacon: module enabled from D9.
+void setup() {
+  pinMode(9, OUTPUT);
+  Serial.begin(115200);
+  digitalWrite(9, HIGH);
+  Serial.println("BLE beacon advertising on ch 37/38/39");
+}
+void loop() { delay(1000); }`,
+    comps: [
+      c('ble-module', 14, 4, 0, 'BLE module', ['rail', 'gnd', 'nen'], { params: { drawA: 0.035 } }),
+      wire(4, 2, 14, 2, 'pin:D9', 'nen', '#a78bfa'),
+      c('antenna', 20, 3, 0, 'BLE antenna', ['nant', 'gnd'], { params: { radiationR: 50, kind: 'dipole' } }),
+      c('crystal', 10, 8, 12e-15, '16 MHz crystal', ['nxtal', 'gnd'], { params: { esr: 40 } }),
+      c('capacitor', 14, 8, 18e-12, '18 pF load cap', ['nxtal', 'gnd'], { params: { rating: 50 } }),
+      c('led', 22, 8, 0, 'beacon LED', ['nled', 'gnd'], { color: '#a78bfa', params: { vf: 2.4 } }),
+      c('resistor', 18, 8, 330, '330 Ω', ['nen', 'nled']),
+    ],
+  });
+
+  examples.push({
+    id: 'beamforming-grid', title: 'Beamforming array — steer the beam on the grid', board: 'giga', wireless: 'beam', mode: 'grid',
+    teach: 'Six patch elements on the grid, each fed through the RF module with its own phase. Click an element and drag its phase slider: the beam pattern overlay steers. Equal phase steps across the row aim the beam; random phases scatter it. This is Wi-Fi/5G beamforming with your hands on it.',
+    code: `// Phased array: phase per element aims the beam.
+void setup() {
+  Serial.begin(115200);
+  Serial.println("array up: click an element, drag phase");
+}
+void loop() { delay(1000); }`,
+    comps: [
+      c('rf-module', 5, 11, 0, 'RF feed module', ['rail', 'gnd', 'nfeed'], { params: { drawA: 0.05 } }),
+      ...[0, 1, 2, 3, 4, 5].map((k) => c('array-element', 7 + k * 3, 6, 0, `element ${k + 1}`, [`nfeed${k}`, 'gnd'], { params: { radiationR: 50, phaseDeg: k * 30 } })),
+      ...[0, 1, 2, 3, 4, 5].map((k) => wire(5, 11, 7 + k * 3, 8, 'nfeed', `nfeed${k}`, '#38bdf8')),
+    ],
+  });
+
+
   return examples;
 }
 
@@ -557,6 +649,12 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'sensor', name: 'Ultrasonic / IR / line sensors', status: 'working', note: 'Arena-driven in the robot example.' },
   { type: 'battery', name: 'Battery / bench supply', status: 'working', note: 'Internal R + current limit + short warning.' },
   { type: 'wire', name: 'Jumper wires', status: 'working', note: 'Bent jumpers, ampacity, voltage colour.' },
+  { type: 'antenna', name: 'Antennas (whip / dipole / patch)', status: 'working', note: 'Radiation resistance in the solver; wavefronts from the placed part.' },
+  { type: 'array-element', name: 'Phased-array element', status: 'working', note: 'Per-element phase; beam pattern overlay steers live.' },
+  { type: 'crystal', name: 'Crystal', status: 'working', note: 'Motional-arm model + load caps.' },
+  { type: 'rf-module', name: 'RF receiver/transmitter module', status: 'working', note: 'Supply draw + signal pin; simplified demod model.' },
+  { type: 'wifi-module', name: 'Wi-Fi module', status: 'working', note: 'Breadboard radio for boards without one; scan/connect/HTTP.' },
+  { type: 'ble-module', name: 'BLE module', status: 'working', note: 'Advertising + GATT virtual; real devices via bridge.' },
   { type: 'lcd', name: 'LCD 16×2 (I2C)', status: 'planned', note: 'Catalogued honestly — next Maker increment.' },
   { type: 'temp', name: 'Temperature/humidity sensor', status: 'planned', note: 'Virtual Wi-Fi example already returns fake telemetry; part model planned.' },
   { type: 'imu', name: 'IMU (accel/gyro)', status: 'planned', note: 'Planned with the robot arena expansion.' },

@@ -21,6 +21,7 @@ import {
   type PairMode, type PairTransport,
 } from './bridge';
 import { ConsoleBus } from '../lab/console-bus';
+import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART } from './art';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -259,34 +260,64 @@ const PALETTE: { group: string; items: { type: string; name: string; value: numb
       { type: 'buzzer-passive', name: 'Passive piezo', value: 0, color: '#374151', pins: ['a', 'b'] },
       { type: 'speaker', name: 'Speaker 8 Ω', value: 8, color: '#78350f', pins: ['a', 'b'], params: { rating: 0.5 } },
       { type: 'sevenseg', name: '7-segment', value: 0, color: '#7f1d1d', pins: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] },
+      { type: 'stepper', name: 'Stepper motor', value: 0.01, color: '#64748b', pins: ['a', 'b'], params: { rw: 8 } },
+      { type: 'hbridge', name: 'H-bridge driver', value: 0, color: '#7c3aed', pins: ['a', 'b'], params: { dir: 1, duty: 0.8, vcc: 6 } },
+      { type: 'mic', name: 'Microphone', value: 0, color: '#9ca3af', pins: ['a', 'b'], params: { signalV: 0.01, freq: 440 } },
+      { type: 'sensor', name: 'Ultrasonic sensor', value: 0, color: '#2dd4bf', pins: ['a', 'b', 'c'], params: { outV: 0.5 } },
+    ],
+  },
+  {
+    group: 'Wireless / RF',
+    items: [
+      { type: 'antenna', name: 'Whip antenna', value: 0, color: '#38bdf8', pins: ['a', 'b'], params: { radiationR: 50, kind: 'whip' } },
+      { type: 'antenna', name: 'Dipole antenna', value: 0, color: '#38bdf8', pins: ['a', 'b'], params: { radiationR: 73, kind: 'dipole' } },
+      { type: 'antenna', name: 'Patch antenna', value: 0, color: '#38bdf8', pins: ['a', 'b'], params: { radiationR: 50, kind: 'patch' } },
+      { type: 'array-element', name: 'Array element', value: 0, color: '#2dd4bf', pins: ['a', 'b'], params: { radiationR: 50, phaseDeg: 0 } },
+      { type: 'crystal', name: 'Crystal 16 MHz', value: 12e-15, color: '#c8d6de', pins: ['a', 'b'], params: { esr: 40 } },
+      { type: 'rf-module', name: 'RF module', value: 0, color: '#f59e0b', pins: ['a', 'b', 'c'], params: { drawA: 0.02 } },
+      { type: 'wifi-module', name: 'Wi-Fi module', value: 0, color: '#38bdf8', pins: ['a', 'b', 'c'], params: { drawA: 0.16 } },
+      { type: 'ble-module', name: 'BLE module', value: 0, color: '#a78bfa', pins: ['a', 'b', 'c'], params: { drawA: 0.035 } },
+      { type: 'inductor', name: 'Tank coil 100 nH', value: 100e-9, color: '#b45309', pins: ['a', 'b'], params: { rw: 0.5 } },
+      { type: 'capacitor', name: 'Tank cap 25 pF', value: 25e-12, color: '#2563eb', pins: ['a', 'b'], params: { rating: 50 } },
     ],
   },
 ];
 
+let paletteQuery = '';
 function renderPalette(): void {
   const pal = $('palette');
   pal.innerHTML = '';
+  const q = paletteQuery.trim().toLowerCase();
+  let shown = 0;
   for (const group of PALETTE) {
+    const items = group.items.filter((i) => !q || i.name.toLowerCase().includes(q) || group.group.toLowerCase().includes(q));
+    if (!items.length) continue;
     const h = document.createElement('h3');
     h.textContent = group.group;
     pal.append(h);
-    for (const item of group.items) {
+    const grid = document.createElement('div');
+    grid.className = 'pal-grid';
+    for (const item of items) {
+      shown++;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'pal-item';
+      btn.className = 'pal-card';
       btn.setAttribute('aria-pressed', String(state.placingType === item.name));
-      btn.innerHTML = `<span class="dot" style="background:${item.color}"></span>${escapeHtml(item.name)}<small>place</small>`;
+      btn.title = `Place ${item.name} on the ${state.mode}`;
+      btn.innerHTML = `<span class="pal-thumb">${partThumbnail(item.type, item.params ?? {}, item.color)}</span><span class="pal-name">${escapeHtml(item.name)}</span>`;
       btn.addEventListener('click', () => {
         state.placingType = state.placingType === item.name ? null : item.name;
         renderPalette();
       });
       btn.dataset.place = item.name;
-      pal.append(btn);
+      grid.append(btn);
     }
+    pal.append(grid);
   }
+  if (!shown) pal.innerHTML = '<p class="note">No parts match that search.</p>';
   const note = document.createElement('p');
   note.className = 'note';
-  note.textContent = 'Full catalog (incl. honestly-planned parts) is at the bottom.';
+  note.textContent = 'Click a part, then click the board to place it. Full catalog at the bottom.';
   pal.append(note);
 }
 
@@ -314,6 +345,7 @@ function loadExample(ex: Example): void {
   loadSolver();
   bus.clear();
   bus.write(`[example loaded: ${ex.title} — press Run]\n`);
+  if (ex.mode) setMode(ex.mode);
   if (ex.wireless) switchWirelessTab(ex.wireless);
   robot.reset();
 }
@@ -327,7 +359,7 @@ function renderExamples(): void {
     btn.className = 'example-card';
     btn.dataset.example = ex.id;
     btn.setAttribute('aria-pressed', 'false');
-    btn.innerHTML = `<b>${escapeHtml(ex.title)}</b><span>${ex.board === 'uno' ? 'Uno-class · 5 V' : 'ESP32-class · 3.3 V'}${ex.robot ? ' · robot arena' : ''}${ex.wireless ? ' · wireless' : ''}</span>`;
+    btn.innerHTML = `<b>${escapeHtml(ex.title)}</b><span>${BOARD_ART[ex.board].short} · ${BOARDS[ex.board].vcc} V${ex.robot ? ' · robot arena' : ''}${ex.wireless ? ' · wireless on board' : ''}</span>`;
     btn.addEventListener('click', () => loadExample(ex));
     grid.append(btn);
   }
@@ -335,49 +367,87 @@ function renderExamples(): void {
 
 /* ---------------- board art / pins ---------------- */
 
+function renderBoardSelector(): void {
+  const host = $('board-selector');
+  host.innerHTML = '';
+  (Object.keys(BOARD_ART) as BoardKind[]).forEach((kind) => {
+    const a = BOARD_ART[kind];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'board-card';
+    btn.dataset.board = kind;
+    btn.setAttribute('aria-pressed', String(state.board === kind));
+    btn.innerHTML = `<span class="board-thumb">${boardThumbnail(kind)}</span>
+      <span class="board-card-name">${a.short}</span>
+      <span class="board-card-sub">${a.form} · ${a.radio}</span>`;
+    btn.addEventListener('click', () => setBoard(kind));
+    host.append(btn);
+  });
+}
+
 function syncBoardButtons(): void {
-  $('board-uno').setAttribute('aria-pressed', String(state.board === 'uno'));
-  $('board-esp32').setAttribute('aria-pressed', String(state.board === 'esp32'));
+  document.querySelectorAll<HTMLElement>('.board-card').forEach((el) => {
+    el.setAttribute('aria-pressed', String(el.dataset.board === state.board));
+  });
   $('legend-max').textContent = `${BOARDS[state.board].vcc} V`;
   updateBenchSub();
 }
 
 function updateBenchSub(): void {
   $('bench-sub').textContent =
-    `${state.mode === 'breadboard' ? 'breadboard · 830 tie-points' : 'free grid / schematic'} · solver in ${state.solverMode}`;
+    `${state.mode === 'breadboard' ? 'breadboard · 830 tie-points' : 'free grid / schematic'} · ${BOARD_ART[state.board].short} · solver in ${state.solverMode}`;
 }
 
 function renderBoardArt(): void {
   const spec = BOARDS[state.board];
-  const art = $('board-art');
-  art.className = `board-art${state.board === 'esp32' ? ' esp' : ''}`;
+  $('board-stage').innerHTML = boardSvg(state.board);
   $('board-name').textContent = spec.name;
-  $('board-notes').textContent = spec.notes + ' Click a pin, then click a canvas node to add a jumper.';
-  const row = $('pin-row');
-  row.innerHTML = '';
-  for (const pin of [...spec.digitalPins, ...spec.analogPins]) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'pin-btn';
-    btn.dataset.pin = pin;
-    btn.textContent = pin + (spec.pwmPins.includes(pin) ? '~' : '');
-    btn.title = `Wire ${pin} to a node`;
-    btn.addEventListener('click', () => {
+  $('board-notes').textContent = spec.notes;
+  document.querySelectorAll<SVGGElement>('.hdr-pin').forEach((g) => {
+    const pin = g.dataset.pin!;
+    const pick = () => {
       state.wireFromPin = state.wireFromPin === pin ? null : pin;
-      row.querySelectorAll('.pin-btn').forEach((b) => b.classList.toggle('selected', (b as HTMLElement).dataset.pin === state.wireFromPin));
-    });
-    row.append(btn);
-  }
+      refreshPinArt();
+      bus.write(state.wireFromPin ? `[wire] ${pin} selected — click a breadboard node\n` : '[wire] cancelled\n');
+    };
+    g.addEventListener('click', pick);
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+  const reset = document.getElementById('board-reset');
+  const doReset = () => {
+    controller.stop();
+    controller = makeController();
+    loadSolver();
+    bus.write('[board] reset — press Run\n');
+    refreshPinArt();
+  };
+  reset?.addEventListener('click', doReset);
+  reset?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doReset(); } });
+  refreshPinArt();
 }
 
 function refreshPinArt(): void {
   if (!controller) return;
-  document.querySelectorAll<HTMLElement>('.pin-btn').forEach((btn) => {
-    const pin = btn.dataset.pin!;
+  document.querySelectorAll<SVGGElement>('.hdr-pin').forEach((g) => {
+    const pin = g.dataset.pin!;
     const st = controller.pins.get(pin);
-    btn.classList.toggle('high', !!st && st.mode === 'output' && st.level === 1);
-    btn.classList.toggle('pwm', !!st && (st.mode === 'pwm' || st.mode === 'dac') && st.duty > 0.02);
+    const glow = g.querySelector('.hdr-glow') as SVGCircleElement | null;
+    const high = !!st && st.mode === 'output' && st.level === 1;
+    const pwm = !!st && (st.mode === 'pwm' || st.mode === 'dac') && st.duty > 0.02;
+    if (glow) {
+      glow.setAttribute('fill', high ? '#fbbf24' : pwm ? '#38bdf8' : '#243140');
+      glow.setAttribute('r', high || pwm ? '4.6' : '3');
+    }
+    g.classList.toggle('selected', state.wireFromPin === pin);
   });
+  const power = document.getElementById('board-power-led');
+  if (power) power.setAttribute('fill', state.running ? '#34d399' : '#1d3a2e');
+  const user = document.getElementById('board-user-led');
+  if (user) {
+    const builtin = state.board === 'esp32' ? 'GPIO2' : state.board === 'pico' ? 'GP25' : 'D13';
+    const st = controller.pins.get(builtin);
+    user.setAttribute('fill', st && st.mode === 'output' && st.level === 1 ? '#fbbf24' : '#3a2c14');
+  }
 }
 
 /* ---------------- canvas rendering ---------------- */
@@ -430,6 +500,7 @@ function drawBench(now: number): void {
   // Wires first (under bodies), voltage-gradient + current dots.
   for (const c of state.comps) if (c.type === 'wire') drawWire(ctx, c, vmax);
   for (const c of state.comps) if (c.type !== 'wire') drawComp(ctx, c, vmax, now);
+  drawWirelessOverlay(ctx, now);
   drawSmoke(ctx);
   void now;
 }
@@ -441,8 +512,8 @@ function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): vo
   const bw = W - 130;
   const bh = H - 52;
   ctx.save();
-  ctx.fillStyle = '#e8e2d4';
-  ctx.strokeStyle = '#b8b09a';
+  ctx.fillStyle = '#18242f';
+  ctx.strokeStyle = '#33465a';
   ctx.lineWidth = 2;
   roundRect(ctx, bx, by, bw, bh, 14);
   ctx.fill();
@@ -465,11 +536,11 @@ function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): vo
   ctx.fillText('−', bx + 12, railRows[1] + 4);
   ctx.fillText('−', bx + 12, railRows[2] + 4);
   const hole = (x: number, y: number) => {
-    ctx.fillStyle = '#8f8875';
+    ctx.fillStyle = '#3d5266';
     ctx.beginPath();
     ctx.arc(x, y, 2.6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#2b2b26';
+    ctx.fillStyle = '#05090e';
     ctx.beginPath();
     ctx.arc(x, y, 1.5, 0, Math.PI * 2);
     ctx.fill();
@@ -477,7 +548,7 @@ function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): vo
   for (let col = 0; col < cols; col++) {
     const x = bx + 42 + col * colW;
     if (col % 5 === 0) {
-      ctx.fillStyle = '#7a7462';
+      ctx.fillStyle = '#7d97a6';
       ctx.font = '9px ui-monospace, monospace';
       ctx.fillText(String(col + 1), x - 4, by + 18);
       ctx.fillText(String(col + 1), x - 4, by + bh - 8);
@@ -490,12 +561,12 @@ function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): vo
   }
   // Centre channel.
   const chanY = by + 92 + 5.5 * ((bh - 184) / 11);
-  ctx.fillStyle = '#d5cdb6';
+  ctx.fillStyle = '#0d1721';
   ctx.fillRect(bx + 24, chanY - 9, bw - 48, 18);
-  ctx.strokeStyle = '#b8b09a';
+  ctx.strokeStyle = '#33465a';
   ctx.strokeRect(bx + 24, chanY - 9, bw - 48, 18);
   // Row letters a–j.
-  ctx.fillStyle = '#7a7462';
+  ctx.fillStyle = '#7d97a6';
   ctx.font = '10px ui-monospace, monospace';
   const letters = 'abcdefghij';
   const topY = by + 92;
@@ -870,6 +941,59 @@ function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: n
       ctx.fillText('H-BRIDGE', 0, 3);
       break;
     }
+    case 'antenna': {
+      const kind = String(c.params?.kind ?? 'whip');
+      ctx.strokeStyle = '#e8f2f6'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+      if (kind === 'patch') {
+        ctx.fillStyle = '#0d2b26'; roundRect(ctx, -17, -17, 34, 34, 4); ctx.fill();
+        ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.fillStyle = '#d9a441'; roundRect(ctx, -10, -10, 20, 20, 3); ctx.fill();
+      } else if (kind === 'dipole') {
+        ctx.beginPath(); ctx.moveTo(-24, -14); ctx.lineTo(0, 2); ctx.lineTo(24, -14); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, 16); ctx.stroke();
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(-24, -14, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(24, -14, 3.4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(6, -24); ctx.stroke();
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(6, -25, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#243140'; roundRect(ctx, -8, 13, 16, 8, 2); ctx.fill();
+      }
+      break;
+    }
+    case 'array-element': {
+      ctx.fillStyle = '#0d2b26'; roundRect(ctx, -16, -16, 32, 32, 4); ctx.fill();
+      ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = '#d9a441'; roundRect(ctx, -9, -9, 18, 18, 3); ctx.fill();
+      ctx.fillStyle = '#0a201c'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(Number(c.params?.phaseDeg ?? 0))}°`, 0, 3);
+      break;
+    }
+    case 'crystal': {
+      ctx.fillStyle = '#9fb3c0'; roundRect(ctx, -12, -18, 24, 34, 11); ctx.fill();
+      ctx.strokeStyle = '#e8f2f6'; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; roundRect(ctx, -8, -14, 7, 24, 3.5); ctx.fill();
+      ctx.fillStyle = '#243140'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('XTAL', 3, 4);
+      break;
+    }
+    case 'rf-module':
+    case 'wifi-module':
+    case 'ble-module': {
+      const accent = c.type === 'wifi-module' ? '#38bdf8' : c.type === 'ble-module' ? '#a78bfa' : '#f59e0b';
+      const label = c.type === 'wifi-module' ? 'WiFi' : c.type === 'ble-module' ? 'BLE' : 'RF';
+      const powered = nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[1]) > 2.4;
+      ctx.fillStyle = '#0d2b26'; roundRect(ctx, -26, -17, 52, 34, 5); ctx.fill();
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-21, -9 + k * 8); ctx.lineTo(-11, -9 + k * 8); ctx.stroke(); }
+      ctx.fillStyle = '#141a21'; roundRect(ctx, -6, -10, 24, 20, 3); ctx.fill();
+      ctx.strokeStyle = '#5b7183'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#e8f6f8'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, 6, 3);
+      ctx.fillStyle = powered && state.running ? '#34d399' : '#33465a';
+      ctx.beginPath(); ctx.arc(21, -11, 3.2, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
     default: {
       ctx.fillStyle = '#1f2937';
       roundRect(ctx, -20, -13, 40, 26, 6); ctx.fill();
@@ -888,11 +1012,74 @@ function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: n
   ctx.save();
   ctx.font = '10.5px ui-monospace, monospace';
   ctx.textAlign = 'center';
-  ctx.fillStyle = state.mode === 'breadboard' ? 'rgba(60,55,40,.92)' : 'rgba(190,215,225,.9)';
+  ctx.fillStyle = 'rgba(207,224,234,.92)';
   ctx.fillText(c.label, x, y + 34);
   if (state.running) {
     ctx.fillStyle = 'rgba(94,234,212,.95)';
     ctx.fillText(fmtCurrent(i), x, y + 47);
+  }
+  ctx.restore();
+}
+
+/** Wavefronts + beam pattern emanating from placed wireless parts. */
+function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
+  const emitters = state.comps.filter((c) =>
+    ['antenna', 'wifi-module', 'ble-module', 'rf-module'].includes(c.type));
+  const elements = state.comps.filter((c) => c.type === 'array-element');
+  ctx.save();
+  if (state.running && !reducedMotion) {
+    for (const c of emitters) {
+      const powered = c.type === 'antenna' || nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[1]) > 2.4;
+      if (!powered) continue;
+      const x = px(c.x); const y = py(c.y) - 8;
+      const col = c.type === 'ble-module' ? '167,139,250' : c.type === 'rf-module' ? '245,158,11' : '56,189,248';
+      for (let k = 0; k < 4; k++) {
+        const r = ((now / 14 + k * 26) % 104) + 14;
+        ctx.strokeStyle = `rgba(${col},${Math.max(0, 0.65 - r / 170)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(x, y, r, -2.5, -0.65); ctx.stroke();
+      }
+    }
+  }
+  if (elements.length >= 2) {
+    // Beam pattern from the placed elements' phases (array factor).
+    const sorted = [...elements].sort((a, b) => a.x - b.x);
+    const phases = sorted.map((c) => Number(c.params?.phaseDeg ?? 0));
+    const step = phases.length > 1 ? (phases[phases.length - 1] - phases[0]) / (phases.length - 1) : 0;
+    const spacingLambda = 0.5;
+    const steer = Math.max(-80, Math.min(80, Math.asin(Math.max(-1, Math.min(1, (step * Math.PI / 180) / (2 * Math.PI * spacingLambda)))) * 180 / Math.PI));
+    const cx = px(sorted.reduce((a, c) => a + c.x, 0) / sorted.length);
+    const cy = py(Math.min(...sorted.map((c) => c.y))) - 26;
+    const R = 150;
+    const cfg = { elements: sorted.length, spacingLambda, steerDeg: steer, taper: 'uniform' as const };
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let a = -90; a <= 90; a += 1) {
+      const v = arrayFactor(cfg, a);
+      const rad = ((a - 90) * Math.PI) / 180;
+      ctx.lineTo(cx + Math.cos(rad) * R * v, cy + Math.sin(rad) * R * v);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(45,212,191,.20)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(45,212,191,.9)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(167,243,234,.95)';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`beam → ${steer.toFixed(0)}° (${sorted.length} elements, phase step ${step.toFixed(0)}°)`, cx, cy - R - 8);
+  }
+  // Tank resonance readout near L+C pairs sharing a node.
+  const tankL = state.comps.find((c) => c.type === 'inductor' && c.value < 1e-5);
+  const tankC = tankL && state.comps.find((c) => c.type === 'capacitor' && c.value < 1e-9 && c.pins.some((n) => tankL.pins.includes(n)));
+  if (tankL && tankC) {
+    const f = lcResonanceHz(tankL.value, tankC.value);
+    ctx.fillStyle = 'rgba(251,191,36,.95)';
+    ctx.font = '12px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    const label = f >= 1e6 ? `${(f / 1e6).toFixed(1)} MHz` : `${(f / 1e3).toFixed(1)} kHz`;
+    ctx.fillText(`tank f = ${label}`, px((tankL.x + tankC.x) / 2), py(Math.min(tankL.y, tankC.y)) - 34);
   }
   ctx.restore();
 }
@@ -989,7 +1176,7 @@ function initCanvas(): void {
           pins: [`pin:${pin}`, target.node],
         });
         state.wireFromPin = null;
-        document.querySelectorAll('.pin-btn').forEach((b) => b.classList.remove('selected'));
+        refreshPinArt();
         loadSolver();
         renderControlStrip();
         return;
@@ -1045,7 +1232,7 @@ function placeComp(name: string, gx: number, gy: number): void {
     ? `bb-${gx + k}-${gy < 6 ? 'top' : 'bot'}`
     : `n-${id}-${k}`;
   const pins = item.pins.map((_, k) => nodeFor(k));
-  if (item.type === 'servo') pins[0] = 'rail', pins[1] = 'gnd';
+  if (item.type === 'servo' || item.type.endsWith('-module')) pins[0] = 'rail', pins[1] = 'gnd';
   const comp: UiComp = {
     id, type: item.type as UiComp['type'], x: gx, y: gy,
     x2: gx + 3, y2: gy, value: item.value, label: item.name,
@@ -1123,6 +1310,13 @@ function renderInspector(): void {
   if (c.type === 'mic') {
     html += `<label class="field">mic level<input type="range" id="insp-mic" min="0" max="100" value="${Math.round(Number(c.params?.signalV ?? 0.01) * 1000)}" aria-label="Microphone level" /></label>`;
   }
+  if (c.type === 'array-element') {
+    html += `<label class="field">phase °<input type="range" id="insp-phase" min="-180" max="180" value="${Math.round(Number(c.params?.phaseDeg ?? 0))}" aria-label="Element phase degrees" /></label>
+      <span class="readout" id="insp-phase-read">${Math.round(Number(c.params?.phaseDeg ?? 0))}°</span>`;
+  }
+  if (c.type.endsWith('-module') || c.type === 'antenna') {
+    html += `<span class="note">wireless part — wavefronts emanate when powered + running; instruments in the wireless panel</span>`;
+  }
   html += `<button type="button" class="chip-btn" id="insp-rotate">rotate</button>
     <button type="button" class="chip-btn" id="insp-delete">delete</button>`;
   if (burnt) html += `<button type="button" class="chip-btn" id="insp-repair">🔧 Repair / Replace</button>`;
@@ -1144,6 +1338,11 @@ function renderInspector(): void {
     if (c.type === 'resistor') c.value = Math.round(c.value);
     $('insp-value-read').textContent = range.fmt(c.value);
     solverUpdate(c.id, { value: c.value }); // instant response while running
+  });
+  const phase = document.getElementById('insp-phase') as HTMLInputElement | null;
+  phase?.addEventListener('input', () => {
+    c.params = { ...(c.params ?? {}), phaseDeg: Number(phase.value) };
+    $('insp-phase-read').textContent = `${phase.value}°`;
   });
   const pos = document.getElementById('insp-pos') as HTMLInputElement | null;
   pos?.addEventListener('input', () => {
@@ -2056,7 +2255,7 @@ function renderBridge(): void {
 function renderPair(body: HTMLElement): void {
   body.innerHTML = `
     <div class="peer-grid">
-      <div class="peer"><h3>Virtual ${state.board === 'uno' ? 'Uno-class' : 'ESP32-class'} (this page)</h3>
+      <div class="peer"><h3>Virtual ${BOARD_ART[state.board].short} (this page)</h3>
         <div class="pins" id="peer-virtual">D13=0 · A0≈512</div></div>
       <div class="link-mid">
         <div class="link-line"></div>
@@ -2482,14 +2681,16 @@ function initPanels(): void {
 function init(): void {
   controller = makeController();
   initWorker();
+  renderBoardSelector();
   renderPalette();
+  $('palette-search').addEventListener('input', () => { paletteQuery = ($('palette-search') as HTMLInputElement).value; renderPalette(); });
   renderExamples();
   renderCapabilities();
   initSerial();
   initCanvas();
   initPanels();
   $('catalog-grid').innerHTML = CATALOG.map((entry) => `
-    <div class="catalog-item"><b>${escapeHtml(entry.name)}</b>
+    <div class="catalog-item"><span class="catalog-thumb">${partThumbnail(entry.type)}</span><b>${escapeHtml(entry.name)}</b>
     <span class="pill ${entry.status}">${entry.status === 'working' ? 'WORKING' : 'PLANNED'}</span>
     <p>${escapeHtml(entry.note)}</p></div>`).join('');
 
@@ -2497,6 +2698,8 @@ function init(): void {
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
   const wanted = examples.find((e) => e.id === hash.get('example')) ?? examples[0];
   loadExample(wanted);
+  const hashBoard = hash.get('board') as BoardKind | null;
+  if (hashBoard && BOARD_ART[hashBoard]) setBoard(hashBoard);
   if (hash.get('mode') === 'grid') setMode('grid');
   if (hash.get('tab')) switchWirelessTab(hash.get('tab')!);
   else renderWireless();
@@ -2522,8 +2725,6 @@ function init(): void {
 
   $('mode-breadboard').addEventListener('click', () => setMode('breadboard'));
   $('mode-grid').addEventListener('click', () => setMode('grid'));
-  $('board-uno').addEventListener('click', () => setBoard('uno'));
-  $('board-esp32').addEventListener('click', () => setBoard('esp32'));
   $('run-btn').addEventListener('click', () => void toggleRun());
   $('pause-btn').addEventListener('click', () => {
     state.paused = !state.paused;

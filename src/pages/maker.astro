@@ -4,7 +4,7 @@ import '../styles/maker.css';
 ---
 
 <BaseLayout
-  title="Maker — Arduino + ESP32 virtual breadboard | vhdlcodes"
+  title="Maker — virtual Arduino, Giga R1 + ESP32 breadboard | vhdlcodes"
   description="Build circuits on a virtual breadboard or free grid: Arduino-class and ESP32-class controllers, real MNA circuit simulation with parasitics, animated voltage/current, wireless lab, and a permission-gated real-hardware bridge. 100% in your browser."
   wide
 >
@@ -18,17 +18,14 @@ import '../styles/maker.css';
         lab, and a bridge to your actual hardware. Everything runs in this page — no account,
         no server.
       </p>
-      <div class="maker-badges">
-        <span class="maker-badge">circuit solver: MNA transient, in a worker</span>
-        <span class="maker-badge">controller: Arduino API-subset interpreter (honest label — not compiled C++)</span>
-        <span class="maker-badge amber">wireless + robot: simplified teaching models</span>
-        <span class="maker-badge" id="pack-size">maker pack: lazy-loaded, size shown after load</span>
-      </div>
+      <p class="maker-honesty">Real circuit solver + Arduino API-subset interpreter (not compiled C++) ·
+        wireless/robot are simplified teaching models, labelled ·
+        <span id="pack-size">maker pack lazy-loaded</span></p>
     </div>
 
     <div class="panel-grid" id="panel-grid">
       <!-- ============ BENCH ============ -->
-      <section class="panel span-8" data-panel="bench" aria-label="Bench">
+      <section class="panel span-12" data-panel="bench" aria-label="Bench">
         <div class="panel-head" draggable="true">
           <h2>Bench</h2><span class="sub" id="bench-sub">breadboard · 830 tie-points</span>
           <div class="panel-tools">
@@ -42,10 +39,7 @@ import '../styles/maker.css';
               <button type="button" id="mode-breadboard" aria-pressed="true">Breadboard</button>
               <button type="button" id="mode-grid" aria-pressed="false">Grid / schematic</button>
             </div>
-            <div class="seg" role="group" aria-label="Controller">
-              <button type="button" id="board-uno" aria-pressed="true">Uno-class · 5 V</button>
-              <button type="button" id="board-esp32" aria-pressed="false">ESP32-class · 3.3 V</button>
-            </div>
+            <span class="note">pick your virtual board below</span>
             <span class="spacer"></span>
             <button type="button" class="run-btn" id="run-btn">▶ Run</button>
             <button type="button" class="neu-btn" id="pause-btn" aria-pressed="false">Pause</button>
@@ -55,11 +49,24 @@ import '../styles/maker.css';
             <span class="readout" id="speed-read">1×</span>
           </div>
 
+          <div class="board-selector" id="board-selector" role="group" aria-label="Virtual board selector"></div>
+          <div class="board-art" id="board-art">
+            <div class="board-art-head">
+              <h3 id="board-name">Virtual board</h3>
+              <p class="sub" id="board-notes"></p>
+            </div>
+            <div class="board-stage" id="board-stage"></div>
+          </div>
           <div class="bench-layout">
-            <div class="palette" id="palette" aria-label="Component palette"></div>
+            <div class="palette-wrap">
+              <label class="field">find a part
+                <input id="palette-search" type="search" placeholder="resistor, antenna, Wi-Fi…" autocomplete="off" />
+              </label>
+              <div class="palette" id="palette" aria-label="Component palette"></div>
+            </div>
             <div>
               <div class="canvas-shell">
-                <canvas id="bench-canvas" width="980" height="560" aria-label="Circuit canvas. Use the control strip below for keyboard operation of switches and buttons."></canvas>
+                <canvas id="bench-canvas" width="980" height="600" aria-label="Circuit canvas. Use the control strip below for keyboard operation of switches and buttons."></canvas>
               </div>
               <div class="legend-bar">
                 <span>0 V</span><div class="legend-grad" aria-hidden="true"></div><span id="legend-max">5 V</span>
@@ -70,18 +77,13 @@ import '../styles/maker.css';
                 <span class="note">Click a component to edit it live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper.</span>
               </div>
               <div class="control-strip" id="control-strip" aria-label="Tactile controls (keyboard operable)"></div>
-              <div class="board-art" id="board-art">
-                <h3 id="board-name">Uno-class controller</h3>
-                <p class="sub" id="board-notes"></p>
-                <div class="pin-row" id="pin-row"></div>
-              </div>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ============ CODE + SERIAL ============ -->
-      <section class="panel span-4" data-panel="code" aria-label="Sketch and serial">
+      <section class="panel span-12" data-panel="code" aria-label="Sketch and serial">
         <div class="panel-head" draggable="true">
           <h2>Sketch</h2><span class="sub">setup / loop · API subset</span>
           <div class="panel-tools">

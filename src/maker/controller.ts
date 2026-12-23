@@ -13,7 +13,7 @@
  * publish against simulated access points — no real network).
  */
 
-export type BoardKind = 'uno' | 'esp32';
+export type BoardKind = 'uno' | 'giga' | 'esp32' | 'nano' | 'pico';
 
 export interface BoardSpec {
   kind: BoardKind;
@@ -52,6 +52,42 @@ export const BOARDS: Record<BoardKind, BoardSpec> = {
     analogPins: ['GPIO32', 'GPIO33', 'GPIO34', 'GPIO35', 'GPIO36', 'GPIO39'],
     pwmPins: ['GPIO2', 'GPIO4', 'GPIO5', 'GPIO12', 'GPIO13', 'GPIO14', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO19', 'GPIO21', 'GPIO22', 'GPIO23', 'GPIO25', 'GPIO26', 'GPIO27', 'GPIO32', 'GPIO33'],
     notes: '3.3 V logic (5 V into a pin can damage it), 12-bit ADC, LEDC PWM on most pins, DAC on GPIO25/26, virtual Wi-Fi. API-subset interpreter — not compiled C++.',
+  },
+  giga: {
+    kind: 'giga',
+    name: 'Arduino Giga R1-class controller (3.3 V, dual-core, Wi-Fi + BLE)',
+    vcc: 3.3,
+    pinRs: 32,
+    pinLimit: 0.02,
+    adcBits: 12,
+    digitalPins: ['D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15', 'D16', 'D17', 'D18', 'D19', 'D20', 'D21'],
+    analogPins: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'],
+    pwmPins: ['D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13'],
+    notes: 'Mega form factor, 3.3 V logic, dual-core MCU (modelled as one sketch core + radio), Wi-Fi + BLE virtual radio, 12-bit ADC. API-subset interpreter — not compiled C++.',
+  },
+  nano: {
+    kind: 'nano',
+    name: 'Nano-class controller (5 V)',
+    vcc: 5,
+    pinRs: 28,
+    pinLimit: 0.04,
+    adcBits: 10,
+    digitalPins: ['D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13'],
+    analogPins: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'],
+    pwmPins: ['D3', 'D5', 'D6', 'D9', 'D10', 'D11'],
+    notes: 'Breadboard-friendly 5 V board, 10-bit ADC. API-subset interpreter — not compiled C++.',
+  },
+  pico: {
+    kind: 'pico',
+    name: 'Pico-class controller (3.3 V, dual-core)',
+    vcc: 3.3,
+    pinRs: 34,
+    pinLimit: 0.016,
+    adcBits: 12,
+    digitalPins: ['GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15'],
+    analogPins: ['GP26', 'GP27', 'GP28'],
+    pwmPins: ['GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15'],
+    notes: '3.3 V logic, dual-core MCU (modelled as one sketch core), 12-bit ADC, PWM on all GPIO. API-subset interpreter — not compiled C++.',
   },
 };
 
@@ -200,7 +236,8 @@ export class Controller {
       if (/^\d+$/.test(up)) return this.normalizePin(Number(up));
       return up;
     }
-    if (this.spec.kind === 'uno') return `D${pin}`;
+    if (this.spec.kind === 'pico') return `GP${pin}`;
+    if (this.spec.kind !== 'esp32') return `D${pin}`;
     return `GPIO${pin}`;
   }
 
@@ -290,7 +327,7 @@ export class Controller {
     const self = this;
     const hooks = this.hooks;
     const Serial = {
-      begin: (_baud = 9600) => hooks.serial(`[serial ${this.spec.kind === 'uno' ? 'UART' : 'USB-UART'} @ ${_baud}]\n`),
+      begin: (_baud = 9600) => hooks.serial(`[serial ${this.spec.kind === 'esp32' ? 'USB-UART' : 'UART'} @ ${_baud}]\n`),
       print: (v: unknown) => { const t = String(v); self.serialLog.push(t); hooks.serial(t); },
       println: (v: unknown = '') => { const t = String(v) + '\n'; self.serialLog.push(t); hooks.serial(t); },
       available: () => 0,
@@ -321,8 +358,8 @@ export class Controller {
     };
     const api: Record<string, unknown> = {
       HIGH, LOW, INPUT, OUTPUT, INPUT_PULLUP,
-      LED_BUILTIN: this.spec.kind === 'uno' ? 13 : 2,
-      A0: 'A0', A1: 'A1', A2: 'A2', A3: 'A3', A4: 'A4', A5: 'A5',
+      LED_BUILTIN: this.spec.kind === 'esp32' ? 2 : this.spec.kind === 'pico' ? 25 : 13,
+      A0: 'A0', A1: 'A1', A2: 'A2', A3: 'A3', A4: 'A4', A5: 'A5', A6: 'A6', A7: 'A7',
       Serial, Servo, WiFi, HTTPClient,
       WIFI_STA: 1, WL_CONNECTED: 3,
       pinMode: (pin: number | string, mode: number) => {

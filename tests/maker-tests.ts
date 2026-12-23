@@ -15,6 +15,7 @@ import {
 import { detectCapabilities, Pairing, MockPeer, edgeFrame } from '../src/maker/bridge.js';
 import { RobotArena } from '../src/maker/robot.js';
 import { buildExamples, CATALOG } from '../src/maker/examples.js';
+import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART, THUMBNAIL_TYPES } from '../src/maker/art.js';
 
 let passed = 0;
 let failed = 0;
@@ -402,6 +403,77 @@ async function controllerTests(): Promise<void> {
   const res = ckt.step(0.001);
   check('grid/breadboard shared model: blink LED lit', res.currents[blink.comps[2].id] > 0.005);
 }
+
+/* ---- Build15: thumbnails, boards, wireless on the breadboard ---- */
+{
+  for (const t of THUMBNAIL_TYPES) {
+    const svg = partThumbnail(t);
+    check(`thumbnail renders: ${t}`, svg.startsWith('<svg') && svg.length > 180 && !svg.includes('undefined'));
+  }
+  for (const entry of CATALOG.filter((c) => c.status === 'working')) {
+    check(`catalog thumbnail: ${entry.type}`, partThumbnail(entry.type).length > 180);
+  }
+  for (const kind of ['uno', 'giga', 'esp32', 'nano', 'pico'] as const) {
+    check(`board spec+art: ${kind}`, !!BOARDS[kind] && boardThumbnail(kind).includes('<svg'));
+    const svg = boardSvg(kind);
+    check(`board svg pins: ${kind}`, svg.includes('data-pin=') && svg.includes('board-power-led') && svg.includes('board-reset'));
+    check(`board art meta: ${kind}`, BOARD_ART[kind].short.length > 3);
+  }
+  check('giga is mega-form wifi+ble 3.3V', BOARDS.giga.vcc === 3.3 && BOARDS.giga.digitalPins.length >= 20 && BOARD_ART.giga.radio.includes('Wi-Fi'));
+  const giga = new Controller('giga', { serial: () => undefined, pinVoltage: () => 0, servo: () => undefined, tone: () => undefined });
+  check('giga pin normalize D13/A7', giga.normalizePin(13) === 'D13' && giga.normalizePin('A7') === 'A7');
+  const pico = new Controller('pico', { serial: () => undefined, pinVoltage: () => 0, servo: () => undefined, tone: () => undefined });
+  check('pico pin normalize GP', pico.normalizePin(2) === 'GP2');
+
+  const examples = buildExamples();
+  for (const id of ['fm-radio-breadboard', 'wifi-module-breadboard', 'ble-beacon-breadboard', 'beamforming-grid']) {
+    check(`wireless-on-board example: ${id}`, examples.some((e) => e.id === id));
+  }
+  const fm = examples.find((e) => e.id === 'fm-radio-breadboard')!;
+  check('fm example has antenna+tank+module+speaker on board',
+    ['antenna', 'inductor', 'capacitor', 'rf-module', 'speaker'].every((t) => fm.comps.some((c) => c.type === t)));
+  const tankL = fm.comps.find((c) => c.type === 'inductor')!.value;
+  const tankC = fm.comps.find((c) => c.type === 'capacitor' && c.value < 1e-9)!.value;
+  const f = lcResonanceHz(tankL, tankC);
+  check('fm tank resonates in FM band', f > 87e6 && f < 108e6, `${(f / 1e6).toFixed(1)} MHz`);
+
+  // Wi-Fi module: powered draw + enable pin; unpowered = silent.
+  const wifiCkt = new Circuit([
+    comp({ id: 'sup', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1, rs: 0.15 } }),
+    comp({ id: 'wm', type: 'wifi-module', pins: ['rail', 'gnd', 'nen'], params: { drawA: 0.16 } }),
+    comp({ id: 'en', type: 'pin', pins: ['nen', 'gnd'], params: { mode: 'output', level: 1, vcc: 5, rs: 28, limit: 0.04 } }),
+  ]);
+  const wr = wifiCkt.step(0.001);
+  check('wifi module draws TX current when powered', wr.currents['wm'] > 0.1, `${wr.currents['wm']}`);
+  const bleCkt = new Circuit([
+    comp({ id: 'sup', type: 'supply', pins: ['rail', 'gnd'], value: 3.3, params: { limit: 1, rs: 0.15 } }),
+    comp({ id: 'bm', type: 'ble-module', pins: ['rail', 'gnd', 'nen'], params: { drawA: 0.035 } }),
+    comp({ id: 'en', type: 'pin', pins: ['nen', 'gnd'], params: { mode: 'output', level: 1, vcc: 3.3, rs: 32, limit: 0.02 } }),
+  ]);
+  check('ble module advertises at low draw', approx(bleCkt.step(0.001).currents['bm'], 0.035, 0.01));
+  const deadCkt = new Circuit([
+    comp({ id: 'wm', type: 'wifi-module', pins: ['nopen', 'gnd', 'nen'], params: { drawA: 0.16 } }),
+  ]);
+  check('unpowered module silent', Math.abs(deadCkt.step(0.001).currents['wm']) < 0.001);
+
+  // Antenna radiates: 1 V into 50 ohm radiation resistance = 20 mA.
+  const antCkt = new Circuit([
+    comp({ id: 'src', type: 'supply', pins: ['nfeed', 'gnd'], value: 1, params: { limit: 1, rs: 0.01 } }),
+    comp({ id: 'ant', type: 'antenna', pins: ['nfeed', 'gnd'], params: { radiationR: 50 } }),
+  ]);
+  check('antenna radiation resistance', approx(antCkt.step(0.001).currents['ant'], 0.02, 0.002));
+
+  // Beamforming: placed elements phase step steers the peak.
+  const beam = examples.find((e) => e.id === 'beamforming-grid')!;
+  const els = beam.comps.filter((c) => c.type === 'array-element');
+  check('beam example has >=4 placed elements', els.length >= 4 && beam.mode === 'grid');
+  const stepDeg = Number(els[1].params?.phaseDeg ?? 0) - Number(els[0].params?.phaseDeg ?? 0);
+  const steer = Math.asin((stepDeg * Math.PI / 180) / (2 * Math.PI * 0.5)) * 180 / Math.PI;
+  const peak = beamPeakDeg({ elements: els.length, spacingLambda: 0.5, steerDeg: steer, taper: 'uniform' });
+  check('array beam steers to phase-step angle', approx(peak, steer, 3), `peak ${peak} steer ${steer}`);
+  check('broadside array peaks at 0', approx(beamPeakDeg({ elements: 6, spacingLambda: 0.5, steerDeg: 0, taper: 'uniform' }), 0, 2));
+}
+
 
 async function main(): Promise<void> {
   await controllerTests();

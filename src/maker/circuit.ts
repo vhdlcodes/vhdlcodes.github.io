@@ -23,7 +23,8 @@ export type CompType =
   | 'switch' | 'button' | 'pot' | 'ldr' | 'npn' | 'buzzer-active'
   | 'buzzer-passive' | 'speaker' | 'mic' | 'jack' | 'relay' | 'motor'
   | 'stepper' | 'hbridge' | 'servo' | 'sevenseg' | 'supply' | 'battery'
-  | 'pin' | 'sensor' | 'encoder';
+  | 'pin' | 'sensor' | 'encoder'
+  | 'antenna' | 'array-element' | 'crystal' | 'rf-module' | 'wifi-module' | 'ble-module';
 
 export interface Comp {
   id: string;
@@ -107,6 +108,7 @@ export class Circuit {
     if (c.type === 'speaker') { s.i ??= 0; s.cone ??= 0; }
     if (c.type === 'relay') { s.i ??= 0; s.contact ??= 0; }
     if (c.type === 'servo') { s.angle ??= 90; s.target ??= 90; }
+    if (c.type === 'crystal') s.vc ??= 0;
     if (c.type === 'switch' || c.type === 'button') s.closed ??= c.params?.closed ? 1 : 0;
   }
 
@@ -302,6 +304,31 @@ export class Circuit {
         const iB = b ? (v[1] - v[2]) / 0.1 : (v[1] - v[2]) / 1e9;
         return [iA, iB, -(iA + iB)];
       }
+      case 'antenna':
+      case 'array-element': {
+        // Feed pin -> ground pin through the radiation resistance
+        // (50 ohm class): power delivered here is power radiated.
+        const r = Math.max(5, Number(p.radiationR ?? 50));
+        return two((v[0] - v[1]) / r);
+      }
+      case 'crystal': {
+        // Motional arm: series R + tiny capacitance (companion model).
+        const cap = Math.max(1e-15, c.value || 12e-15);
+        const vc = s.vc ?? 0;
+        const i = (v[0] - v[1] - vc) / (Number(p.esr ?? 40) + dt / cap);
+        return two(i);
+      }
+      case 'rf-module':
+      case 'wifi-module':
+      case 'ble-module': {
+        // pins: vcc, gnd, signal/enable. Supply draw (TX bursts
+        // averaged), signal pin is a high-impedance logic input;
+        // an unpowered module draws nothing and stays silent.
+        const powered = v[0] - v[1] > 2.4;
+        const draw = powered ? Number(p.drawA ?? (c.type === 'wifi-module' ? 0.16 : c.type === 'ble-module' ? 0.035 : 0.02)) : (v[0] - v[1]) / 200000;
+        const iSig = (v[2] - v[1]) / 100000;
+        return [draw, -(draw + iSig), iSig];
+      }
       default:
         return c.pins.map(() => 0);
     }
@@ -471,6 +498,11 @@ export class Circuit {
         const iSeries = (v[0] - v[1] - (s.vc ?? 0)) / (esr + dt / cap);
         s.vc = (s.vc ?? 0) + (dt / cap) * iSeries; // leakage drains via the terminal leak resistor
         s.charge = clamp(Math.abs(s.vc) / Math.max(0.1, Number(p.rating ?? 16)), 0, 1);
+        break;
+      }
+      case 'crystal': {
+        const cap = Math.max(1e-15, c.value || 12e-15);
+        s.vc = (s.vc ?? 0) + (dt / cap) * i;
         break;
       }
       case 'buzzer-passive': {
