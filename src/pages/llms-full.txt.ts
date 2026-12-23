@@ -45,6 +45,12 @@ export async function GET(_context: APIContext) {
 - /search/ — Pagefind full-text search.
 - /rss.xml — RSS feed. /sitemap-index.xml — sitemap. /llms.txt — short AI guide. This file: /llms-full.txt.
 
+## AI-native
+
+- Every page has an Ask AI panel: Chrome built-in on-device AI where available (no key), prompt copy to the visitor own Meta AI/Gemini/ChatGPT account with paste-back import, instant templates labelled as such, and an explicit opt-in local model download (size shown first, weights from model CDN, never auto-downloaded). No API keys.
+- External AIs can link into benches with ?code=<url-encoded code> (panel previews, visitor confirms insert) and ?example=<name> on Lab/Maker.
+- Maker circuit JSON schema: {components:[{type,value,label}], wires:[{from,to}], sketch}. Values in SI units.
+
 ## Writing archive
 
 ${posts.map((p) => `- ${p.data.pubDate.toISOString().slice(0, 10)} · [${p.data.title}](https://vhdlcodes.com/post/${p.id}/) — ${p.data.description}${p.data.archiveNote ? ` Archive note: ${p.data.archiveNote}` : ''}`).join('\n')}
