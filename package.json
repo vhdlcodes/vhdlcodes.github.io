@@ -21,7 +21,7 @@
     "check": "astro check",
     "dev": "astro dev",
     "preview": "astro preview",
-    "test:maker": "tsc tests/maker-tests.ts src/maker/circuit.ts src/maker/controller.ts src/maker/wireless.ts src/maker/bridge.ts src/maker/robot.ts src/maker/examples.ts src/maker/art.ts --outDir .maker-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .maker-test-build/tests/maker-tests.js"
+    "test:maker": "tsc tests/maker-tests.ts src/maker/circuit.ts src/maker/controller.ts src/maker/wireless.ts src/maker/bridge.ts src/maker/robot.ts src/maker/examples.ts src/maker/art.ts src/maker/dials.ts --outDir .maker-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .maker-test-build/tests/maker-tests.js"
   },
   "type": "module",
   "version": "0.1.0"

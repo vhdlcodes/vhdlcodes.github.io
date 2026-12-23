@@ -188,6 +188,11 @@ export class Circuit {
         // Is chosen so I = 10 mA at V = vf (before series drop).
         const is = 0.01 * Math.exp(-vf / (n * VT));
         const vd = v[0] - v[1];
+        const vz = Number(p.vz ?? 0);
+        if (vz > 0 && vd < -vz) {
+          // Zener reverse breakdown: soft knee, 1 mA at -vz.
+          return two(-Math.min(2, 0.001 * Math.exp(Math.min(40, (-vd - vz) / 0.06))));
+        }
         // Solve I = Is(exp((vd - I*rs)/(nVt)) - 1) by bisection:
         // monotonic in I, smooth, no fixed-point oscillation.
         const f = (i: number) => is * (Math.exp(clamp((vd - i * rs) / (n * VT), -60, 60)) - 1) - i;

@@ -6,7 +6,7 @@
  *
  * Run: npm run test:maker   (tsc -> node)
  */
-import { Circuit, voltageColor, currentDot, bounceClosed, type Comp } from '../src/maker/circuit.js';
+import { Circuit, voltageColor, currentDot, bounceClosed, resistorBands, type Comp } from '../src/maker/circuit.js';
 import { Controller, preprocessSketch, BOARDS } from '../src/maker/controller.js';
 import {
   lcResonanceHz, generateRadio, fftMagnitudesDb, peakBin, arrayFactor, beamPeakDeg,
@@ -16,6 +16,11 @@ import { detectCapabilities, Pairing, MockPeer, edgeFrame } from '../src/maker/b
 import { RobotArena } from '../src/maker/robot.js';
 import { buildExamples, CATALOG } from '../src/maker/examples.js';
 import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART, THUMBNAIL_TYPES } from '../src/maker/art.js';
+import {
+  snapE, stepE, formatEng, parseEng, DIAL_SPECS, valueToAngle, angleToValue,
+  dialStep, dialFromAngle, DIODE_TYPES, diodeType, diodeCurrent, ivCurve,
+  WaveBuffer, autoscale, cursorDelta,
+} from '../src/maker/dials.js';
 
 let passed = 0;
 let failed = 0;
@@ -474,6 +479,120 @@ async function controllerTests(): Promise<void> {
   check('broadside array peaks at 0', approx(beamPeakDeg({ elements: 6, spacingLambda: 0.5, steerDeg: 0, taper: 'uniform' }), 0, 2));
 }
 
+
+/* ---- build16: dial knobs ---- */
+{
+  check('E24 snap 230 -> 240', snapE(230) === 240);
+  check('E24 snap 25pF stays', approx(snapE(25e-12), 24e-12, 1e-15) || approx(snapE(25e-12), 27e-12, 1e-15));
+  check('E12 snap 4600 -> 4700', snapE(4600, 'E12') === 4700);
+  check('E step up 220 -> 240', stepE(220, 1) === 240);
+  check('E step down 1000 -> 910', stepE(1000, -1) === 910);
+  check('E step wraps decade 9100 -> 10000', stepE(9100, 1) === 10000);
+  check('format 4.7k', formatEng(4700, 'Ω') === '4.7 kΩ', formatEng(4700, 'Ω'));
+  check('format 25pF', formatEng(25e-12, 'F') === '25 pF', formatEng(25e-12, 'F'));
+  check('format 100uF', formatEng(100e-6, 'F') === '100 µF', formatEng(100e-6, 'F'));
+  check('format 100nH', formatEng(100e-9, 'H') === '100 nH', formatEng(100e-9, 'H'));
+  check('format 10mH', formatEng(0.01, 'H') === '10 mH', formatEng(0.01, 'H'));
+  check('format 1M', formatEng(1e6, 'Ω') === '1 MΩ', formatEng(1e6, 'Ω'));
+  check('parse 4k7', parseEng('4k7') === 4700);
+  check('parse 4.7k', parseEng('4.7k') === 4700);
+  check('parse 100u', approx(parseEng('100u'), 100e-6, 1e-12));
+  check('parse 25p', approx(parseEng('25p'), 25e-12, 1e-18));
+  check('parse junk NaN', Number.isNaN(parseEng('hello')));
+  const rs = DIAL_SPECS.resistor;
+  check('dial angle roundtrip', approx(angleToValue(rs, valueToAngle(rs, 4700)), 4700, 1));
+  check('dial ends clamp', valueToAngle(rs, 1) === -135 && valueToAngle(rs, 1e9) === 135);
+  check('dial snap step detent', dialStep(rs, 220, 1, { snap: true, fine: false }) === 240);
+  check('dial fine step small', dialStep(rs, 220, 1, { snap: false, fine: true }) < 240);
+  check('dial drag angle snaps E24', dialFromAngle(rs, valueToAngle(rs, 230), { snap: true }) === 240);
+  const cs = DIAL_SPECS.capacitor;
+  check('cap dial covers tank 25pF', cs.min <= 25e-12 && cs.max >= 100e-6);
+  check('inductor dial covers 100nH', DIAL_SPECS.inductor.min <= 100e-9);
+  // Bands follow dialled value.
+  check('bands 220 red-red-brown', resistorBands(220).join(',') === 'red,red,brown,gold', resistorBands(220).join(','));
+  check('bands 4k7 yellow-violet-red', resistorBands(4700).join(',') === 'yellow,violet,red,gold');
+  check('bands 10k brown-black-orange', resistorBands(10000).join(',') === 'brown,black,orange,gold');
+  check('thumbnail bands update with value',
+    partThumbnail('resistor', { value: 4700 }) !== partThumbnail('resistor', { value: 220 }));
+  check('cap thumbnail marking updates',
+    partThumbnail('capacitor', { value: 25e-12 }).includes('25 pF'));
+  check('inductor thumbnail marking updates',
+    partThumbnail('inductor', { value: 100e-9 }).includes('100 nH'));
+  // Live dial change affects solver: LED current falls as R rises.
+  const ledCkt = (ohms: number) => new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['rail', 'n1'], value: ohms }),
+    comp({ id: 'led', type: 'led', pins: ['n1', 'gnd'], params: { vf: 2.0 } }),
+  ]);
+  const i220 = ledCkt(220).step(0.001).currents['led'];
+  const i10k = ledCkt(10000).step(0.001).currents['led'];
+  check('dial R up -> LED current down', i220 > 0.008 && i10k < i220 / 5, `${i220} vs ${i10k}`);
+  // Live update path (solverUpdate equivalent) + burning re-eval.
+  const live = ledCkt(220);
+  live.step(0.001);
+  live.update('r', { value: 10 });
+  let burnEv = false;
+  for (let k = 0; k < 300; k++) burnEv = live.step(0.001).events.length > 0 || burnEv;
+  check('dial R to 10 ohm burns LED (re-evaluated live)', burnEv);
+  // Tank f moves with dialled C.
+  const f1 = lcResonanceHz(100e-9, 25e-12);
+  const f2 = lcResonanceHz(100e-9, snapE(47e-12));
+  check('tank f falls as C dial rises', f2 < f1 && f1 > 87e6 && f1 < 108e6, `${f1} -> ${f2}`);
+}
+
+/* ---- build16: diode types + I-V ---- */
+{
+  check('diode catalog has silicon/schottky/zener/LEDs',
+    ['silicon', 'schottky', 'zener', 'led-red', 'led-blue'].every((id) => DIODE_TYPES.some((d) => d.id === id)));
+  const si = diodeType('silicon');
+  const sch = diodeType('schottky');
+  check('schottky Vf below silicon', sch.vf < si.vf);
+  check('blue LED Vf above red', diodeType('led-blue').vf > diodeType('led-red').vf);
+  check('I-V: 10mA near Vf', approx(diodeCurrent(si.vf + 0.01 * si.rs, si), 0.01, 0.004),
+    `${diodeCurrent(si.vf + 0.01 * si.rs, si)}`);
+  check('I-V: reverse blocks silicon', Math.abs(diodeCurrent(-5, si)) < 1e-6);
+  const z = { ...diodeType('zener'), vz: 5.1 };
+  check('zener conducts reverse past Vz', diodeCurrent(-5.6, z) < -0.005, `${diodeCurrent(-5.6, z)}`);
+  check('zener blocks before Vz', Math.abs(diodeCurrent(-4, z)) < 1e-6);
+  const curve = ivCurve(z, -8, 1.2, 93);
+  check('iv curve monotonic', curve.every((pt, k) => k === 0 || pt.i >= curve[k - 1].i - 1e-12));
+  // Solver zener: 9V -> 1k -> zener(5.1) reverse to gnd clamps ~5.1V.
+  const zc = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 9, params: { limit: 1 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['rail', 'n1'], value: 1000 }),
+    comp({ id: 'z', type: 'diode', pins: ['gnd', 'n1'], params: { vf: 0.7, n: 1.6, rs: 1.5, vz: 5.1 } }),
+  ]);
+  const zv = zc.step(0.001).voltages['n1'];
+  check('solver zener clamps near Vz', zv > 4.6 && zv < 5.8, `got ${zv}`);
+}
+
+/* ---- build16: wave viewer model ---- */
+{
+  const buf = new WaveBuffer();
+  // Capacitor charge: monotonic rising exponential samples.
+  for (let k = 0; k <= 100; k++) buf.push(k * 0.01, 5 * (1 - Math.exp(-k * 0.01)));
+  const vs = buf.samples.map((x) => x.v);
+  check('cap charge trace monotonic', vs.every((v, k) => k === 0 || v >= vs[k - 1]));
+  check('wave valueAt interpolates', approx(buf.valueAt(0.5)!, 5 * (1 - Math.exp(-0.5)), 0.02));
+  check('wave range', approx(buf.range(0, 1)!.max, 5 * (1 - Math.exp(-1)), 0.01));
+  buf.push(0.5, 99); // out-of-order ignored
+  check('wave ignores time travel', buf.samples[buf.samples.length - 1].v < 5);
+  const d = cursorDelta({ t: 0.25, v: 1 }, { t: 0.5, v: 3 });
+  check('cursor delta dt/freq/dv', d.dt === 0.25 && d.freqHz === 4 && d.dv === 2);
+  const flat = autoscale(2, 2);
+  check('autoscale flat never zero-height', flat.hi > flat.lo);
+  // Bounce trace: contact chatters then settles (wave state signal).
+  const bounce = new WaveBuffer();
+  for (let ms = 0; ms <= 10; ms++) bounce.push(ms / 1000, bounceClosed(true, ms, 6) ? 1 : 0);
+  const bvs = bounce.samples.map((x) => x.v);
+  const transitions = bvs.filter((v, k) => k > 0 && v !== bvs[k - 1]).length;
+  check('bounce trace chatters then settles high', transitions >= 2 && bvs[bvs.length - 1] === 1,
+    `transitions ${transitions}`);
+  // PWM square trace stays digital.
+  const pwm = new WaveBuffer();
+  for (let k = 0; k < 40; k++) pwm.push(k * 0.001, k % 4 < 2 ? 1 : 0);
+  check('pwm trace digital levels', pwm.samples.every((x) => x.v === 0 || x.v === 1));
+}
 
 async function main(): Promise<void> {
   await controllerTests();

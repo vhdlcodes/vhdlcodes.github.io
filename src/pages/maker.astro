@@ -74,7 +74,7 @@ import '../styles/maker.css';
                 <span class="readout" id="frame-read"></span>
               </div>
               <div class="inspector" id="inspector">
-                <span class="note">Click a component to edit it live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper.</span>
+                <span class="note">Click a component to dial its value live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper.</span>
               </div>
               <div class="control-strip" id="control-strip" aria-label="Tactile controls (keyboard operable)"></div>
             </div>
@@ -154,7 +154,40 @@ import '../styles/maker.css';
             <div class="meter"><div class="k">sim time</div><div class="v" id="m-time">0.0 s</div></div>
             <div class="meter"><div class="k">audio</div><div class="v" id="m-audio">silent</div></div>
           </div>
+          <div id="supply-dials" style="margin-top:14px"></div>
           <p class="note" id="burn-log" aria-live="polite" style="margin-top:12px"></p>
+        </div>
+      </section>
+
+      <!-- ============ WAVE VIEWER ============ -->
+      <section class="panel span-12" data-panel="wave" aria-label="Maker wave viewer">
+        <div class="panel-head" draggable="true">
+          <h2>Wave viewer</h2><span class="sub">component / node / pin signals · cursors A/B · Alt-click a node to add it</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize wave viewer panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize wave viewer panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="toolbar">
+            <label class="field">add signal
+              <select id="wave-add-select" aria-label="Signal to add to wave viewer"></select>
+            </label>
+            <button type="button" class="neu-btn" id="wave-add-btn">＋ Add</button>
+            <button type="button" class="neu-btn" id="wave-pause" aria-pressed="false">pause</button>
+            <button type="button" class="neu-btn" id="wave-follow" aria-pressed="true">follow</button>
+            <button type="button" class="neu-btn" id="wave-zoom-in" aria-label="Zoom in (shorter window)">zoom +</button>
+            <button type="button" class="neu-btn" id="wave-zoom-out" aria-label="Zoom out (longer window)">zoom −</button>
+            <button type="button" class="neu-btn" id="wave-fit">fit</button>
+            <button type="button" class="neu-btn" id="wave-cursor-a" aria-pressed="false">cursor A</button>
+            <button type="button" class="neu-btn" id="wave-cursor-b" aria-pressed="false">cursor B</button>
+            <button type="button" class="neu-btn" id="wave-clear">clear traces</button>
+            <span class="readout" id="wave-cursor-read"></span>
+          </div>
+          <div class="scope-shell"><canvas id="wave-canvas" width="1100" height="240" aria-label="Wave viewer traces"></canvas></div>
+          <div id="wave-rows" class="wave-rows" aria-label="Wave viewer signals"></div>
+          <p class="note">Capacitor charge curves, inductor current, PWM, audio drive and switch bounce all show here.
+          Selection is remembered per example on this device.</p>
         </div>
       </section>
 

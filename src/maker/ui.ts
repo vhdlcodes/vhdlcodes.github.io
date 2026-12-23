@@ -22,6 +22,12 @@ import {
 } from './bridge';
 import { ConsoleBus } from '../lab/console-bus';
 import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART } from './art';
+import {
+  DIAL_SPECS, SUPPLY_V_SPEC, SUPPLY_I_SPEC, ANTENNA_LEN_SPEC, CRYSTAL_FREQ_SPEC,
+  ZENER_SPEC, DIODE_TYPES, diodeType, ivCurve, formatEng, parseEng, snapE,
+  clampDial, valueToAngle, dialFromAngle, dialStep, WaveBuffer, autoscale,
+  cursorDelta, WAVE_COLORS, type DialSpec,
+} from './dials';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -46,6 +52,8 @@ interface State {
   solverMode: string;
   robotDemo: boolean;
   burntIds: Set<string>;
+  supplyV: number;
+  supplyLimit: number;
 }
 
 const state: State = {
@@ -68,6 +76,8 @@ const state: State = {
   solverMode: 'worker',
   robotDemo: false,
   burntIds: new Set(),
+  supplyV: 5,
+  supplyLimit: 1.0,
 };
 
 const bus = new ConsoleBus();
@@ -87,8 +97,8 @@ function solverComps(): Comp[] {
     label: c.label, color: c.color, params: { ...(c.params ?? {}) },
   }));
   comps.push({
-    id: 'rail-supply', type: 'supply', pins: ['rail', 'gnd'], value: spec.vcc,
-    label: `${spec.vcc} V rail`, params: { limit: 1.0, rs: 0.15 },
+    id: 'rail-supply', type: 'supply', pins: ['rail', 'gnd'], value: state.supplyV,
+    label: `${state.supplyV} V rail`, params: { limit: state.supplyLimit, rs: 0.15 },
   });
   for (const pin of [...spec.digitalPins, ...spec.analogPins]) {
     comps.push({
@@ -142,6 +152,7 @@ function initWorker(): void {
 function acceptResult(result: SolveResult, simTime: number): void {
   state.result = result;
   state.simTime = simTime;
+  sampleWave(simTime);
   for (const ev of result.events) {
     state.burntIds.add(ev.compId);
     const log = $('burn-log');
@@ -339,10 +350,14 @@ function loadExample(ex: Example): void {
   document.querySelectorAll('.example-card').forEach((el) => {
     el.setAttribute('aria-pressed', String((el as HTMLElement).dataset.example === ex.id));
   });
+  state.supplyV = BOARDS[ex.board].vcc;
   syncBoardButtons();
   renderBoardArt();
   renderControlStrip();
+  renderSupplyDials();
   loadSolver();
+  restoreWaveSelection();
+  renderInspector();
   bus.clear();
   bus.write(`[example loaded: ${ex.title} — press Run]\n`);
   if (ex.mode) setMode(ex.mode);
@@ -1182,6 +1197,10 @@ function initCanvas(): void {
         return;
       }
     }
+    if (e.altKey) {
+      const target = nearestNode(x, y);
+      if (target) { addWaveSignal('node', target.node); bus.write(`[wave] added node ${target.node}\n`); return; }
+    }
     const c = compAt(x, y);
     if (c) {
       state.selectedId = c.id;
@@ -1265,6 +1284,17 @@ function actuate(c: UiComp, press: boolean): void {
     const ms = performance.now() - t0;
     const closed = bounceClosed(target, ms, 6);
     solverUpdate(c.id, { state: { closed: closed ? 1 : 0 } });
+    // Stamp the bounce pattern into the wave viewer at sub-ms spacing
+    // so the chatter is visible even though frames are ~16 ms.
+    if (!waveView.paused) {
+      for (const sig of waveSignals) {
+        if (sig.kind === 'state' && sig.ref === c.id) {
+          for (let k = 0; k <= 6; k++) {
+            sig.buf.push(state.simTime + k / 1000, bounceClosed(target, k, 6) ? 1 : 0);
+          }
+        }
+      }
+    }
     if (ms < 8) bounceTimers.set(c.id, requestAnimationFrame(tick) as unknown as number);
     else solverUpdate(c.id, { state: { closed: target ? 1 : 0 } });
   };
@@ -1272,93 +1302,389 @@ function actuate(c: UiComp, press: boolean): void {
   renderControlStrip();
 }
 
-/* ---------------- inspector ---------------- */
+/* ---------------- dial knobs + inspector ---------------- */
 
-const VALUE_RANGES: Record<string, { min: number; max: number; log?: boolean; fmt: (v: number) => string }> = {
-  resistor: { min: 10, max: 100000, log: true, fmt: (v) => v >= 1000 ? `${(v / 1000).toFixed(1)} kΩ` : `${v.toFixed(0)} Ω` },
-  capacitor: { min: 1e-9, max: 1e-3, log: true, fmt: (v) => v >= 1e-6 ? `${(v * 1e6).toFixed(0)} µF` : `${(v * 1e9).toFixed(0)} nF` },
-  inductor: { min: 1e-7, max: 0.1, log: true, fmt: (v) => v >= 1e-3 ? `${(v * 1000).toFixed(1)} mH` : `${(v * 1e6).toFixed(0)} µH` },
-  pot: { min: 100, max: 100000, log: true, fmt: (v) => `${(v / 1000).toFixed(1)} kΩ` },
-  supply: { min: 1, max: 12, fmt: (v) => `${v.toFixed(1)} V` },
-  battery: { min: 1.5, max: 12, fmt: (v) => `${v.toFixed(1)} V` },
-  speaker: { min: 4, max: 32, fmt: (v) => `${v.toFixed(0)} Ω` },
-};
+interface DialOpts {
+  label: string;
+  spec: DialSpec;
+  value: number;
+  snapDefault?: boolean;
+  onChange: (value: number) => void;
+}
+
+/**
+ * Big tactile rotary dial: drag (mouse/touch), scroll, arrows.
+ * Skeuomorphic knurled rim + neumorphic body; OLED value readout;
+ * E24 detent snap toggle, fine toggle, direct numeric entry.
+ */
+function makeDial(opts: DialOpts): HTMLElement {
+  let value = clampDial(opts.spec, opts.value);
+  let snap = opts.snapDefault ?? opts.spec.eSeries;
+  let fine = false;
+  const wrap = document.createElement('div');
+  wrap.className = 'dial-wrap';
+  wrap.innerHTML = `
+    <div class="dial-head"><span class="dial-label">${escapeHtml(opts.label)}</span>
+      <span class="dial-readout" aria-live="off">${formatEng(value, opts.spec.unit)}</span></div>
+    <div class="dial-body">
+      <button type="button" class="dial-step" data-dir="-1" aria-label="Decrease ${escapeHtml(opts.label)}">−</button>
+      <div class="dial-knob" role="slider" tabindex="0"
+        aria-label="${escapeHtml(opts.label)} dial. Drag, scroll, or use arrow keys."
+        aria-valuemin="${opts.spec.min}" aria-valuemax="${opts.spec.max}"
+        aria-valuenow="${value}" aria-valuetext="${formatEng(value, opts.spec.unit)}">
+        <span class="dial-ticks" aria-hidden="true"></span>
+        <span class="dial-pointer" aria-hidden="true"></span>
+        <span class="dial-cap" aria-hidden="true"></span>
+      </div>
+      <button type="button" class="dial-step" data-dir="1" aria-label="Increase ${escapeHtml(opts.label)}">+</button>
+    </div>
+    <div class="dial-controls">
+      ${opts.spec.eSeries ? `<button type="button" class="chip-btn dial-snap" aria-pressed="${snap}" title="Snap to standard values you can buy">E24 snap</button>` : ''}
+      <button type="button" class="chip-btn dial-fine" aria-pressed="false" title="Fine adjustment">fine</button>
+      <input class="dial-entry" type="text" inputmode="decimal" aria-label="Type a value, e.g. 4k7"
+        placeholder="4k7" value="${formatEng(value, opts.spec.unit)}" />
+    </div>`;
+  const knob = wrap.querySelector('.dial-knob') as HTMLElement;
+  const pointer = wrap.querySelector('.dial-pointer') as HTMLElement;
+  const readout = wrap.querySelector('.dial-readout') as HTMLElement;
+  const entry = wrap.querySelector('.dial-entry') as HTMLInputElement;
+
+  const paint = () => {
+    pointer.style.transform = `rotate(${valueToAngle(opts.spec, value)}deg)`;
+    readout.textContent = formatEng(value, opts.spec.unit);
+    knob.setAttribute('aria-valuenow', String(value));
+    knob.setAttribute('aria-valuetext', formatEng(value, opts.spec.unit));
+    if (document.activeElement !== entry) entry.value = formatEng(value, opts.spec.unit);
+  };
+  const set = (next: number, click = false) => {
+    const clamped = clampDial(opts.spec, next);
+    if (clamped === value) { paint(); return; }
+    value = clamped;
+    paint();
+    if (click) clickSound();
+    opts.onChange(value);
+  };
+  paint();
+
+  knob.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    knob.setPointerCapture(e.pointerId);
+    knob.classList.add('grabbing');
+    const rect = knob.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const angleOf = (ev: PointerEvent) =>
+      Math.atan2(ev.clientX - cx, -(ev.clientY - cy)) * 180 / Math.PI;
+    let lastPointer = angleOf(e);
+    let knobAngle = valueToAngle(opts.spec, value);
+    const move = (ev: PointerEvent) => {
+      const a = angleOf(ev);
+      let delta = a - lastPointer;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      lastPointer = a;
+      knobAngle = Math.max(-135, Math.min(135, knobAngle + delta * (fine ? 0.15 : 1)));
+      const next = dialFromAngle(opts.spec, knobAngle, { snap: snap && !fine });
+      if (next !== value) set(next, snap);
+      else { pointer.style.transform = `rotate(${knobAngle}deg)`; }
+    };
+    const up = () => {
+      knob.classList.remove('grabbing');
+      knob.removeEventListener('pointermove', move);
+      knob.removeEventListener('pointerup', up);
+      paint();
+    };
+    knob.addEventListener('pointermove', move);
+    knob.addEventListener('pointerup', up);
+  });
+  knob.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    set(dialStep(opts.spec, value, e.deltaY < 0 ? 1 : -1, { snap, fine: fine || e.shiftKey }), snap);
+  }, { passive: false });
+  knob.addEventListener('keydown', (e) => {
+    const step = (dir: 1 | -1, f = fine) => {
+      set(dialStep(opts.spec, value, dir, { snap, fine: f }), snap);
+      e.preventDefault();
+    };
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') step(1, fine || e.shiftKey);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') step(-1, fine || e.shiftKey);
+    else if (e.key === 'PageUp') step(1, false);
+    else if (e.key === 'PageDown') step(-1, false);
+    else if (e.key === 'Home') { set(opts.spec.min); e.preventDefault(); }
+    else if (e.key === 'End') { set(opts.spec.max); e.preventDefault(); }
+  });
+  wrap.querySelectorAll('.dial-step').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      set(dialStep(opts.spec, value, Number((btn as HTMLElement).dataset.dir) as 1 | -1, { snap, fine }), snap);
+    });
+  });
+  wrap.querySelector('.dial-snap')?.addEventListener('click', (e) => {
+    snap = !snap;
+    (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(snap));
+    if (snap) set(snapE(value));
+  });
+  wrap.querySelector('.dial-fine')?.addEventListener('click', (e) => {
+    fine = !fine;
+    (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(fine));
+  });
+  entry.addEventListener('change', () => {
+    const parsed = parseEng(entry.value);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      set(snap && opts.spec.eSeries ? snapE(parsed) : parsed);
+    } else {
+      entry.value = formatEng(value, opts.spec.unit);
+    }
+  });
+  return wrap;
+}
+
+/** Relabel a part with its dialled value, keeping descriptive suffix. */
+function relabelValue(c: UiComp, spec: DialSpec): void {
+  const suffix = c.label.replace(/^[\d.]+\s*(MΩ|kΩ|Ω|µF|nF|pF|F|mH|µH|nH|H|V)\s*/u, '');
+  const base = formatEng(c.value, spec.unit);
+  c.label = suffix && !/^\d/.test(suffix) ? `${base} ${suffix}` : base;
+}
 
 function renderInspector(): void {
   const el = $('inspector');
   const c = state.comps.find((x) => x.id === state.selectedId);
+  el.innerHTML = '';
   if (!c) {
-    el.innerHTML = '<span class="note">Click a component to edit it live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper.</span>';
+    el.innerHTML = '<span class="note">Click a component to dial its value live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper. Bench supply decade dials live in Instruments.</span>';
     return;
   }
-  const range = VALUE_RANGES[c.type];
   const burnt = state.burntIds.has(c.id);
-  let html = `<b>${escapeHtml(c.label)}</b> <span class="readout" id="insp-read"></span>`;
-  if (range) {
-    const t = range.log
-      ? (Math.log10(c.value) - Math.log10(range.min)) / (Math.log10(range.max) - Math.log10(range.min))
-      : (c.value - range.min) / (range.max - range.min);
-    html += `<input type="range" id="insp-value" min="0" max="1000" value="${Math.round(t * 1000)}" aria-label="${escapeHtml(c.label)} value" />
-      <span class="readout" id="insp-value-read">${range.fmt(c.value)}</span>`;
+  const head = document.createElement('div');
+  head.className = 'insp-head';
+  head.innerHTML = `<span class="insp-thumb" id="insp-thumb">${partThumbnail(c.type, { ...(c.params ?? {}), value: c.value }, c.color)}</span>
+    <b id="insp-title">${escapeHtml(c.label)}</b> <span class="readout" id="insp-read"></span>`;
+  el.append(head);
+  const refreshThumb = () => {
+    const t = document.getElementById('insp-thumb');
+    if (t) t.innerHTML = partThumbnail(c.type, { ...(c.params ?? {}), value: c.value }, c.color);
+    const title = document.getElementById('insp-title');
+    if (title) title.textContent = c.label;
+  };
+
+  const spec = DIAL_SPECS[c.type];
+  if (spec) {
+    el.append(makeDial({
+      label: `${c.type} value`, spec, value: c.value,
+      onChange: (v) => {
+        c.value = v;
+        relabelValue(c, spec);
+        refreshThumb();
+        solverUpdate(c.id, { value: v }); // live while running; burning re-evaluates in solver
+      },
+    }));
   }
   if (c.type === 'pot') {
-    html += `<label class="field">position<input type="range" id="insp-pos" min="0" max="100" value="${Math.round(Number(c.params?.position ?? 0.5) * 100)}" aria-label="Potentiometer position" /></label>`;
+    el.append(makeDial({
+      label: 'wiper position', spec: { min: 0, max: 100, log: false, unit: '%', eSeries: false },
+      value: Number(c.params?.position ?? 0.5) * 100, snapDefault: false,
+      onChange: (v) => {
+        c.params = { ...(c.params ?? {}), position: v / 100 };
+        solverUpdate(c.id, { params: { position: v / 100 } });
+        renderControlStrip();
+      },
+    }));
+  }
+  if (c.type === 'antenna' || c.type === 'array-element') {
+    const lenCm = Number(c.params?.lengthCm ?? 75);
+    el.append(makeDial({
+      label: 'antenna length', spec: ANTENNA_LEN_SPEC, value: lenCm, snapDefault: false,
+      onChange: (v) => {
+        c.params = { ...(c.params ?? {}), lengthCm: v };
+        const fMHz = 299.792458 / (4 * (v / 100));
+        const note = document.getElementById('insp-ant-note');
+        if (note) note.textContent = `quarter-wave ≈ ${fMHz.toFixed(1)} MHz`;
+      },
+    }));
+    const note = document.createElement('span');
+    note.className = 'note';
+    note.id = 'insp-ant-note';
+    note.textContent = `quarter-wave ≈ ${(299.792458 / (4 * (lenCm / 100))).toFixed(1)} MHz`;
+    el.append(note);
+  }
+  if (c.type === 'crystal') {
+    el.append(makeDial({
+      label: 'crystal frequency', spec: CRYSTAL_FREQ_SPEC,
+      value: Number(c.params?.freqMHz ?? 16), snapDefault: false,
+      onChange: (v) => {
+        c.params = { ...(c.params ?? {}), freqMHz: v };
+        c.label = `Crystal ${formatEng(v, 'MHz')}`;
+        refreshThumb();
+      },
+    }));
+  }
+  if (c.type === 'diode' || c.type === 'led') {
+    const currentId = String(c.params?.diodeType ?? (c.type === 'led' ? 'led-red' : 'silicon'));
+    const row = document.createElement('div');
+    row.className = 'diode-row';
+    row.innerHTML = `<label class="field">type
+      <select id="insp-diode-type" aria-label="Diode type">
+        ${DIODE_TYPES.map((d) => `<option value="${d.id}"${d.id === currentId ? ' selected' : ''}>${d.name} · Vf ${d.vf.toFixed(2)} V</option>`).join('')}
+      </select></label>
+      <span class="readout" id="insp-vf-read"></span>
+      <canvas id="insp-iv" width="300" height="170" aria-label="Diode current-voltage curve"></canvas>`;
+    el.append(row);
+    const zenerHost = document.createElement('div');
+    el.append(zenerHost);
+    const drawIv = () => {
+      const d = diodeType(String(c.params?.diodeType ?? currentId));
+      const vz = d.vz ? Number(c.params?.vz ?? d.vz) : undefined;
+      const vfRead = document.getElementById('insp-vf-read');
+      if (vfRead) {
+        vfRead.textContent = `Vf ${d.vf.toFixed(2)} V @ 10 mA${vz ? ` · Vz ${vz.toFixed(1)} V reverse` : ''}`;
+      }
+      const canvas = document.getElementById('insp-iv') as HTMLCanvasElement | null;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d')!;
+      const W = canvas.width;
+      const H = canvas.height;
+      const vMin = vz ? -Math.max(8, vz * 1.4) : -1;
+      const vMax = Math.max(1.2, d.vf * 1.5);
+      const iMax = 0.05;
+      ctx.fillStyle = '#04090e';
+      ctx.fillRect(0, 0, W, H);
+      const xOf = (v: number) => 34 + ((v - vMin) / (vMax - vMin)) * (W - 44);
+      const yOf = (i: number) => H - 22 - ((Math.max(-iMax, Math.min(iMax, i)) + iMax) / (2 * iMax)) * (H - 36);
+      ctx.strokeStyle = 'rgba(94,234,212,.18)';
+      ctx.beginPath(); ctx.moveTo(xOf(0), 6); ctx.lineTo(xOf(0), H - 22); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(34, yOf(0)); ctx.lineTo(W - 10, yOf(0)); ctx.stroke();
+      ctx.strokeStyle = d.color ?? '#2dd4bf';
+      ctx.lineWidth = 2.4;
+      ctx.shadowColor = d.color ?? 'rgba(45,212,191,.8)';
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ivCurve({ vf: d.vf, n: d.n, rs: d.rs, vz }, vMin, vMax, 121).forEach((pt, k) => {
+        if (k === 0) ctx.moveTo(xOf(pt.v), yOf(pt.i)); else ctx.lineTo(xOf(pt.v), yOf(pt.i));
+      });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      // Operating point from the live solver.
+      const vd = nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[1] ?? 'gnd');
+      const id = state.result?.currents[c.id] ?? 0;
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(xOf(vd), yOf(id), 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(207,234,240,.9)';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText('I-V · dot = live operating point', 38, 16);
+      ctx.fillText(`${vMin.toFixed(0)}V`, 34, H - 8);
+      ctx.fillText(`${vMax.toFixed(1)}V`, W - 44, H - 8);
+      ctx.fillText('50mA', 2, 16);
+    };
+    const applyType = (id: string) => {
+      const d = diodeType(id);
+      c.params = {
+        ...(c.params ?? {}), diodeType: id, vf: d.vf, n: d.n, rs: d.rs,
+        ...(d.vz ? { vz: Number(c.params?.vz) > 0 ? Number(c.params?.vz) : d.vz } : { vz: 0 }),
+      };
+      if (d.color) c.color = d.color;
+      c.label = d.name;
+      solverUpdate(c.id, { params: { vf: d.vf, n: d.n, rs: d.rs, vz: Number(c.params.vz ?? 0) } });
+      refreshThumb();
+      zenerHost.innerHTML = '';
+      if (d.vz) {
+        zenerHost.append(makeDial({
+          label: 'zener voltage Vz', spec: ZENER_SPEC, value: Number(c.params.vz),
+          onChange: (v) => {
+            c.params = { ...(c.params ?? {}), vz: v };
+            solverUpdate(c.id, { params: { vz: v } });
+            drawIv();
+          },
+        }));
+      }
+      drawIv();
+    };
+    (row.querySelector('#insp-diode-type') as HTMLSelectElement)
+      .addEventListener('change', (e) => applyType((e.target as HTMLSelectElement).value));
+    applyType(currentId);
+    inspIvRedraw = drawIv;
+  } else {
+    inspIvRedraw = null;
   }
   if (c.type === 'ldr') {
-    html += `<label class="field">light (lux)<input type="range" id="insp-lux" min="1" max="2000" value="${Number(c.params?.lux ?? 300)}" aria-label="Light level" /></label>`;
+    el.append(makeDial({
+      label: 'light', spec: { min: 1, max: 2000, log: true, unit: 'lux', eSeries: false },
+      value: Number(c.params?.lux ?? 300), snapDefault: false,
+      onChange: (v) => {
+        c.params = { ...(c.params ?? {}), lux: v };
+        solverUpdate(c.id, { params: { lux: v } });
+      },
+    }));
   }
   if (c.type === 'mic') {
-    html += `<label class="field">mic level<input type="range" id="insp-mic" min="0" max="100" value="${Math.round(Number(c.params?.signalV ?? 0.01) * 1000)}" aria-label="Microphone level" /></label>`;
+    el.append(makeDial({
+      label: 'mic level', spec: { min: 0, max: 100, log: false, unit: 'mV', eSeries: false },
+      value: Number(c.params?.signalV ?? 0.01) * 1000, snapDefault: false,
+      onChange: (v) => { c.params = { ...(c.params ?? {}), signalV: v / 1000 }; },
+    }));
   }
   if (c.type === 'array-element') {
-    html += `<label class="field">phase °<input type="range" id="insp-phase" min="-180" max="180" value="${Math.round(Number(c.params?.phaseDeg ?? 0))}" aria-label="Element phase degrees" /></label>
-      <span class="readout" id="insp-phase-read">${Math.round(Number(c.params?.phaseDeg ?? 0))}°</span>`;
+    el.append(makeDial({
+      label: 'element phase', spec: { min: -180, max: 180, log: false, unit: '°', eSeries: false },
+      value: Number(c.params?.phaseDeg ?? 0), snapDefault: false,
+      onChange: (v) => {
+        c.params = { ...(c.params ?? {}), phaseDeg: Math.round(v) };
+      },
+    }));
   }
   if (c.type.endsWith('-module') || c.type === 'antenna') {
-    html += `<span class="note">wireless part — wavefronts emanate when powered + running; instruments in the wireless panel</span>`;
+    const note = document.createElement('span');
+    note.className = 'note';
+    note.textContent = 'wireless part — wavefronts emanate when powered + running; instruments in the wireless panel';
+    el.append(note);
   }
-  html += `<button type="button" class="chip-btn" id="insp-rotate">rotate</button>
-    <button type="button" class="chip-btn" id="insp-delete">delete</button>`;
-  if (burnt) html += `<button type="button" class="chip-btn" id="insp-repair">🔧 Repair / Replace</button>`;
-  el.innerHTML = html;
-  $('insp-rotate').addEventListener('click', () => { c.rot = ((c.rot ?? 0) + 90) % 360; });
-  $('insp-delete').addEventListener('click', () => {
+  const actions = document.createElement('div');
+  actions.className = 'insp-actions';
+  actions.innerHTML = `
+    <button type="button" class="chip-btn" id="insp-wave-v">＋ wave: voltage</button>
+    <button type="button" class="chip-btn" id="insp-wave-i">＋ wave: current</button>
+    <button type="button" class="chip-btn" id="insp-rotate">rotate</button>
+    <button type="button" class="chip-btn" id="insp-delete">delete</button>
+    ${burnt ? '<button type="button" class="chip-btn" id="insp-repair">🔧 Repair / Replace</button>' : ''}`;
+  el.append(actions);
+  actions.querySelector('#insp-wave-v')!.addEventListener('click', () => addWaveSignal('comp-v', c.id));
+  actions.querySelector('#insp-wave-i')!.addEventListener('click', () => addWaveSignal('comp-i', c.id));
+  actions.querySelector('#insp-rotate')!.addEventListener('click', () => { c.rot = ((c.rot ?? 0) + 90) % 360; });
+  actions.querySelector('#insp-delete')!.addEventListener('click', () => {
     state.comps = state.comps.filter((x) => x.id !== c.id);
     state.selectedId = null;
-    loadSolver(); renderControlStrip(); renderInspector();
+    loadSolver(); renderControlStrip(); renderInspector(); refreshWaveOptions();
   });
-  $('insp-repair')?.addEventListener('click', () => repairComp(c.id));
-  const slider = document.getElementById('insp-value') as HTMLInputElement | null;
-  slider?.addEventListener('input', () => {
-    if (!range) return;
-    const t = Number(slider.value) / 1000;
-    c.value = range.log
-      ? Math.pow(10, Math.log10(range.min) + t * (Math.log10(range.max) - Math.log10(range.min)))
-      : range.min + t * (range.max - range.min);
-    if (c.type === 'resistor') c.value = Math.round(c.value);
-    $('insp-value-read').textContent = range.fmt(c.value);
-    solverUpdate(c.id, { value: c.value }); // instant response while running
-  });
-  const phase = document.getElementById('insp-phase') as HTMLInputElement | null;
-  phase?.addEventListener('input', () => {
-    c.params = { ...(c.params ?? {}), phaseDeg: Number(phase.value) };
-    $('insp-phase-read').textContent = `${phase.value}°`;
-  });
-  const pos = document.getElementById('insp-pos') as HTMLInputElement | null;
-  pos?.addEventListener('input', () => {
-    c.params = { ...(c.params ?? {}), position: Number(pos.value) / 100 };
-    solverUpdate(c.id, { params: { position: Number(pos.value) / 100 } });
-    renderControlStrip();
-  });
-  const lux = document.getElementById('insp-lux') as HTMLInputElement | null;
-  lux?.addEventListener('input', () => {
-    c.params = { ...(c.params ?? {}), lux: Number(lux.value) };
-    solverUpdate(c.id, { params: { lux: Number(lux.value) } });
-  });
-  const mic = document.getElementById('insp-mic') as HTMLInputElement | null;
-  mic?.addEventListener('input', () => {
-    c.params = { ...(c.params ?? {}), signalV: Number(mic.value) / 1000 };
-  });
+  actions.querySelector('#insp-repair')?.addEventListener('click', () => repairComp(c.id));
+}
+
+let inspIvRedraw: (() => void) | null = null;
+
+/* ---------------- bench supply decade dials ---------------- */
+
+function renderSupplyDials(): void {
+  const host = document.getElementById('supply-dials');
+  if (!host) return;
+  host.innerHTML = '';
+  const title = document.createElement('h3');
+  title.className = 'note';
+  title.innerHTML = '<b>Bench supply</b> — decade-box dials (rail voltage + current limit, live)';
+  host.append(title);
+  const row = document.createElement('div');
+  row.className = 'supply-dial-row';
+  row.append(makeDial({
+    label: 'rail voltage', spec: SUPPLY_V_SPEC, value: state.supplyV, snapDefault: false,
+    onChange: (v) => {
+      state.supplyV = v;
+      solverUpdate('rail-supply', { value: v });
+    },
+  }));
+  row.append(makeDial({
+    label: 'current limit', spec: SUPPLY_I_SPEC, value: state.supplyLimit, snapDefault: false,
+    onChange: (v) => {
+      state.supplyLimit = v;
+      solverUpdate('rail-supply', { params: { limit: v } });
+    },
+  }));
+  host.append(row);
 }
 
 /* ---------------- tactile control strip ---------------- */
@@ -1579,6 +1905,315 @@ function updateAudio(): void {
   }
 }
 
+/* ---------------- Maker wave viewer ---------------- */
+
+type WaveKind = 'node' | 'comp-v' | 'comp-i' | 'pin' | 'supply-i' | 'state';
+interface WaveSignal {
+  key: string;
+  kind: WaveKind;
+  ref: string;
+  label: string;
+  unit: string;
+  digital: boolean;
+  color: string;
+  buf: WaveBuffer;
+}
+
+const waveSignals: WaveSignal[] = [];
+const waveView = {
+  windowS: 5,
+  follow: true,
+  paused: false,
+  cursorA: null as number | null,
+  cursorB: null as number | null,
+  armCursor: null as 'A' | 'B' | null,
+  panEnd: null as number | null, // right edge when not following
+};
+const WAVE_STORE_KEY = 'vhdlcodes-maker-wave-v1';
+
+function waveLabel(kind: WaveKind, ref: string): { label: string; unit: string; digital: boolean } {
+  if (kind === 'node') return { label: `node ${ref}`, unit: 'V', digital: false };
+  if (kind === 'pin') return { label: `pin ${ref}`, unit: '', digital: true };
+  if (kind === 'supply-i') return { label: 'supply current', unit: 'A', digital: false };
+  const c = state.comps.find((x) => x.id === ref);
+  const name = c?.label ?? ref;
+  if (kind === 'comp-v') return { label: `${name} · V`, unit: 'V', digital: false };
+  if (kind === 'comp-i') return { label: `${name} · I`, unit: 'A', digital: false };
+  return { label: `${name} · contact`, unit: '', digital: true };
+}
+
+function addWaveSignal(kind: WaveKind, ref: string, persist = true): void {
+  const key = `${kind}:${ref}`;
+  if (waveSignals.some((s) => s.key === key)) return;
+  const meta = waveLabel(kind, ref);
+  waveSignals.push({
+    key, kind, ref, ...meta,
+    color: WAVE_COLORS[waveSignals.length % WAVE_COLORS.length],
+    buf: new WaveBuffer(),
+  });
+  renderWaveRows();
+  if (persist) persistWaveSelection();
+}
+
+function removeWaveSignal(key: string): void {
+  const idx = waveSignals.findIndex((s) => s.key === key);
+  if (idx >= 0) waveSignals.splice(idx, 1);
+  renderWaveRows();
+  persistWaveSelection();
+}
+
+function persistWaveSelection(): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(WAVE_STORE_KEY) ?? '{}') as Record<string, string[]>;
+    all[state.example?.id ?? 'free'] = waveSignals.map((s) => s.key);
+    localStorage.setItem(WAVE_STORE_KEY, JSON.stringify(all));
+  } catch { /* storage unavailable */ }
+}
+
+/** Restore per-example wave selection; sensible defaults first time. */
+function restoreWaveSelection(): void {
+  waveSignals.length = 0;
+  let keys: string[] | null = null;
+  try {
+    const all = JSON.parse(localStorage.getItem(WAVE_STORE_KEY) ?? '{}') as Record<string, string[]>;
+    keys = all[state.example?.id ?? 'free'] ?? null;
+  } catch { keys = null; }
+  if (keys && keys.length) {
+    for (const key of keys) {
+      const [kind, ...rest] = key.split(':');
+      addWaveSignal(kind as WaveKind, rest.join(':'), false);
+    }
+  } else {
+    const cap = state.comps.find((c) => c.type === 'capacitor');
+    const led = state.comps.find((c) => c.type === 'led');
+    const btn = state.comps.find((c) => c.type === 'button' || c.type === 'switch');
+    if (cap) addWaveSignal('comp-v', cap.id, false);
+    if (led) addWaveSignal('comp-i', led.id, false);
+    if (btn) addWaveSignal('state', btn.id, false);
+    addWaveSignal('supply-i', 'rail', false);
+  }
+  renderWaveRows();
+  refreshWaveOptions();
+}
+
+function waveValue(sig: WaveSignal): number {
+  const r = state.result;
+  switch (sig.kind) {
+    case 'node': return nodeVoltage(sig.ref);
+    case 'supply-i': return r?.supplyCurrent ?? 0;
+    case 'pin': {
+      const st = controller?.pins.get(sig.ref);
+      if (!st) return 0;
+      return st.mode === 'pwm' || st.mode === 'dac' ? st.duty : st.level;
+    }
+    case 'comp-v': {
+      const c = state.comps.find((x) => x.id === sig.ref);
+      return c ? nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[1] ?? 'gnd') : 0;
+    }
+    case 'comp-i': return r?.currents[sig.ref] ?? 0;
+    case 'state': {
+      const c = state.comps.find((x) => x.id === sig.ref);
+      const closed = r?.states[sig.ref]?.closed ?? (c?.params?.closed ? 1 : 0);
+      return closed > 0.5 ? 1 : 0;
+    }
+  }
+}
+
+function sampleWave(t: number): void {
+  if (waveView.paused) return;
+  for (const sig of waveSignals) sig.buf.push(t, waveValue(sig));
+}
+
+function refreshWaveOptions(): void {
+  const sel = document.getElementById('wave-add-select') as HTMLSelectElement | null;
+  if (!sel) return;
+  const opts: [string, string][] = [];
+  const nodes = new Set<string>(['rail', 'gnd']);
+  for (const c of state.comps) for (const p of c.pins) nodes.add(p);
+  for (const n of [...nodes].sort()) opts.push([`node:${n}`, `node ${n} (V)`]);
+  for (const c of state.comps) {
+    opts.push([`comp-v:${c.id}`, `${c.label} voltage`]);
+    opts.push([`comp-i:${c.id}`, `${c.label} current`]);
+    if (c.type === 'button' || c.type === 'switch') opts.push([`state:${c.id}`, `${c.label} contact (bounce)`]);
+  }
+  const spec = BOARDS[state.board];
+  for (const pin of [...spec.digitalPins, ...spec.analogPins]) opts.push([`pin:${pin}`, `pin ${pin} (digital/PWM)`]);
+  opts.push(['supply-i:rail', 'supply current']);
+  sel.innerHTML = opts.map(([v, label]) => `<option value="${escapeHtml(v)}">${escapeHtml(label)}</option>`).join('');
+}
+
+function renderWaveRows(): void {
+  const host = document.getElementById('wave-rows');
+  if (!host) return;
+  host.innerHTML = waveSignals.length ? '' : '<span class="note">No signals yet — add one above, or click a component and use “＋ wave” in its inspector.</span>';
+  for (const sig of waveSignals) {
+    const row = document.createElement('div');
+    row.className = 'wave-row';
+    row.innerHTML = `<span class="wave-dot" style="background:${sig.color}"></span>
+      <span class="wave-name">${escapeHtml(sig.label)}</span>
+      <span class="readout" data-wave-now="${escapeHtml(sig.key)}"></span>
+      <button type="button" class="chip-btn" aria-label="Remove ${escapeHtml(sig.label)} from wave viewer">✕</button>`;
+    row.querySelector('button')!.addEventListener('click', () => removeWaveSignal(sig.key));
+    host.append(row);
+  }
+}
+
+function drawWaveViewer(): void {
+  const canvas = document.getElementById('wave-canvas') as HTMLCanvasElement | null;
+  if (!canvas) return;
+  const rows = Math.max(1, waveSignals.length);
+  const rowH = 72;
+  const axisH = 24;
+  const wantH = rows * rowH + axisH;
+  if (canvas.height !== wantH) canvas.height = wantH;
+  const ctx = canvas.getContext('2d')!;
+  const W = canvas.width;
+  const H = canvas.height;
+  const gutter = 168;
+  ctx.fillStyle = '#04090e';
+  ctx.fillRect(0, 0, W, H);
+  const tEnd = waveView.follow || waveView.panEnd === null ? Math.max(state.simTime, waveView.windowS) : waveView.panEnd;
+  const t0 = tEnd - waveView.windowS;
+  const xOf = (t: number) => gutter + ((t - t0) / waveView.windowS) * (W - gutter - 12);
+  // Time grid + axis.
+  ctx.font = '11px ui-monospace, monospace';
+  for (let k = 0; k <= 10; k++) {
+    const t = t0 + (waveView.windowS * k) / 10;
+    const x = xOf(t);
+    ctx.strokeStyle = 'rgba(94,234,212,.12)';
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H - axisH); ctx.stroke();
+    ctx.fillStyle = 'rgba(148,197,216,.85)';
+    ctx.fillText(`${t.toFixed(waveView.windowS < 2 ? 2 : 1)}s`, x - 14, H - 8);
+  }
+  waveSignals.forEach((sig, row) => {
+    const yTop = row * rowH;
+    const yBot = yTop + rowH - 8;
+    ctx.strokeStyle = 'rgba(148,197,216,.18)';
+    ctx.beginPath(); ctx.moveTo(0, yBot + 4); ctx.lineTo(W, yBot + 4); ctx.stroke();
+    ctx.fillStyle = sig.color;
+    ctx.font = 'bold 12px ui-monospace, monospace';
+    const name = sig.label.length > 24 ? sig.label.slice(0, 23) + '…' : sig.label;
+    ctx.fillText(name, 10, yTop + 20);
+    const range = sig.digital ? { lo: -0.15, hi: 1.15 } : autoscale(
+      sig.buf.range(t0, tEnd)?.min ?? -1, sig.buf.range(t0, tEnd)?.max ?? 1);
+    ctx.fillStyle = 'rgba(148,197,216,.8)';
+    ctx.font = '10.5px ui-monospace, monospace';
+    ctx.fillText(formatEng(range.hi, sig.unit), 10, yTop + 36);
+    ctx.fillText(formatEng(range.lo, sig.unit), 10, yBot);
+    const yOf = (v: number) => yBot - ((v - range.lo) / (range.hi - range.lo)) * (yBot - yTop - 6);
+    if (range.lo < 0 && range.hi > 0) {
+      ctx.strokeStyle = 'rgba(245,158,11,.35)';
+      ctx.beginPath(); ctx.moveTo(gutter, yOf(0)); ctx.lineTo(W - 12, yOf(0)); ctx.stroke();
+    }
+    const pts = sig.buf.samples.filter((s) => s.t >= t0 - 0.05 && s.t <= tEnd);
+    if (pts.length > 1) {
+      ctx.strokeStyle = sig.color;
+      ctx.lineWidth = 2.2;
+      ctx.shadowColor = sig.color;
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      pts.forEach((s, k) => {
+        const x = xOf(s.t);
+        const y = yOf(s.v);
+        if (k === 0) ctx.moveTo(x, y);
+        else if (sig.digital) { ctx.lineTo(x, yOf(pts[k - 1].v)); ctx.lineTo(x, y); }
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.fillStyle = 'rgba(148,197,216,.6)';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText(state.running ? 'sampling…' : 'press Run to sample', gutter + 12, yTop + 40);
+    }
+    const nowEl = document.querySelector(`[data-wave-now="${CSS.escape(sig.key)}"]`);
+    if (nowEl) {
+      const last = sig.buf.samples[sig.buf.samples.length - 1];
+      nowEl.textContent = last ? formatEng(last.v, sig.unit) : '—';
+    }
+  });
+  // Cursors A/B.
+  const drawCursor = (t: number | null, label: string, color: string) => {
+    if (t === null || t < t0 || t > tEnd) return;
+    const x = xOf(t);
+    ctx.strokeStyle = color;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H - axisH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 12px ui-monospace, monospace';
+    ctx.fillText(label, x + 4, 14);
+  };
+  drawCursor(waveView.cursorA, 'A', '#fbbf24');
+  drawCursor(waveView.cursorB, 'B', '#f472b6');
+  const read = document.getElementById('wave-cursor-read');
+  if (read) {
+    if (waveView.cursorA !== null && waveView.cursorB !== null && waveSignals.length) {
+      const sig = waveSignals[0];
+      const va = sig.buf.valueAt(waveView.cursorA) ?? 0;
+      const vb = sig.buf.valueAt(waveView.cursorB) ?? 0;
+      const d = cursorDelta({ t: waveView.cursorA, v: va }, { t: waveView.cursorB, v: vb });
+      read.textContent = `Δt ${formatEng(d.dt, 's')}${d.freqHz ? ` · 1/Δt ${formatEng(d.freqHz, 'Hz')}` : ''} · Δ(${sig.label}) ${formatEng(d.dv, sig.unit)}`;
+    } else {
+      read.textContent = waveView.armCursor ? `click the plot to place cursor ${waveView.armCursor}` : 'arm cursor A/B, then click the plot';
+    }
+  }
+}
+
+function initWaveViewer(): void {
+  const canvas = document.getElementById('wave-canvas') as HTMLCanvasElement | null;
+  if (!canvas) return;
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const gutter = 168;
+    const tEnd = waveView.follow || waveView.panEnd === null ? Math.max(state.simTime, waveView.windowS) : waveView.panEnd;
+    const t = (tEnd - waveView.windowS) + ((x - gutter) / (canvas.width - gutter - 12)) * waveView.windowS;
+    if (waveView.armCursor === 'A') { waveView.cursorA = t; waveView.armCursor = 'B'; }
+    else if (waveView.armCursor === 'B') { waveView.cursorB = t; waveView.armCursor = null; }
+    else { waveView.cursorA = t; waveView.armCursor = 'B'; }
+    syncWaveButtons();
+  });
+  const sync = () => syncWaveButtons();
+  $('wave-add-btn').addEventListener('click', () => {
+    const sel = $('wave-add-select') as HTMLSelectElement;
+    const [kind, ...rest] = sel.value.split(':');
+    addWaveSignal(kind as WaveKind, rest.join(':'));
+  });
+  $('wave-pause').addEventListener('click', () => { waveView.paused = !waveView.paused; sync(); });
+  $('wave-follow').addEventListener('click', () => {
+    waveView.follow = !waveView.follow;
+    if (!waveView.follow) waveView.panEnd = Math.max(state.simTime, waveView.windowS);
+    sync();
+  });
+  $('wave-zoom-in').addEventListener('click', () => { waveView.windowS = Math.max(0.2, waveView.windowS / 2); });
+  $('wave-zoom-out').addEventListener('click', () => { waveView.windowS = Math.min(60, waveView.windowS * 2); });
+  $('wave-fit').addEventListener('click', () => {
+    const first = waveSignals.flatMap((s) => s.buf.samples.map((x) => x.t));
+    if (first.length) {
+      waveView.windowS = Math.max(0.5, Math.min(60, Math.max(...first) - Math.min(...first) || 5));
+      waveView.follow = true;
+      sync();
+    }
+  });
+  $('wave-cursor-a').addEventListener('click', () => { waveView.armCursor = 'A'; sync(); });
+  $('wave-cursor-b').addEventListener('click', () => { waveView.armCursor = 'B'; sync(); });
+  $('wave-clear').addEventListener('click', () => {
+    for (const s of waveSignals) s.buf.clear();
+    waveView.cursorA = waveView.cursorB = null;
+  });
+  syncWaveButtons();
+}
+
+function syncWaveButtons(): void {
+  const set = (id: string, pressed: boolean) =>
+    document.getElementById(id)?.setAttribute('aria-pressed', String(pressed));
+  set('wave-pause', waveView.paused);
+  set('wave-follow', waveView.follow);
+  set('wave-cursor-a', waveView.armCursor === 'A');
+  set('wave-cursor-b', waveView.armCursor === 'B');
+}
+
 /* ---------------- scope + meters ---------------- */
 
 const scopeHistory: number[] = [];
@@ -1761,6 +2396,8 @@ function loop(now: number): void {
   }
   drawBench(now);
   drawScope();
+  drawWaveViewer();
+  if (inspIvRedraw && state.running) inspIvRedraw();
   drawRobot();
   refreshPinArt();
   updateMeters();
@@ -2689,6 +3326,7 @@ function init(): void {
   initSerial();
   initCanvas();
   initPanels();
+  initWaveViewer();
   $('catalog-grid').innerHTML = CATALOG.map((entry) => `
     <div class="catalog-item"><span class="catalog-thumb">${partThumbnail(entry.type)}</span><b>${escapeHtml(entry.name)}</b>
     <span class="pill ${entry.status}">${entry.status === 'working' ? 'WORKING' : 'PLANNED'}</span>
@@ -2788,8 +3426,10 @@ function setBoard(board: BoardKind): void {
   state.board = board;
   controller.stop();
   controller = makeController();
+  state.supplyV = BOARDS[board].vcc;
   syncBoardButtons();
   renderBoardArt();
+  renderSupplyDials();
   loadSolver();
   bus.write(`[controller swapped: ${BOARDS[board].name} — pin nodes changed, check jumpers]\n`);
 }

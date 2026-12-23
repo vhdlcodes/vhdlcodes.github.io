@@ -257,3 +257,66 @@ video.cam{width:100%;border-radius:14px;background:#04090e;border:1px solid rgba
 }
 .panel[data-panel="code"] .code-shell textarea{min-height:230px}
 @media(max-width:1080px){.palette{display:block;flex-direction:initial;flex-wrap:initial}}
+
+/* ---- dial knobs (build16) ---- */
+.inspector{align-items:flex-start}
+.insp-head{display:flex;gap:10px;align-items:center;width:100%}
+.insp-thumb{display:inline-flex;width:64px;height:42px;align-items:center;justify-content:center;
+  border-radius:10px;background:rgba(10,20,28,.7);border:1px solid rgba(148,197,216,.18)}
+.insp-thumb svg{width:60px;height:40px}
+.insp-actions{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.dial-wrap{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:16px;
+  background:linear-gradient(165deg,rgba(24,40,54,.9),rgba(9,16,24,.95));
+  border:1px solid rgba(148,197,216,.18);
+  box-shadow:6px 6px 16px rgba(0,0,0,.5),-3px -3px 10px rgba(120,180,200,.07),inset 0 1px 0 rgba(255,255,255,.06)}
+.dial-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.dial-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);
+  font-family:ui-monospace,Menlo,monospace}
+.dial-readout{font-family:ui-monospace,Menlo,monospace;font-size:19px;color:var(--teal2);
+  text-shadow:0 0 14px rgba(45,212,191,.55)}
+.dial-body{display:flex;align-items:center;gap:8px;justify-content:center}
+.dial-knob{width:104px;height:104px;border-radius:50%;cursor:grab;position:relative;flex:none;
+  touch-action:none;outline-offset:4px;
+  background:
+    repeating-conic-gradient(from 0deg,#2b4250 0deg 4deg,#16262f 4deg 8deg),
+    radial-gradient(circle at 35% 30%,#33505f,#0c1a24 72%);
+  border:1px solid rgba(148,197,216,.35);
+  box-shadow:8px 8px 20px rgba(0,0,0,.65),-4px -4px 12px rgba(120,180,200,.1),inset 0 2px 6px rgba(255,255,255,.12),inset 0 -8px 14px rgba(0,0,0,.55)}
+.dial-knob::before{content:"";position:absolute;inset:11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 28%,#3d5a6a,#101f29 72%);
+  box-shadow:inset 0 2px 5px rgba(255,255,255,.16),inset 0 -6px 12px rgba(0,0,0,.6)}
+.dial-knob:active,.dial-knob.grabbing{cursor:grabbing}
+.dial-knob:focus-visible{outline:2px solid var(--teal2)}
+.dial-ticks{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
+  background:repeating-conic-gradient(from -135deg,rgba(94,234,212,.5) 0deg 1.6deg,transparent 1.6deg 27deg);
+  -webkit-mask:radial-gradient(circle,transparent 62%,#000 63%,#000 70%,transparent 71%);
+  mask:radial-gradient(circle,transparent 62%,#000 63%,#000 70%,transparent 71%)}
+.dial-pointer{position:absolute;left:50%;top:13px;width:5px;height:34px;margin-left:-2.5px;border-radius:3px;
+  background:var(--teal2);box-shadow:0 0 10px rgba(45,212,191,.9);transform-origin:2.5px 39px;z-index:2}
+.dial-cap{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;z-index:1;
+  background:radial-gradient(circle at 35% 30%,#54707f,#16262f);
+  box-shadow:inset 0 1px 3px rgba(255,255,255,.3),0 2px 6px rgba(0,0,0,.6)}
+.dial-step{width:34px;height:34px;border-radius:50%;font-size:18px;cursor:pointer;color:var(--teal2);
+  border:1px solid rgba(148,197,216,.3);background:linear-gradient(165deg,#1a2e3c,#0b1720);
+  box-shadow:4px 4px 10px rgba(0,0,0,.5),-2px -2px 6px rgba(120,180,200,.08)}
+.dial-step:active{transform:translateY(2px)}
+.dial-controls{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.dial-controls .chip-btn[aria-pressed="true"]{color:#04241f;background:var(--teal2);font-weight:700}
+.dial-entry{width:92px;padding:6px 8px;border-radius:9px;border:1px solid rgba(148,197,216,.28);
+  background:#04090e;color:var(--teal2);font-family:ui-monospace,Menlo,monospace;font-size:13px;text-align:center}
+.diode-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.diode-row canvas{border-radius:12px;border:1px solid rgba(45,212,191,.25);max-width:100%;height:auto}
+.supply-dial-row{display:flex;gap:12px;flex-wrap:wrap}
+/* ---- wave viewer (build16) ---- */
+.wave-rows{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.wave-row{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:11px;
+  background:rgba(8,16,24,.75);border:1px solid rgba(148,197,216,.14);font-size:13px}
+.wave-dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+.wave-name{font-family:ui-monospace,Menlo,monospace;color:var(--bright)}
+.wave-row .readout{margin-left:auto}
+@media (max-width:640px){
+  .dial-knob{width:118px;height:118px}
+  .dial-pointer{height:40px;transform-origin:2.5px 46px}
+  .dial-wrap{width:100%}
+  .supply-dial-row .dial-wrap{width:auto;flex:1}
+}

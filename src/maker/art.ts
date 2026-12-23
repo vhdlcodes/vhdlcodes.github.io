@@ -5,6 +5,8 @@
  */
 import type { BoardKind } from './controller.js';
 import { BOARDS } from './controller.js';
+import { resistorBands, BAND_HEX } from './circuit.js';
+import { formatEng } from './dials.js';
 
 const S = (inner: string) =>
   `<svg viewBox="0 0 72 48" role="img" aria-hidden="true" focusable="false">${inner}</svg>`;
@@ -15,11 +17,15 @@ const shadow = `<ellipse cx="36" cy="42" rx="24" ry="3.5" fill="rgba(0,0,0,.45)"
 export function partThumbnail(type: string, params: Record<string, number | string | boolean> = {}, color = '#2dd4bf'): string {
   const kind = String(params.kind ?? '');
   switch (type) {
-    case 'resistor': return S(`${shadow}${lead(4, 20)}${lead(52, 68)}
-      <rect x="19" y="15" width="34" height="18" rx="8" fill="#d9b380" stroke="#8a6428"/>
-      <rect x="26" y="15" width="4.5" height="18" fill="#c0392b"/><rect x="33" y="15" width="4.5" height="18" fill="#7c3aed"/>
-      <rect x="40" y="15" width="4.5" height="18" fill="#7a4a21"/><rect x="47" y="15" width="3.5" height="18" fill="#c9a227"/>
+    case 'resistor': {
+      // Bands follow the dialled value when params.value is supplied.
+      const bands = resistorBands(Number(params.value ?? 220));
+      const bandSvg = bands.map((b, k) =>
+        `<rect x="${26 + k * 7}" y="15" width="${k === 3 ? 3.5 : 4.5}" height="18" fill="${BAND_HEX[b] ?? '#333'}"/>`).join('');
+      return S(`${shadow}${lead(4, 20)}${lead(52, 68)}
+      <rect x="19" y="15" width="34" height="18" rx="8" fill="#d9b380" stroke="#8a6428"/>${bandSvg}
       <rect x="22" y="17.5" width="28" height="4" rx="2" fill="rgba(255,255,255,.35)"/>`);
+    }
     case 'led': return S(`${shadow}<path d="M31 30v12M42 30v9" stroke="#c8d6de" stroke-width="2.4" stroke-linecap="round"/>
       <circle cx="36" cy="20" r="13" fill="${color}" opacity=".28"/><path d="M24 30a12 12 0 0 1 24 0z" fill="${color}"/>
       <rect x="23" y="29" width="26" height="4" rx="2" fill="${color}" stroke="rgba(255,255,255,.5)"/>
@@ -31,10 +37,12 @@ export function partThumbnail(type: string, params: Record<string, number | stri
       <rect x="24" y="7" width="24" height="30" rx="5" fill="#1d4ed8" stroke="#7aa5ff"/>
       <path d="M24 12a5 5 0 0 1 5-5h14a5 5 0 0 1 5 5z" fill="#c7d2dc"/>
       <rect x="41" y="7" width="7" height="30" fill="#eef4f8"/><text x="42.5" y="26" font-size="11" fill="#1d4ed8" font-weight="bold">−</text>
-      <rect x="27" y="16" width="9" height="3" rx="1.5" fill="rgba(255,255,255,.55)"/><rect x="27" y="22" width="9" height="3" rx="1.5" fill="rgba(255,255,255,.4)"/>`);
+      <rect x="27" y="16" width="9" height="3" rx="1.5" fill="rgba(255,255,255,.55)"/>
+      ${params.value ? `<text x="30" y="31" font-size="6.5" font-weight="bold" fill="#dbeafe">${formatEng(Number(params.value), 'F')}</text>` : ''}`);
     case 'inductor': return S(`${shadow}${lead(3, 14)}${lead(58, 69)}
       <path d="M14 28a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0" fill="none" stroke="#e08a3c" stroke-width="4" stroke-linecap="round"/>
-      <path d="M14 28a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0" fill="none" stroke="#8a4b16" stroke-width="1.4" opacity=".7"/>`);
+      <path d="M14 28a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0a5.5 8 0 0 1 11 0" fill="none" stroke="#8a4b16" stroke-width="1.4" opacity=".7"/>
+      ${params.value ? `<text x="36" y="12" text-anchor="middle" font-size="8" font-weight="bold" fill="#fbbf24">${formatEng(Number(params.value), 'H')}</text>` : ''}`);
     case 'wire': return S(`${shadow}<path d="M8 38C22 8 50 8 64 38" fill="none" stroke="#0b0f14" stroke-width="8" stroke-linecap="round"/>
       <path d="M8 36C22 7 50 7 64 36" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>
       <circle cx="8" cy="37" r="3.4" fill="#e8f2f6"/><circle cx="64" cy="37" r="3.4" fill="#e8f2f6"/>`);
