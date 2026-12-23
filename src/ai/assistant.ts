@@ -151,13 +151,6 @@ export const DEEP_LINKS: DeepLink[] = [
   { name: 'Brave Ask', note: 'no login, likely auto-runs', urlFor: (p) => `https://search.brave.com/ask?q=${enc(p)}` },
 ];
 
-/** Pollinations Classic: optional no-key fallback, explicit click only. */
-export const POLLINATIONS = {
-  endpoint: 'https://text.pollinations.ai/',
-  cooldownSeconds: 45,
-  dailyLimit: 100,
-  label: 'Free in-page fallback (Pollinations, rate-limited: 1 request / 45 s, 100/day, best-effort)',
-} as const;
 
 
 export type AiTier = 'chrome-builtin' | 'deep-link';

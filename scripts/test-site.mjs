@@ -167,14 +167,10 @@ await sleep(600);
 const aiStatus = await evaluate(`document.getElementById('ai-status').textContent`);
 check('ai panel opens with tier status', /AI|template|prompt/i.test(aiStatus), aiStatus);
 await shot('ai-chat');
-const aiGen = await evaluate(`(async () => {
-  document.getElementById('ai-ask').value = 'traffic light on pins 10 to 12';
-  document.getElementById('ai-target').value = 'arduino';
-  document.getElementById('ai-generate').click();
-  await new Promise(r => setTimeout(r, 2500));
-  return document.getElementById('ai-output').innerText;
-})()`);
-check('ai generate: builtin code or deep-link guidance', /digitalWrite|Prompt ready to copy/.test(aiGen), aiGen.slice(0, 200));
+const aiChat = await evaluate(`!!document.getElementById('ai-chat-block') && !document.getElementById('ai-chat-block').hidden`);
+check('ai chat populated only if capability passes (absent headless)', aiChat === false, String(aiChat));
+const aiLinks = await evaluate(`document.querySelectorAll('.ai-deep-link').length`);
+check('deep-link account buttons present separately', aiLinks >= 7, String(aiLinks));
 await shot('ai-generate-arduino');
 const aiPaste = await evaluate(`(() => {
   document.querySelector('.ai-details').open = true;
@@ -183,7 +179,7 @@ const aiPaste = await evaluate(`(() => {
   return document.getElementById('ai-output').innerText;
 })()`);
 check('ai paste-back import parses code', aiPaste.includes('pinMode(13'), aiPaste.slice(0, 160));
-check('no local-model download shipped', await evaluate(`!document.getElementById('ai-download-model')`));
+check('no local-model/Pollinations fallback shipped', await evaluate(`!document.getElementById('ai-download-model') && !document.getElementById('ai-pollinations')`));
 await shot('ai-deep-link');
 await evaluate(`document.getElementById('ai-close').click()`);
 

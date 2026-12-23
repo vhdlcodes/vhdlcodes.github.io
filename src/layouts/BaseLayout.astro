@@ -211,11 +211,15 @@ const jsonLd = {
           <option value="explain">Explain / teach me</option>
         </select>
       </label>
+      <div id="ai-chat-block" hidden>
       <div class="ai-actions">
         <button id="ai-generate" type="button" class="chip-btn ai-primary">Generate</button>
         <button id="ai-copy-prompt" type="button" class="chip-btn">Copy prompt</button>
       </div>
-      <p class="ai-note">Open in your own account (prompt prefills where supported, always copied as fallback; review before sending):
+      </div>
+      <button id="ai-enable" type="button" class="chip-btn ai-primary" hidden>Enable on-device AI (Chrome downloads its model)</button>
+      <progress id="ai-enable-progress" max="100" value="0" hidden></progress>
+      <p class="ai-note"><b>Open in your own AI account</b> — separate from the in-page chat above. Prompt prefills where supported, always copied as fallback; review before sending: (prompt prefills where supported, always copied as fallback; review before sending):
         <a class="ai-deep-link" data-provider="Claude" href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a> ·
         <a class="ai-deep-link" data-provider="ChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a> ·
         <a class="ai-deep-link" data-provider="Gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini (copy) ↗</a> ·
@@ -224,10 +228,6 @@ const jsonLd = {
         <a class="ai-deep-link" data-provider="Duck.ai" href="https://duck.ai/" target="_blank" rel="noopener">Duck.ai (no login) ↗</a> ·
         <a class="ai-deep-link" data-provider="Brave Ask" href="https://search.brave.com/ask" target="_blank" rel="noopener">Brave Ask (no login) ↗</a>
       </p>
-      <div class="ai-actions">
-        <button id="ai-pollinations" type="button" class="chip-btn">Free in-page fallback…</button>
-        <span class="ai-note">Pollinations, explicit click only · 1 req/45 s · 100/day · best-effort</span>
-      </div>
       <p id="ai-status" class="ai-status" aria-live="polite"></p>
       <div id="ai-output" hidden></div>
       <details class="ai-details">

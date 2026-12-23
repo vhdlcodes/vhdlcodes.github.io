@@ -1,11 +1,12 @@
 /**
  * AI assistant panel (build17) — site-wide chat box, AI-native bench.
- * Primary: Tier 1 Chrome built-in AI + Tier 4 deep-link prompt copy.
+ * Chrome built-in AI chat only when capability check passes;
+ * deep-link account buttons are separate explicit actions. No fallback chat.
  * No local-model download in this build (future option only).
  * Page is fully usable with zero AI download. No API keys.
  */
 import {
-  AI_TARGETS, DEEP_LINKS, POLLINATIONS, buildPrompt, parseReply,
+  AI_TARGETS, DEEP_LINKS, buildPrompt, parseReply,
   tierLabel, validateCircuitJson,
   type AiTarget, type AiTier,
 } from './assistant';
@@ -109,27 +110,57 @@ async function generate() {
   } catch (e) {
     setStatus(`Chrome built-in AI failed (${(e as Error).message}). Trying other tiers…`);
   }
-  setStatus('Chrome built-in AI is not available in this browser. Your prompt is ready below: copy it into Meta AI, Gemini, or ChatGPT (your own account), then paste the reply back — insert and run work the same.');
-  showResult('', 'Prompt ready to copy — use the account links above. Paste the reply back and it lands in the editor the same way.', 'deep-link');
+  setStatus('On-device AI did not respond. The account links below are separate explicit actions.');
 }
 
-export function initAiPanel() {
+export async function initAiPanel() {
   const toggle = $('ai-toggle');
   const panel = $('ai-panel');
   if (!toggle || !panel) return;
-  toggle.addEventListener('click', async () => {
+  // Capability check on page load: the in-page chat block is only
+  // populated when Chrome built-in AI is available or downloadable.
+  // Unsupported browser/device: block is removed entirely — no fake
+  // or disabled chat UI. Deep-link buttons remain as separate actions.
+  const chatBlock = $('ai-chat-block');
+  const enableBtn = $('ai-enable') as HTMLButtonElement | null;
+  const LM = (globalThis as { LanguageModel?: LM }).LanguageModel;
+  const availability = LM ? await LM.availability().catch(() => 'unavailable') : 'unavailable';
+  if (availability === 'available') {
+    if (chatBlock) chatBlock.hidden = false;
+    setStatus('✦ Chrome built-in AI ready — free, on-device, no key. Prompts never leave this device.');
+  } else if (availability === 'downloadable' || availability === 'downloading') {
+    if (enableBtn) enableBtn.hidden = false;
+    setStatus('Chrome built-in AI is available for this device after a one-time model download managed by Chrome.');
+    enableBtn?.addEventListener('click', async () => {
+      const bar = $('ai-enable-progress') as HTMLProgressElement | null;
+      if (bar) bar.hidden = false;
+      setStatus('Chrome is downloading its on-device model…');
+      try {
+        await LM!.create({
+          monitor: (m: { addEventListener: (t: string, cb: (e: { loaded: number }) => void) => void }) => {
+            m.addEventListener('downloadprogress', (e) => {
+              if (bar) bar.value = Math.round(e.loaded * 100);
+            });
+          },
+        });
+        if (bar) bar.hidden = true;
+        if (enableBtn) enableBtn.hidden = true;
+        if (chatBlock) chatBlock.hidden = false;
+        setStatus('✦ On-device AI ready — free, no key, prompts never leave this device.');
+      } catch (e) {
+        if (bar) bar.hidden = true;
+        setStatus(`On-device AI download failed: ${(e as Error).message}`);
+      }
+    });
+  } else {
+    chatBlock?.remove();
+    enableBtn?.remove();
+    setStatus('In-page AI chat is not available in this browser/device, so it is not shown. The account links below open your own AI with the prompt prefilled/copied.');
+  }
+  toggle.addEventListener('click', () => {
     panel.hidden = !panel.hidden;
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
-    if (!panel.hidden) {
-      const LM = (globalThis as { LanguageModel?: LM }).LanguageModel;
-      const availability = LM ? await LM.availability().catch(() => 'unavailable') : 'unavailable';
-      setStatus(availability === 'available'
-        ? '✦ Chrome built-in AI ready — free, on-device, no key. Prompts never leave this device.'
-        : availability === 'unavailable'
-          ? 'No built-in AI in this browser. Copy a prompt to your own Meta AI / Gemini / ChatGPT account and paste the reply back.'
-          : '✦ Chrome built-in AI can download its on-device model on first use (managed by Chrome, no key).');
-      ($('ai-ask') as HTMLTextAreaElement)?.focus();
-    }
+    if (!panel.hidden) ($('ai-ask') as HTMLTextAreaElement | null)?.focus();
   });
   $('ai-close')?.addEventListener('click', () => { panel.hidden = true; });
   $('ai-generate')?.addEventListener('click', () => void generate());
@@ -159,39 +190,6 @@ export function initAiPanel() {
       await navigator.clipboard.writeText(buildPrompt(target, ask, pageContext())).catch(() => undefined);
       setStatus(`Prompt copied as fallback — ${a.dataset.provider} opens in a new tab; review before sending where it prefills, then paste the reply back.`);
     });
-  });
-  $('ai-pollinations')?.addEventListener('click', async () => {
-    const last = Number(localStorage.getItem('vhdlcodes-pollinations-last') ?? 0);
-    const wait = POLLINATIONS.cooldownSeconds - Math.floor((Date.now() - last) / 1000);
-    if (wait > 0) {
-      setStatus(`Free fallback cooldown: wait ${wait}s (1 request / 45 s per IP, 100/day). Chrome built-in and account links have no such limit.`);
-      return;
-    }
-    const ask = ($('ai-ask') as HTMLTextAreaElement).value.trim();
-    if (!ask) { setStatus('Type what you want to build first.'); return; }
-    const target = ($('ai-target') as HTMLSelectElement).value as AiTarget;
-    const prompt = buildPrompt(target, ask, pageContext());
-    if (!confirm('Send this prompt to Pollinations (third-party free service, best-effort, rate-limited)?\n\nYour prompt leaves this device for this request only. Nothing is sent unless you confirm.')) return;
-    setStatus('Asking the free fallback…');
-    try {
-      const res = await fetch(POLLINATIONS.endpoint, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: prompt.slice(0, 12000) }] }),
-      });
-      localStorage.setItem('vhdlcodes-pollinations-last', String(Date.now()));
-      if (res.status === 402 || res.status === 429) {
-        setStatus('Free fallback rate limit hit (1/45 s, 100/day per IP). Wait, or use Chrome built-in / your own account links.');
-        return;
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      const { code, notes } = parseReply(text);
-      showResult(code || text, (code ? notes + '\n' : '') + 'Via Pollinations Classic free fallback (best-effort, rate-limited). Validate in the simulator before trusting it.', 'deep-link');
-      setStatus('Done — review, then insert.');
-    } catch (e) {
-      setStatus(`Free fallback failed (${(e as Error).message}). Use Chrome built-in or account links.`);
-    }
   });
   $('ai-paste-import')?.addEventListener('click', () => {
     const text = ($('ai-paste') as HTMLTextAreaElement).value;
