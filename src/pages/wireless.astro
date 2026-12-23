@@ -26,7 +26,7 @@ const antennaKinds = Object.values(ANTENNAS);
       <p class="eyebrow">// wireless lab</p>
       <h1>Radio you can<br /><span class="grad">see and steer.</span></h1>
       <p class="lede">
-        Wireless is usually taught as equations. Here it is a bench: size a
+        Wireless is usually taught as equations. Here it is a seven-step journey — tuning fork to LC tank to antenna to SNR to QAM to phased array — with lab benches below: size a
         2.4 GHz trace antenna and match it to 50 Ω, see why a 433 MHz antenna
         will not fit where a 5 GHz one does, cancel interference with
         filtering and differential signalling, smear a 256-QAM constellation
@@ -43,64 +43,183 @@ const antennaKinds = Object.values(ANTENNAS);
     </div>
 
 
-    <section class="block reveal" aria-label="Resonance unified antenna lab" id="resonance">
+    <section class="block reveal" aria-label="Resonance step by step journey" id="resonance">
       <div class="sec-head">
-        <span class="no">00</span><h2 style="font-size:30px">Resonance: tuning fork → antenna → QAM</h2>
-        <p>Start with two tuning forks. Strike the left one: its vibration travels through air, and the right fork sings back <b>only if its length tunes it to the same frequency</b>. An antenna is the electrical version — length sets resonance, matched length receives, detuned length collapses. Same bench below: detune either antenna and watch the QAM constellation fall apart.</p>
+        <span class="no">00</span><h2 style="font-size:30px">Resonance, step by step</h2>
+        <p>Seven small experiments, one idea growing up: a tuning fork sings only at its own frequency — then that same selectivity becomes an LC tank, an antenna, a radio link, noise and how filtering buys SNR, QAM in a shared spectrum, and finally the arrays in today's routers and drones. Play in each step; your carrier, antenna length and message carry forward. Wavelength, LC/RC and path-loss maths are exact; gain, BER and pattern shapes are simplified teaching models, labelled where they appear. The full designer / link / FDM / noise / QAM / beam benches stay below for deeper play.</p>
       </div>
-      <div class="wl-panel res-panel">
-        <div class="wl-canvases">
-          <canvas id="res-canvas" width="980" height="540" aria-label="Tuning forks, transmit and receive antennas with wavefronts, standing-wave current, spectrum and QAM constellation in one bench"></canvas>
-          <p class="note">Standing-wave current glows along each element (nodes at the tips, antinode at feed). Wavefronts leave the real antenna geometry. Constellation + spectrum are in the same view — resonance, modulation and reception are one experiment.</p>
-        </div>
-        <div class="wl-controls">
-          <label>TX fork length <b id="res-fork-tx-read">120 mm · 440 Hz</b>
-            <input id="res-fork-tx" type="range" min="70" max="180" step="1" value="120" aria-label="Transmit tuning fork length millimetres" /></label>
-          <label>RX fork length <b id="res-fork-rx-read">120 mm · 440 Hz</b>
-            <input id="res-fork-rx" type="range" min="70" max="180" step="1" value="120" aria-label="Receive tuning fork length millimetres" /></label>
-          <div class="chip-row">
-            <button type="button" class="wl-chip" id="res-strike">🔔 Strike TX fork</button>
-            <button type="button" class="wl-chip" id="res-match">Match RX length</button>
+
+      <div class="journey" id="journey">
+        <div class="journey-top">
+          <div class="journey-tabs" role="tablist" aria-label="Resonance journey steps" id="journey-tabs">
+            <button type="button" role="tab" id="jtab-1" aria-controls="jpanel-1" aria-selected="true" data-step="1"><b>1</b><span>Tuning forks</span></button>
+            <button type="button" role="tab" id="jtab-2" aria-controls="jpanel-2" aria-selected="false" tabindex="-1" data-step="2"><b>2</b><span>LC + RC filters</span></button>
+            <button type="button" role="tab" id="jtab-3" aria-controls="jpanel-3" aria-selected="false" tabindex="-1" data-step="3"><b>3</b><span>Antenna resonator</span></button>
+            <button type="button" role="tab" id="jtab-4" aria-controls="jpanel-4" aria-selected="false" tabindex="-1" data-step="4"><b>4</b><span>TX / RX chains</span></button>
+            <button type="button" role="tab" id="jtab-5" aria-controls="jpanel-5" aria-selected="false" tabindex="-1" data-step="5"><b>5</b><span>SNR + filtering</span></button>
+            <button type="button" role="tab" id="jtab-6" aria-controls="jpanel-6" aria-selected="false" tabindex="-1" data-step="6"><b>6</b><span>QAM + FDM</span></button>
+            <button type="button" role="tab" id="jtab-7" aria-controls="jpanel-7" aria-selected="false" tabindex="-1" data-step="7"><b>7</b><span>Advanced antennas</span></button>
           </div>
-          <label>TX antenna
-            <select id="res-tx-kind" aria-label="Transmit antenna type">
-              <option value="dipole">Dipole (router stick)</option><option value="ifa" selected>PCB IFA</option>
-              <option value="patch">Patch</option><option value="cloverleaf">Drone cloverleaf (circular)</option>
-              <option value="monopole">Monopole whip</option>
-            </select></label>
-          <label>RX antenna
-            <select id="res-rx-kind" aria-label="Receive antenna type">
-              <option value="dipole">Dipole (router stick)</option><option value="ifa" selected>PCB IFA</option>
-              <option value="patch">Patch</option><option value="cloverleaf">Drone cloverleaf (circular)</option>
-              <option value="monopole">Monopole whip</option>
-            </select></label>
-          <label>TX length <b id="res-tx-len-read">100% of λ-resonant</b>
-            <input id="res-tx-len" type="range" min="55" max="160" step="1" value="100" aria-label="Transmit antenna length percent of resonant" /></label>
-          <label>RX length <b id="res-rx-len-read">100% of λ-resonant</b>
-            <input id="res-rx-len" type="range" min="55" max="160" step="1" value="100" aria-label="Receive antenna length percent of resonant" /></label>
-          <label>Carrier
-            <select id="res-freq" aria-label="Carrier frequency">
-              <option value="433">433 MHz</option><option value="915">915 MHz LoRa</option>
-              <option value="2440" selected>2.4 GHz Wi-Fi/BLE</option><option value="5500">5 GHz Wi-Fi</option>
-            </select></label>
-          <label>Modulation
-            <select id="res-mod" aria-label="Modulation">
-              <option value="ask">ASK/OOK</option><option value="fsk">FSK</option><option value="bpsk">BPSK</option>
-              <option value="qpsk">QPSK</option><option value="qam16" selected>16-QAM</option><option value="qam64">64-QAM</option>
-            </select></label>
-          <label>Advanced antenna mode
-            <select id="res-adv" aria-label="Advanced antenna mode">
-              <option value="none">Single element</option><option value="array">Phased array (beam steering)</option>
-              <option value="mimo">MIMO 2×2</option><option value="circular">Circular polarization</option>
-              <option value="yagi">Yagi parasitics</option><option value="patch-array">Patch array</option>
-              <option value="metamaterial">Metamaterial surface (concept)</option>
-            </select></label>
-          <label>Message <input id="res-msg" type="text" value="HELLO" maxlength="12" aria-label="Message" /></label>
-          <p class="mono" id="res-out" aria-live="polite"></p>
-          <p class="note" id="res-teach"></p>
+          <div class="journey-progress" aria-hidden="true"><i id="journey-bar"></i></div>
+          <p class="journey-state mono" id="journey-state" aria-live="polite"></p>
+        </div>
+
+        <div class="jpanel" role="tabpanel" id="jpanel-1" aria-labelledby="jtab-1" data-step="1">
+          <div class="jteach"><h3>Step 1 · A fork only answers its own note</h3>
+            <p><b>Concept:</b> length sets frequency (shorter prongs ring higher, f ∝ 1/L² for a fork). Strike the TX fork: the RX fork vibrates strongly only when its length tunes it to the same frequency — resonance is selective, not just loud.</p>
+            <p class="try"><b>Try this:</b> strike, then drag RX length 30 mm away and strike again. Watch the response curve: a sharp peak, not a gentle slope. Then press “Match RX”.</p></div>
+          <canvas id="j1-canvas" width="960" height="420" aria-label="Two tuning forks with sound wavefronts and receiver response versus length graph"></canvas>
+          <div class="jcontrols">
+            <label>TX fork length <b id="j1-tx-read">120 mm · 440 Hz</b><input id="j1-tx" type="range" min="70" max="180" step="1" value="120" aria-label="Transmit fork length millimetres" /></label>
+            <label>RX fork length <b id="j1-rx-read">120 mm · 440 Hz</b><input id="j1-rx" type="range" min="70" max="180" step="1" value="120" aria-label="Receive fork length millimetres" /></label>
+            <div class="chip-row"><button type="button" class="wl-chip" id="j1-strike">Strike TX fork</button>
+            <button type="button" class="wl-chip" id="j1-match">Match RX length</button></div>
+            <p class="mono jout" id="j1-out" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="jpanel" role="tabpanel" id="jpanel-2" aria-labelledby="jtab-2" data-step="2" hidden>
+          <div class="jteach"><h3>Step 2 · Electronics rings too: LC tank + RC filter</h3>
+            <p><b>Concept:</b> an inductor + capacitor tank rings at f₀ = 1/(2π√LC) and rejects everything else — that is how a radio picks one station. Q sets sharpness: bandwidth = f₀/Q. An RC filter is the blunt cousin: corner fc = 1/(2πRC), rolling off gently (−20 dB/decade).</p>
+            <p class="try"><b>Try this:</b> tune the dial onto 94.5 MHz until the level peaks, note the 96.5 MHz neighbour leaking in, then raise Q and watch the neighbour get rejected. Then drag RC fc down and watch the scope trace smooth out.</p></div>
+          <canvas id="j2-canvas" width="960" height="440" aria-label="FM stations spectrum with LC tank selectivity curve and oscilloscope trace of RC filtered signal"></canvas>
+          <div class="jcontrols">
+            <label>Tune dial (tank f₀) <b id="j2-tune-read">94.5 MHz</b><input id="j2-tune" type="range" min="88" max="108" step="0.1" value="94.5" aria-label="Receiver tune frequency megahertz" /></label>
+            <label>Tank Q <b id="j2-q-read">60</b><input id="j2-q" type="range" min="5" max="200" step="1" value="60" aria-label="Tank quality factor Q" /></label>
+            <label>Tank inductor L <b id="j2-l-read">100 nH</b><input id="j2-l" type="range" min="47" max="220" step="1" value="100" aria-label="Tank inductance nanohenries" /></label>
+            <label>RC resistor R <b id="j2-r-read">10 kΩ</b><input id="j2-r" type="range" min="1" max="47" step="1" value="10" aria-label="RC resistor kilohms" /></label>
+            <label>RC capacitor C <b id="j2-c-read">16 nF</b><input id="j2-c" type="range" min="1" max="100" step="1" value="16" aria-label="RC capacitor nanofarads" /></label>
+            <p class="mono jout" id="j2-out" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="jpanel" role="tabpanel" id="jpanel-3" aria-labelledby="jtab-3" data-step="3" hidden>
+          <div class="jteach"><h3>Step 3 · An antenna is a resonator you can measure in mm</h3>
+            <p><b>Concept:</b> λ = c/f. A dipole resonates near λ/2, a whip/IFA near λ/4 (shorter on PCB, where the substrate slows the wave). Current stands on the element — node at the tip, antinode at the feed. Detune the length and received level collapses, exactly like the fork.</p>
+            <p class="try"><b>Try this:</b> read the λ/4 and λ/2 lengths for each band, then drag RX length to 140% and watch the level bar fall. Switch band: higher frequency, physically smaller antenna.</p></div>
+          <canvas id="j3-canvas" width="960" height="420" aria-label="Transmit and receive antennas with standing wave current, wavefronts and received level bar"></canvas>
+          <div class="jcontrols">
+            <label>Carrier band
+              <select id="j3-freq" aria-label="Carrier band">
+                <option value="433">433 MHz</option><option value="915">915 MHz LoRa</option>
+                <option value="2440" selected>2.4 GHz Wi-Fi/BLE</option><option value="5500">5 GHz Wi-Fi</option>
+              </select></label>
+            <label>Antenna kind
+              <select id="j3-kind" aria-label="Antenna kind">
+                <option value="ifa" selected>PCB IFA (λ/4)</option><option value="dipole">Dipole (λ/2)</option>
+                <option value="monopole">Monopole whip (λ/4)</option><option value="patch">Patch (λ/2)</option>
+              </select></label>
+            <label>TX length <b id="j3-tx-read">100%</b><input id="j3-tx" type="range" min="55" max="160" step="1" value="100" aria-label="Transmit antenna length percent of resonant" /></label>
+            <label>RX length <b id="j3-rx-read">100%</b><input id="j3-rx" type="range" min="55" max="160" step="1" value="100" aria-label="Receive antenna length percent of resonant" /></label>
+            <div class="chip-row"><button type="button" class="wl-chip" id="j3-retune">Retune both to 100%</button></div>
+            <p class="mono jout" id="j3-out" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="jpanel" role="tabpanel" id="jpanel-4" aria-labelledby="jtab-4" data-step="4" hidden>
+          <div class="jteach"><h3>Step 4 · The full chain: bits → air → bits</h3>
+            <p><b>Concept:</b> TX: bits → modulation (ASK amplitude, FSK frequency, PSK phase) → upconvert onto the carrier → antenna. RX runs it backwards. The channel takes its tax first: free-space path loss grows with distance and frequency, then noise decides the bit-error rate.</p>
+            <p class="try"><b>Try this:</b> send your message as ASK, then FSK, then QPSK. Push distance + noise until the recovered text breaks — note which modulation survives longest, and why.</p></div>
+          <canvas id="j4-canvas" width="960" height="460" aria-label="Transmitter receiver chain blocks with bits, modulated waveform, received waveform and recovered bits"></canvas>
+          <div class="jcontrols">
+            <label>Message <input id="j4-msg" type="text" value="HELLO" maxlength="12" aria-label="Message to transmit" /></label>
+            <div class="chip-row" role="group" aria-label="Modulation">
+              <button type="button" class="wl-chip j4-mod" data-mod="ask" aria-pressed="false">ASK</button>
+              <button type="button" class="wl-chip j4-mod" data-mod="fsk" aria-pressed="false">FSK</button>
+              <button type="button" class="wl-chip j4-mod" data-mod="bpsk" aria-pressed="false">BPSK</button>
+              <button type="button" class="wl-chip j4-mod" data-mod="qpsk" aria-pressed="true">QPSK</button>
+            </div>
+            <label>Carrier
+              <select id="j4-freq" aria-label="Carrier frequency">
+                <option value="433">433 MHz</option><option value="915">915 MHz LoRa</option>
+                <option value="2440" selected>2.4 GHz Wi-Fi/BLE</option><option value="5500">5 GHz Wi-Fi</option>
+              </select></label>
+            <label>Distance <b id="j4-dist-read">10 m</b><input id="j4-dist" type="range" min="1" max="300" step="1" value="10" aria-label="Distance metres" /></label>
+            <label>Extra noise <b id="j4-noise-read">+0 dB</b><input id="j4-noise" type="range" min="0" max="30" step="1" value="0" aria-label="Extra noise decibels" /></label>
+            <p class="mono jout" id="j4-out" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="jpanel" role="tabpanel" id="jpanel-5" aria-labelledby="jtab-5" data-step="5" hidden>
+          <div class="jteach"><h3>Step 5 · SNR: signal versus the noise you let in</h3>
+            <p><b>Concept:</b> SNR (dB) = signal power − noise power. Even a perfect receiver hears thermal noise: kTB = −174 dBm/Hz at 290 K, plus 10·log₁₀(bandwidth), plus the receiver's noise figure. Filtering is how you refuse noise: a band-pass filter only lets noise inside its bandwidth reach the demodulator — halve the bandwidth, cut noise power by 3 dB. Too narrow, though, and you slice your own signal. Antenna gain is spatial filtering: it gathers signal from one direction and ignores noise from the rest. A matched filter / correlator finishes the job by correlating against the known symbol shape, averaging noise down.</p>
+            <p class="try"><b>Try this:</b> start with an 80 MHz filter on a 20 MHz signal and narrow it — SNR and the recovered message improve until the filter bites the signal itself. Then move the LNA after a lossy cable (Friis: the first stage sets the noise figure) and flip shielding / differential on against the interferer.</p></div>
+          <canvas id="j5-canvas" width="960" height="440" aria-label="Spectrum with signal, thermal noise floor, interference and receiver filter window, plus SNR meter"></canvas>
+          <div class="jcontrols">
+            <label>Received signal <b id="j5-sig-read">-90 dBm</b><input id="j5-sig" type="range" min="-105" max="-60" step="1" value="-90" aria-label="Received signal power dBm" /></label>
+            <label>Band-pass filter bandwidth <b id="j5-bw-read">80 MHz</b><input id="j5-bw" type="range" min="2" max="80" step="1" value="80" aria-label="Receiver filter bandwidth megahertz" /></label>
+            <label>Antenna gain (spatial filter) <b id="j5-gain-read">2 dBi</b><input id="j5-gain" type="range" min="0" max="18" step="1" value="2" aria-label="Antenna gain dBi" /></label>
+            <label>LNA placement (Friis)
+              <select id="j5-lna" aria-label="LNA placement">
+                <option value="first" selected>LNA first, at the antenna</option>
+                <option value="cable">Lossy cable/filter first, then LNA</option>
+              </select></label>
+            <label class="wl-switch"><input id="j5-shield" type="checkbox" /> <span>Shielding + ground pour (−8 dB interference)</span></label>
+            <label class="wl-switch"><input id="j5-diff" type="checkbox" /> <span>Differential signalling (−10 dB common-mode)</span></label>
+            <p class="mono jout" id="j5-out" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="jpanel" role="tabpanel" id="jpanel-6" aria-labelledby="jtab-6" data-step="6" hidden>
+          <div class="jteach"><h3>Step 6 · Pack more bits, share the spectrum</h3>
+            <p><b>Concept:</b> QAM packs bits into an amplitude+phase grid — 256-QAM carries 8 bits/symbol but its points sit close, so noise (EVM) merges them and BER explodes. Meanwhile FDM runs several carriers at once; guard bands between channels are what let a receiver select one cleanly.</p>
+            <p class="try"><b>Try this:</b> at SNR 18 dB compare QPSK vs 256-QAM clouds. Then shrink the FDM channel spacing until guard bands vanish and isolation collapses; retune the receiver to another channel.</p></div>
+          <canvas id="j6-canvas" width="960" height="460" aria-label="QAM constellation with noise clouds beside FDM spectrum with three channels and guard bands"></canvas>
+          <div class="jcontrols">
+            <div class="chip-row" role="group" aria-label="QAM order">
+              <button type="button" class="wl-chip j6-order" data-order="4" aria-pressed="false">QPSK · 2 bits</button>
+              <button type="button" class="wl-chip j6-order" data-order="16" aria-pressed="false">16-QAM · 4</button>
+              <button type="button" class="wl-chip j6-order" data-order="64" aria-pressed="true">64-QAM · 6</button>
+              <button type="button" class="wl-chip j6-order" data-order="256" aria-pressed="false">256-QAM · 8</button>
+            </div>
+            <label>SNR <b id="j6-snr-read">26 dB</b><input id="j6-snr" type="range" min="2" max="40" step="1" value="26" aria-label="Signal to noise ratio decibels" /></label>
+            <label>FDM channel spacing <b id="j6-spacing-read">25 MHz</b><input id="j6-spacing" type="range" min="8" max="40" step="1" value="25" aria-label="FDM channel spacing megahertz" /></label>
+            <div class="chip-row" role="group" aria-label="Receiver selects FDM channel">
+              <button type="button" class="wl-chip j6-rx" data-ch="a" aria-pressed="false">RX → A</button>
+              <button type="button" class="wl-chip j6-rx" data-ch="b" aria-pressed="true">RX → B</button>
+              <button type="button" class="wl-chip j6-rx" data-ch="c" aria-pressed="false">RX → C</button>
+            </div>
+            <p class="mono jout" id="j6-out" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="jpanel" role="tabpanel" id="jpanel-7" aria-labelledby="jtab-7" data-step="7" hidden>
+          <div class="jteach"><h3>Step 7 · Antennas today: many resonators, one brain</h3>
+            <p><b>Concept:</b> a phased array steers its beam with per-element phase (sinθ = −Δφ/(2πd/λ)) — no moving parts. MIMO sends independent streams instead of one beam. Circular polarization survives rotation (drones, GPS). Yagi parasitics and patch arrays trade size for gain. Metamaterial surfaces are a research concept, labelled as such.</p>
+            <p class="try"><b>Try this:</b> load the router preset and steer the beam; load the drone preset and see why circular + patch show up there. Gain figures are simplified teaching values.</p></div>
+          <canvas id="j7-canvas" width="960" height="440" aria-label="Advanced antenna array elements with steerable radiation pattern"></canvas>
+          <div class="jcontrols">
+            <label>Architecture
+              <select id="j7-mode" aria-label="Advanced antenna architecture">
+                <option value="array" selected>Phased array (beam steering)</option>
+                <option value="mimo">MIMO 2×2 streams</option>
+                <option value="circular">Circular polarization</option>
+                <option value="yagi">Yagi parasitics</option>
+                <option value="patch-array">Patch array</option>
+                <option value="metamaterial">Metamaterial surface (concept)</option>
+              </select></label>
+            <div class="chip-row">
+              <button type="button" class="wl-chip" id="j7-router">Preset: Wi-Fi router</button>
+              <button type="button" class="wl-chip" id="j7-drone">Preset: drone</button>
+            </div>
+            <label>Elements <b id="j7-n-read">6</b><input id="j7-n" type="range" min="2" max="12" step="1" value="6" aria-label="Element count" /></label>
+            <label>Phase step Δφ <b id="j7-phase-read">-60°</b><input id="j7-phase" type="range" min="-180" max="180" step="5" value="-60" aria-label="Phase step degrees" /></label>
+            <p class="mono jout" id="j7-out" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="journey-nav">
+          <button type="button" class="wl-chip journey-prev" id="journey-prev">← Previous step</button>
+          <span class="mono" id="journey-step-label" aria-live="polite">Step 1 of 7</span>
+          <button type="button" class="wl-chip journey-next" id="journey-next">Next step →</button>
         </div>
       </div>
     </section>
+
+    <div class="sec-head" style="margin-top:54px">
+      <span class="no">LAB</span><h2 style="font-size:30px">Lab benches — go deeper</h2>
+      <p>The journey above is the story; these benches are the workshop. Design the antenna properly, explore every band, run the two-antenna link and FDM spectrum, cancel noise, smear QAM, steer an array.</p>
+    </div>
 
     <section class="block reveal" aria-label="Antenna designer playground" id="antenna">
       <div class="sec-head">
@@ -421,7 +540,40 @@ const antennaKinds = Object.values(ANTENNAS);
     <div style="height:84px"></div>
   </main>
   <style>
-    .res-panel{flex-direction:column}.res-panel .wl-controls{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.wl-panel{display:flex;gap:24px;flex-wrap:wrap;padding:22px;border-radius:18px;
+    .journey{border-radius:22px;padding:20px;border:1px solid rgba(167,139,250,.35);
+      background:linear-gradient(160deg,rgba(26,24,52,.55),rgba(4,8,14,.92));backdrop-filter:blur(14px);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -18px 34px rgba(0,0,0,.45),0 24px 60px rgba(0,0,0,.5)}
+    .journey-tabs{display:flex;flex-wrap:wrap;gap:8px}
+    .journey-tabs [role="tab"]{display:flex;align-items:center;gap:8px;border:1px solid rgba(167,139,250,.35);cursor:pointer;
+      background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));color:var(--text);
+      border-radius:999px;padding:8px 14px 8px 8px;font-size:13.5px;box-shadow:4px 4px 12px rgba(0,0,0,.45),-2px -2px 8px rgba(255,255,255,.04)}
+    .journey-tabs [role="tab"] b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;
+      background:rgba(167,139,250,.18);color:#c4b5fd;font-size:12.5px}
+    .journey-tabs [role="tab"][aria-selected="true"]{background:linear-gradient(160deg,rgba(167,139,250,.9),rgba(45,212,191,.75));color:#081018;font-weight:700}
+    .journey-tabs [role="tab"][aria-selected="true"] b{background:rgba(8,16,24,.85);color:#5eead4}
+    .journey-tabs [role="tab"]:focus-visible,.journey-nav button:focus-visible{outline:2px solid #2dd4bf;outline-offset:2px}
+    .journey-progress{height:6px;border-radius:3px;background:rgba(148,197,216,.14);margin:16px 0 8px;overflow:hidden}
+    .journey-progress i{display:block;height:100%;width:14%;border-radius:3px;background:linear-gradient(90deg,#2dd4bf,#a78bfa);transition:width .3s}
+    .journey-state{color:#94c5d8;font-size:12.5px;margin:0 0 14px}
+    .jpanel{display:grid;gap:16px}
+    .jpanel[hidden]{display:none}
+    .jteach{border-left:3px solid #2dd4bf;padding:2px 0 2px 16px;display:grid;gap:8px}
+    .jteach h3{margin:0;font-size:21px}
+    .jteach p{margin:0;color:var(--faint);font-size:15px;line-height:1.65;max-width:88ch}
+    .jteach .try{color:#c4b5fd}
+    .jpanel canvas{width:100%;height:auto;border-radius:16px;background:#04090e;border:1px solid rgba(148,197,216,.16);
+      box-shadow:inset 0 0 0 1px rgba(255,255,255,.03),0 16px 40px rgba(0,0,0,.45)}
+    .jcontrols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 22px;align-items:start}
+    .jcontrols label{display:grid;gap:6px;color:var(--faint);font-size:14px}
+    .jcontrols input[type=range]{width:100%;accent-color:#a78bfa}
+    .jcontrols input[type=text]{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:ui-monospace,monospace;letter-spacing:.14em}
+    .jcontrols select{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}
+    .jout{grid-column:1/-1;color:#c4b5fd;font-size:14.5px;line-height:1.65;margin:0}
+    .journey-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:20px;flex-wrap:wrap}
+    .journey-nav .mono{color:#94c5d8;font-size:13px}
+    .journey-nav button[disabled]{opacity:.35;cursor:default}
+    @media (max-width:640px){.journey{padding:14px}.journey-tabs [role="tab"] span{display:none}
+      .journey-tabs [role="tab"]{padding:7px}.jcontrols{grid-template-columns:1fr}}.wl-panel{display:flex;gap:24px;flex-wrap:wrap;padding:22px;border-radius:18px;
       border:1px solid rgba(167,139,250,.35);background:linear-gradient(160deg,rgba(26,24,52,.65),rgba(8,14,24,.88))}
     #beam-canvas{flex:1;min-width:300px;max-width:640px;width:100%;height:auto;border-radius:12px;background:#04090e}
     .wl-canvases{flex:1.2;min-width:300px;display:grid;gap:12px;align-content:start}
@@ -433,7 +585,7 @@ const antennaKinds = Object.values(ANTENNAS);
     .wl-controls input[type=text]{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:ui-monospace,monospace;letter-spacing:.14em}
     .wl-controls select{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}
     .wl-controls .note,.wl-canvases .note,.note{color:var(--faint);font-size:13.5px}
-    #beam-out,#ant-out,#noise-out,#qam-out,#link-out,#fdm-out,#res-out{color:#c4b5fd;font-size:14.5px;line-height:1.65}
+    #beam-out,#ant-out,#noise-out,#qam-out,#link-out,#fdm-out{color:#c4b5fd;font-size:14.5px;line-height:1.65}
     .chip-row{display:flex;flex-wrap:wrap;gap:8px}
     .wl-chip{border:1px solid rgba(167,139,250,.45);background:rgba(167,139,250,.08);color:var(--text);
       border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer;transition:all .15s}
@@ -466,7 +618,9 @@ const antennaKinds = Object.values(ANTENNAS);
       wavelengthMm, qamPoints, qamMetrics, wifiRateMbps, noiseModel,
       simulateLink, fdmModel, seededRng, MODULATION_INFO,
       ANTENNA_PRESETS, patternWithParasitics, polarizationLossDb, dishGainDbi, mimoGainDb,
-      forkFreqHz, forkResponse, unifiedLink, standingWaveCurrent,
+      forkFreqHz, forkResponse, unifiedLink, standingWaveCurrent, resonanceResponse, resonantFreqMHz,
+      capacitanceForResonanceF, rcCutoffHz, rcLowpassResponse, resonatorResponse, resonatorBandwidthHz,
+      arraySteerDeg, thermalNoiseDbm, snrDb, cascadeNoiseFigureDb, receiverNoiseDbm, modulationBer, textToBits, bitsToText, advancedGainDb,
       type AntennaKind, type QamOrder, type ModulationId, type LinkParams, type LinkSimulation, type FdmChannel,
     } from '../wireless/rf';
 
@@ -475,169 +629,561 @@ const antennaKinds = Object.values(ANTENNAS);
     const fmtFreq = (mhz: number) => mhz >= 1000 ? `${(mhz / 1000).toFixed(2)} GHz` : `${mhz.toFixed(0)} MHz`;
 
 
-    /* ---------- Build20 resonance unified lab ---------- */
-    let resStrikeAt = performance.now();
-    let resPhase = 0;
-    const resSel = (id: string) => (document.getElementById(id) as HTMLSelectElement).value;
-    function drawAntennaGlyph(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, scale: number, match: number, t: number, flip = false) {
-      ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -scale : scale, scale);
-      ctx.strokeStyle = match > 0.7 ? '#5eead4' : match > 0.35 ? '#fbbf24' : '#f87171';
-      ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 4; ctx.lineCap = 'round';
-      ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10 * match;
-      // standing-wave current: glow dots along element, nodes at tips
-      const currentDots = (x0:number,y0:number,x1:number,y1:number)=>{
-        for (let i=0;i<=10;i++){ const u=i/10; const a=standingWaveCurrent(u,0.5)*match;
-          ctx.globalAlpha=0.25+0.75*a; ctx.beginPath();
-          ctx.arc(x0+(x1-x0)*u, y0+(y1-y0)*u, 2+4*a*(0.7+0.3*Math.sin(t*6-u*9)), 0, Math.PI*2); ctx.fill(); }
-        ctx.globalAlpha=1;
-      };
-      if (kind === 'dipole' || kind === 'monopole') {
-        ctx.beginPath(); ctx.moveTo(0,-62); ctx.lineTo(0,62); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-34,0); ctx.lineTo(0,0); ctx.stroke();
-        currentDots(0,-62,0,62);
-        ctx.font='bold 11px ui-monospace, monospace'; ctx.fillText('λ/2 dipole',-34,84);
-      } else if (kind === 'patch') {
-        ctx.strokeRect(-42,-42,84,84); ctx.fillStyle='rgba(245,158,11,.35)'; ctx.fillRect(-42,-42,84,84);
-        ctx.beginPath(); ctx.moveTo(-70,0); ctx.lineTo(-42,0); ctx.stroke(); currentDots(-42,0,42,0);
-        ctx.font='bold 11px ui-monospace, monospace'; ctx.fillText('λ/2 patch',-32,64);
-      } else if (kind === 'cloverleaf') {
-        for (const [ox,oy] of [[0,-30],[-28,16],[28,16]] as const) { ctx.beginPath(); ctx.arc(ox,oy,26,0,Math.PI*2); ctx.stroke(); }
-        ctx.beginPath(); ctx.moveTo(0,66); ctx.lineTo(0,20); ctx.stroke(); currentDots(0,66,0,-56);
-        ctx.font='bold 11px ui-monospace, monospace'; ctx.fillText('circular pol.',-40,88);
-      } else { // IFA PCB
-        ctx.fillStyle='rgba(20,83,45,.8)'; ctx.fillRect(-58,-52,116,104);
-        ctx.strokeStyle='rgba(94,234,212,.5)'; ctx.lineWidth=1.5; ctx.strokeRect(-58,-52,116,104);
-        ctx.strokeStyle = match > 0.7 ? '#fbbf24' : '#f87171'; ctx.lineWidth=5;
-        ctx.beginPath(); ctx.moveTo(-40,34); ctx.lineTo(-40,-34); ctx.lineTo(44,-34); ctx.moveTo(-18,34); ctx.lineTo(-18,-34); ctx.stroke();
-        currentDots(-40,-34,44,-34);
-        ctx.font='bold 11px ui-monospace, monospace'; ctx.fillText('PCB IFA λ/4',-40,72);
-      }
-      ctx.restore();
+    /* ---------- Build21: resonance journey, 7 step tabs ---------- */
+    const journey = { step: 1, carrierMHz: 2440, kind: 'ifa' as AntennaKind, txPct: 100, rxPct: 100, message: 'HELLO', mod: 'qpsk' as ModulationId, qamOrder: 64 as QamOrder, snrDb: 26 };
+    let jPhase = 0, jStrikeAt = performance.now();
+    const jSel = (id: string) => (document.getElementById(id) as HTMLSelectElement).value;
+    const jCtx = (id: string) => { const c = document.getElementById(id) as HTMLCanvasElement; return { c, x: c.getContext('2d')! }; };
+    function jBg(x: CanvasRenderingContext2D, W: number, H: number) {
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#071018'); g.addColorStop(1, '#02060a');
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.strokeStyle = 'rgba(148,197,216,.07)'; x.lineWidth = 1;
+      for (let gx = 40; gx < W; gx += 40) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+      for (let gy = 40; gy < H; gy += 40) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
     }
-    function updateResonance() {
-      const forkTx = Number(input('res-fork-tx').value), forkRx = Number(input('res-fork-rx').value);
-      const freq = Number(resSel('res-freq'));
-      const txKind = resSel('res-tx-kind') as AntennaKind, rxKind = resSel('res-rx-kind') as AntennaKind;
-      const txPct = Number(input('res-tx-len').value), rxPct = Number(input('res-rx-len').value);
-      const txMm = resonantLengthMm(txKind, freq) * txPct / 100;
-      const rxMm = resonantLengthMm(rxKind, freq) * rxPct / 100;
-      const adv = resSel('res-adv') as 'none'|'array'|'mimo'|'circular'|'yagi'|'patch-array'|'metamaterial';
-      const res = unifiedLink(input('res-msg').value || 'HELLO', {
-        txKind, rxKind, txLengthMm: txMm, rxLengthMm: rxMm, freqMHz: freq,
-        modulation: resSel('res-mod') as ModulationId, distanceM: 40, noiseDb: 4, advanced: adv,
+    function jLabel(x: CanvasRenderingContext2D, text: string, px: number, py: number, color = '#c4b5fd', size = 13) {
+      x.fillStyle = color; x.font = `bold ${size}px ui-monospace, monospace`; x.fillText(text, px, py);
+    }
+    function jState() {
+      $('journey-state').textContent = `carried forward: carrier ${fmtFreq(journey.carrierMHz)} · ${ANTENNAS[journey.kind].label} TX ${journey.txPct}% RX ${journey.rxPct}% · message “${journey.message}”`;
+      $('journey-step-label').textContent = `Step ${journey.step} of 7`;
+      ($('journey-bar') as HTMLElement).style.width = `${(journey.step / 7) * 100}%`;
+      (input('journey-prev') as unknown as HTMLButtonElement).disabled = journey.step === 1;
+      (input('journey-next') as unknown as HTMLButtonElement).disabled = journey.step === 7;
+    }
+    function jShow(step: number, focus = false) {
+      journey.step = Math.min(7, Math.max(1, step));
+      document.querySelectorAll('#journey-tabs [role="tab"]').forEach((t) => {
+        const el = t as HTMLElement, on = Number(el.dataset.step) === journey.step;
+        el.setAttribute('aria-selected', String(on)); el.tabIndex = on ? 0 : -1;
+        if (on && focus) el.focus();
       });
-      const forkResp = forkResponse(forkTx, forkRx);
-      $('res-fork-tx-read').textContent = `${forkTx} mm · ${forkFreqHz(forkTx).toFixed(0)} Hz`;
-      $('res-fork-rx-read').textContent = `${forkRx} mm · ${forkFreqHz(forkRx).toFixed(0)} Hz · response ${(forkResp*100).toFixed(0)}%`;
-      $('res-tx-len-read').textContent = `${txPct}% · ${txMm.toFixed(1)} mm (res ${res.txResMHz >= 1000 ? (res.txResMHz/1000).toFixed(2)+' GHz' : res.txResMHz.toFixed(0)+' MHz'})`;
-      $('res-rx-len-read').textContent = `${rxPct}% · ${rxMm.toFixed(1)} mm (res ${res.rxResMHz >= 1000 ? (res.rxResMHz/1000).toFixed(2)+' GHz' : res.rxResMHz.toFixed(0)+' MHz'})`;
-      $('res-out').innerHTML =
-        `fork response <b>${(forkResp*100).toFixed(0)}%</b> · antenna match TX ${(res.txMatch*100).toFixed(0)}% RX ${(res.rxMatch*100).toFixed(0)}%<br>` +
-        `resonance loss ${res.resonanceLossDb.toFixed(1)} dB · SNR ${res.snrDb.toFixed(1)} dB · BER ${res.ber.toExponential(1)}<br>` +
-        `recovered “${res.recoveredText}” · ${res.bitErrors} bit errors${adv !== 'none' ? ` · advanced +${res.advancedGainDb.toFixed(1)} dB` : ''}`;
-      $('res-teach').textContent = forkResp > 0.7 && res.txMatch > 0.7 && res.rxMatch > 0.7
-        ? 'Matched: fork sings back, antennas exchange power efficiently, constellation points sit tight on their grid.'
-        : 'Detuned: response collapses away from resonance — same physics in fork, antenna and LC tank. Retune length (or carrier) to recover.';
-      // draw
-      const canvas = document.getElementById('res-canvas') as HTMLCanvasElement;
-      const ctx = canvas.getContext('2d')!;
-      const W = canvas.width, H = canvas.height, t = resPhase;
-      ctx.fillStyle = '#04090e'; ctx.fillRect(0,0,W,H);
-      ctx.font = 'bold 13px ui-monospace, monospace'; ctx.fillStyle = '#c4b5fd';
-      ctx.fillText('1 · TUNING FORKS', 28, 30);
-      ctx.fillText('2 · ANTENNAS', 386, 30);
-      ctx.fillText('3 · QAM + SPECTRUM', 742, 30);
-      // forks
-      const drawFork = (x:number, lenMm:number, amp:number, label:string)=>{
-        const h = 70 + lenMm * 0.55, vib = Math.sin(t*22) * 7 * amp;
-        ctx.strokeStyle = amp > 0.6 ? '#fcd34d' : 'rgba(207,234,240,.75)'; ctx.lineWidth = 7; ctx.lineCap='round';
-        ctx.beginPath(); ctx.moveTo(x-20+vib, 210-h); ctx.lineTo(x-20, 210); ctx.quadraticCurveTo(x, 232, x+20, 210); ctx.lineTo(x+20-vib, 210-h); ctx.stroke();
-        ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, 224); ctx.lineTo(x, 268); ctx.stroke();
-        ctx.fillStyle = '#e2f3f7'; ctx.font='bold 12px ui-monospace, monospace';
-        ctx.fillText(label, x-34, 292); ctx.fillText(`${lenMm}mm ${forkFreqHz(lenMm).toFixed(0)}Hz`, x-42, 310);
-      };
-      const strikeAmp = Math.exp(-(performance.now()-resStrikeAt)/2600);
-      drawFork(92, forkTx, Math.max(0.25, strikeAmp), 'TX fork');
-      drawFork(252, forkRx, forkResp * Math.max(0.15, strikeAmp), 'RX fork');
-      // sound wavefronts between forks
-      for (let i=0;i<5;i++){ const u=((t*0.55+i/5)%1); ctx.strokeStyle=`rgba(252,211,77,${0.75*(1-u)})`; ctx.lineWidth=2.4;
-        ctx.beginPath(); ctx.arc(112,150,18+u*112,-0.7,0.7); ctx.stroke(); }
-      // response vs detune mini graph
-      ctx.strokeStyle='rgba(148,197,216,.5)'; ctx.lineWidth=1.4; ctx.strokeRect(34,348,252,118);
-      ctx.fillStyle='rgba(207,234,240,.85)'; ctx.font='11px ui-monospace, monospace'; ctx.fillText('RX response vs RX length', 44, 366);
-      ctx.strokeStyle='#a78bfa'; ctx.lineWidth=2.6; ctx.beginPath();
-      for (let i=0;i<=60;i++){ const len=70+i*(110/60); const r=forkResponse(forkTx,len);
-        const x=44+i*(232/60), y=452-r*72; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
-      ctx.stroke();
-      const mx=44+(forkRx-70)/110*232; ctx.fillStyle='#fcd34d'; ctx.beginPath(); ctx.arc(mx,452-forkResp*72,5,0,Math.PI*2); ctx.fill();
-      // antennas + wavefronts + advanced overlays
-      drawAntennaGlyph(ctx, txKind, 420, 178, 1.05, res.txMatch, t);
-      drawAntennaGlyph(ctx, rxKind, 648, 178, 1.05, res.rxMatch, t);
-      ctx.fillStyle='#e2f3f7'; ctx.font='bold 12px ui-monospace, monospace';
-      ctx.fillText('TX', 410, 72); ctx.fillText('RX', 638, 72);
-      for (let i=0;i<6;i++){ const u=((t*0.7+i/6)%1);
-        ctx.strokeStyle=`rgba(94,234,212,${0.85*(1-u)*res.txMatch})`; ctx.lineWidth=2.6;
-        ctx.beginPath(); ctx.arc(452,178,16+u*168,-0.85,0.85); ctx.stroke(); }
-      if (adv === 'array' || adv === 'patch-array' || adv === 'mimo') {
-        for (let k=0;k<4;k++) drawAntennaGlyph(ctx, adv==='patch-array'?'patch':'dipole', 386+k*24, 356, 0.34, res.txMatch, t+k);
-        ctx.strokeStyle='rgba(167,139,250,.9)'; ctx.lineWidth=3;
-        ctx.beginPath(); ctx.moveTo(420,356); ctx.lineTo(650,300); ctx.stroke();
-        ctx.fillStyle='#c4b5fd'; ctx.fillText(adv==='mimo'?'MIMO streams →':'phased beam →', 452, 392);
-      } else if (adv === 'yagi') {
-        for (let k=0;k<4;k++){ ctx.strokeStyle='#fcd34d'; ctx.lineWidth=3;
-          ctx.beginPath(); ctx.moveTo(478+k*34,128+k*8); ctx.lineTo(478+k*34,228-k*8); ctx.stroke(); }
-        ctx.fillStyle='#fcd34d'; ctx.fillText('parasitic directors → gain', 452, 392);
-      } else if (adv === 'circular') {
-        ctx.strokeStyle='#f472b6'; ctx.lineWidth=3; ctx.beginPath();
-        for (let i=0;i<=80;i++){ const u=i/80; const x=452+u*168, y=178+Math.sin(u*18-t*8)*34; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
-        ctx.stroke(); ctx.fillStyle='#f9a8d4'; ctx.fillText('circular polarization helix', 452, 392);
-      } else if (adv === 'metamaterial') {
-        ctx.strokeStyle='rgba(167,139,250,.85)'; ctx.lineWidth=2;
-        for (let r=0;r<4;r++) for (let c=0;c<3;c++) ctx.strokeRect(500+c*30,118+r*30,22,22);
-        ctx.fillStyle='#c4b5fd'; ctx.fillText('metasurface (concept)', 452, 392);
-      }
-      ctx.fillStyle='rgba(207,234,240,.9)'; ctx.font='12px ui-monospace, monospace';
-      ctx.fillText(`carrier ${freq>=1000?(freq/1000).toFixed(2)+' GHz':freq+' MHz'} · λ ${(299792.458/freq).toFixed(1)} mm`, 386, 438);
-      ctx.fillText(`match TX ${(res.txMatch*100).toFixed(0)}% · RX ${(res.rxMatch*100).toFixed(0)}% · loss ${res.resonanceLossDb.toFixed(1)} dB`, 386, 460);
-      // QAM constellation inset
-      const qx=748,qy=58,qs=196;
-      ctx.strokeStyle='rgba(167,139,250,.55)'; ctx.lineWidth=1.6; ctx.strokeRect(qx,qy,qs,qs);
-      ctx.strokeStyle='rgba(148,197,216,.35)'; ctx.beginPath();
-      ctx.moveTo(qx+qs/2,qy); ctx.lineTo(qx+qs/2,qy+qs); ctx.moveTo(qx,qy+qs/2); ctx.lineTo(qx+qs,qy+qs/2); ctx.stroke();
-      { const order = resSel('res-mod')==='qam64'?64:resSel('res-mod')==='qam16'?16:resSel('res-mod')==='qpsk'?4:2;
-        const side = Math.round(Math.sqrt(order));
-        ctx.fillStyle='rgba(148,197,216,.35)';
-        for(let a=0;a<side;a++)for(let b=0;b<side;b++){const gi=side===1?0:(a/(side-1)*2-1)*0.82, gq=side===1?0:(b/(side-1)*2-1)*0.82;
-          ctx.beginPath();ctx.arc(qx+qs/2+gi*qs*0.42,qy+qs/2-gq*qs*0.42,2,0,Math.PI*2);ctx.fill();} }
-      for (const s of res.txSymbols){ ctx.fillStyle='rgba(94,234,212,.95)'; ctx.beginPath();
-        ctx.arc(qx+qs/2+s.i*qs*0.42, qy+qs/2-s.q*qs*0.42, 3.4, 0, Math.PI*2); ctx.fill(); }
-      for (const s of res.rxSymbols){ ctx.fillStyle= res.bitErrors? 'rgba(248,113,113,.95)':'rgba(252,211,77,.95)'; ctx.beginPath();
-        ctx.arc(qx+qs/2+Math.max(-1.15,Math.min(1.15,s.i))*qs*0.42, qy+qs/2-Math.max(-1.15,Math.min(1.15,s.q))*qs*0.42, 3, 0, Math.PI*2); ctx.fill(); }
-      ctx.fillStyle='#e2f3f7'; ctx.font='bold 12px ui-monospace, monospace';
-      ctx.fillText(`${resSel('res-mod').toUpperCase()} constellation`, qx, qy+qs+22);
-      ctx.font='11.5px ui-monospace, monospace';
-      ctx.fillText(`SNR ${res.snrDb.toFixed(1)} dB · BER ${res.ber.toExponential(1)}`, qx, qy+qs+42);
-      ctx.fillText(`“${res.recoveredText}” ${res.bitErrors} errors`, qx, qy+qs+62);
-      // spectrum mini
-      const sx=748, sy=392, sw=196, sh=92;
-      ctx.strokeStyle='rgba(148,197,216,.5)'; ctx.strokeRect(sx,sy,sw,sh);
-      ctx.fillStyle='rgba(207,234,240,.85)'; ctx.font='11px ui-monospace, monospace'; ctx.fillText('spectrum', sx+8, sy+16);
-      ctx.strokeStyle='#5eead4'; ctx.lineWidth=2.4; ctx.beginPath();
-      for (let i=0;i<=80;i++){ const u=i/80; const peak=Math.exp(-((u-0.5)**2)/0.012)*res.txMatch*res.rxMatch;
-        const x=sx+u*sw, y=sy+sh-8-peak*(sh-30)-Math.random()*2; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
-      ctx.stroke();
-      ctx.strokeStyle='rgba(248,113,113,.8)'; ctx.setLineDash([4,4]);
-      const rxU=0.5+(res.rxResMHz-freq)/freq*1.4;
-      ctx.beginPath(); ctx.moveTo(sx+Math.max(0,Math.min(1,rxU))*sw,sy+22); ctx.lineTo(sx+Math.max(0,Math.min(1,rxU))*sw,sy+sh-6); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle='#fca5a5'; ctx.fillText('RX resonance', sx+8, sy+sh+18);
+      document.querySelectorAll('.jpanel').forEach((p) => { (p as HTMLElement).hidden = Number((p as HTMLElement).dataset.step) !== journey.step; });
+      jState(); jDraw();
     }
-    ['res-fork-tx','res-fork-rx','res-tx-len','res-rx-len','res-msg'].forEach((id)=>input(id).addEventListener('input',updateResonance));
-    ['res-tx-kind','res-rx-kind','res-freq','res-mod','res-adv'].forEach((id)=>
-      (document.getElementById(id) as HTMLSelectElement).addEventListener('change',updateResonance));
-    $('res-strike').addEventListener('click',()=>{ resStrikeAt=performance.now(); updateResonance(); });
-    $('res-match').addEventListener('click',()=>{ input('res-rx-len').value='100'; input('res-rx-fork' in document ? 'res-rx-fork':'res-fork-rx').value=input('res-fork-tx').value; resStrikeAt=performance.now(); updateResonance(); });
-    const resLoop=()=>{ resPhase+=0.016; updateResonance(); requestAnimationFrame(resLoop); };
-    updateResonance(); requestAnimationFrame(resLoop);
+    document.querySelectorAll('#journey-tabs [role="tab"]').forEach((t) => {
+      t.addEventListener('click', () => jShow(Number((t as HTMLElement).dataset.step)));
+      t.addEventListener('keydown', (e) => {
+        const k = (e as KeyboardEvent).key, cur = Number((t as HTMLElement).dataset.step);
+        if (k === 'ArrowRight') jShow(cur === 7 ? 1 : cur + 1, true);
+        else if (k === 'ArrowLeft') jShow(cur === 1 ? 7 : cur - 1, true);
+        else if (k === 'Home') jShow(1, true);
+        else if (k === 'End') jShow(7, true);
+        else return;
+        e.preventDefault();
+      });
+    });
+    $('journey-prev').addEventListener('click', () => jShow(journey.step - 1));
+    $('journey-next').addEventListener('click', () => jShow(journey.step + 1));
+
+    /* Step 1: forks */
+    function drawJ1() {
+      const tx = Number(input('j1-tx').value), rx = Number(input('j1-rx').value);
+      const resp = forkResponse(tx, rx);
+      $('j1-tx-read').textContent = `${tx} mm · ${forkFreqHz(tx).toFixed(0)} Hz`;
+      $('j1-rx-read').textContent = `${rx} mm · ${forkFreqHz(rx).toFixed(0)} Hz`;
+      $('j1-out').innerHTML = `TX ${forkFreqHz(tx).toFixed(0)} Hz → RX response <b>${(resp * 100).toFixed(0)}%</b> · ` +
+        (resp > 0.7 ? 'matched — the RX fork sings back.' : resp > 0.3 ? 'partly tuned — weak answer.' : 'detuned — the RX fork stays almost silent.');
+      const { c, x } = jCtx('j1-canvas'), W = c.width, H = c.height, t = jPhase;
+      jBg(x, W, H); jLabel(x, 'STRIKE TX → ONLY A MATCHED RX ANSWERS', 36, 38);
+      const amp = Math.exp(-(performance.now() - jStrikeAt) / 2800);
+      const fork = (cx: number, len: number, a: number, name: string, col: string) => {
+        const h = 90 + len * 0.85, vib = Math.sin(t * 24) * 8 * a;
+        x.strokeStyle = col; x.lineWidth = 9; x.lineCap = 'round'; x.shadowColor = col; x.shadowBlur = 14 * a;
+        x.beginPath(); x.moveTo(cx - 26 + vib, 300 - h); x.lineTo(cx - 26, 300);
+        x.quadraticCurveTo(cx, 330, cx + 26, 300); x.lineTo(cx + 26 - vib, 300 - h); x.stroke();
+        x.lineWidth = 7; x.beginPath(); x.moveTo(cx, 318); x.lineTo(cx, 366); x.stroke(); x.shadowBlur = 0;
+        jLabel(x, name, cx - 38, 392, '#e2f3f7', 13);
+        jLabel(x, `${len} mm · ${forkFreqHz(len).toFixed(0)} Hz`, cx - 62, 412, '#94c5d8', 12);
+      };
+      fork(190, tx, Math.max(0.2, amp), 'TX fork', '#fcd34d');
+      fork(520, rx, resp * Math.max(0.12, amp), 'RX fork', resp > 0.7 ? '#5eead4' : '#f87171');
+      for (let i = 0; i < 5; i++) { const u = (t * 0.5 + i / 5) % 1;
+        x.strokeStyle = `rgba(252,211,77,${0.8 * (1 - u) * Math.max(0.2, amp)})`; x.lineWidth = 3;
+        x.beginPath(); x.arc(226, 190, 20 + u * 240, -0.65, 0.65); x.stroke(); }
+      // response graph
+      const gx = 660, gy = 90, gw = 262, gh = 220;
+      x.strokeStyle = 'rgba(148,197,216,.45)'; x.lineWidth = 1.4; x.strokeRect(gx, gy, gw, gh);
+      jLabel(x, 'RX response vs RX length', gx + 12, gy + 24, '#e2f3f7', 12);
+      x.strokeStyle = '#a78bfa'; x.lineWidth = 3; x.beginPath();
+      for (let i = 0; i <= 80; i++) { const len = 70 + (i / 80) * 110, r = forkResponse(tx, len);
+        const px = gx + 14 + (i / 80) * (gw - 28), py = gy + gh - 26 - r * (gh - 70);
+        i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.stroke();
+      const mx = gx + 14 + ((rx - 70) / 110) * (gw - 28), my = gy + gh - 26 - resp * (gh - 70);
+      x.fillStyle = '#fcd34d'; x.beginPath(); x.arc(mx, my, 6, 0, Math.PI * 2); x.fill();
+      jLabel(x, `${(resp * 100).toFixed(0)}%`, Math.min(gx + gw - 52, mx + 10), my - 8, '#fcd34d', 14);
+      jLabel(x, '70 mm', gx + 12, gy + gh - 6, '#94c5d8', 11); jLabel(x, '180 mm', gx + gw - 58, gy + gh - 6, '#94c5d8', 11);
+    }
+    ['j1-tx', 'j1-rx'].forEach((id) => input(id).addEventListener('input', drawJ1));
+    $('j1-strike').addEventListener('click', () => { jStrikeAt = performance.now(); drawJ1(); });
+    $('j1-match').addEventListener('click', () => { input('j1-rx').value = input('j1-tx').value; jStrikeAt = performance.now(); drawJ1(); });
+
+    /* Step 2: LC tank + RC */
+    const J2_STATIONS = [{ f: 90.1, name: '90.1' }, { f: 94.5, name: '94.5 wanted' }, { f: 96.5, name: '96.5 neighbour' }, { f: 102.7, name: '102.7' }];
+    function drawJ2() {
+      const tune = Number(input('j2-tune').value), q = Number(input('j2-q').value), lNh = Number(input('j2-l').value);
+      const rK = Number(input('j2-r').value), cNf = Number(input('j2-c').value);
+      const cPf = capacitanceForResonanceF(lNh * 1e-9, tune * 1e6) * 1e12;
+      const bwKhz = resonatorBandwidthHz(tune * 1e6, q) / 1000;
+      const fc = rcCutoffHz(rK * 1e3, cNf * 1e-9);
+      const levels = J2_STATIONS.map((s) => ({ ...s, resp: resonatorResponse(s.f * 1e6, tune * 1e6, q) }));
+      const best = levels.reduce((a, b) => (b.resp > a.resp ? b : a));
+      const neighbour = levels[2], wanted = levels[1];
+      const rejDb = -20 * Math.log10(Math.max(1e-4, neighbour.resp / Math.max(1e-4, wanted.resp)));
+      $('j2-tune-read').textContent = `${tune.toFixed(1)} MHz`;
+      $('j2-q-read').textContent = String(q);
+      $('j2-l-read').textContent = `${lNh} nH`;
+      $('j2-r-read').textContent = `${rK} kΩ`;
+      $('j2-c-read').textContent = `${cNf} nF`;
+      $('j2-out').innerHTML =
+        `tank f₀ = 1/(2π√LC) = <b>${tune.toFixed(1)} MHz</b> with L ${lNh} nH + C ${cPf.toFixed(1)} pF · Q ${q} → bandwidth f₀/Q = ${bwKhz.toFixed(0)} kHz<br>` +
+        `strongest station ${best.name} at ${(best.resp * 100).toFixed(0)}% level · 96.5 neighbour rejection vs 94.5: ${rejDb.toFixed(1)} dB<br>` +
+        `RC fc = 1/(2πRC) = <b>${fc >= 1000 ? (fc / 1000).toFixed(2) + ' kHz' : fc.toFixed(0) + ' Hz'}</b> · hiss at 8 kHz passes at ${(rcLowpassResponse(8000, fc) * 100).toFixed(0)}%`;
+      const { c, x } = jCtx('j2-canvas'), W = c.width, H = c.height, t = jPhase;
+      jBg(x, W, H); jLabel(x, 'FM BAND — TANK SELECTIVITY CURVE OVER STATIONS', 36, 36);
+      const gx = 56, gy = 60, gw = W - 112, gh = 200, f2x = (f: number) => gx + ((f - 88) / 20) * gw;
+      x.strokeStyle = 'rgba(148,197,216,.4)'; x.strokeRect(gx, gy, gw, gh);
+      // tank curve filled
+      x.beginPath();
+      for (let i = 0; i <= 160; i++) { const f = 88 + (i / 160) * 20, r = resonatorResponse(f * 1e6, tune * 1e6, q);
+        const px = f2x(f), py = gy + gh - 18 - r * (gh - 52); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.strokeStyle = '#a78bfa'; x.lineWidth = 3; x.stroke();
+      x.lineTo(f2x(108), gy + gh - 18); x.lineTo(f2x(88), gy + gh - 18); x.closePath();
+      x.fillStyle = 'rgba(167,139,250,.16)'; x.fill();
+      for (const s of levels) {
+        const px = f2x(s.f), hgt = 34 + s.resp * 118;
+        x.fillStyle = s === best ? '#5eead4' : 'rgba(251,191,36,.85)';
+        x.fillRect(px - 3, gy + gh - 18 - hgt, 6, hgt);
+        jLabel(x, s.name, s === best ? px - 86 : px - 30, gy + gh - 26 - hgt, s === best ? '#5eead4' : '#fcd34d', 11);
+        jLabel(x, `${(s.resp * 100).toFixed(0)}%`, px - 14, gy + gh + 2, '#94c5d8', 11);
+      }
+      x.strokeStyle = '#f472b6'; x.setLineDash([5, 5]); x.beginPath();
+      x.moveTo(f2x(tune), gy + 8); x.lineTo(f2x(tune), gy + gh - 18); x.stroke(); x.setLineDash([]);
+      jLabel(x, `tuned ${tune.toFixed(1)}`, Math.min(W - 150, f2x(tune) + 12), gy + 22, '#f9a8d4', 12);
+      // oscilloscope: tone + hiss through RC
+      const sy = 310, sh = 96;
+      jLabel(x, `OSCILLOSCOPE — 800 Hz tone + 8 kHz hiss through RC low-pass (fc ${fc >= 1000 ? (fc / 1000).toFixed(2) + ' kHz' : fc.toFixed(0) + ' Hz'})`, 36, sy - 14);
+      x.strokeStyle = 'rgba(148,197,216,.4)'; x.strokeRect(gx, sy, gw, sh);
+      const aTone = rcLowpassResponse(800, fc), aHiss = rcLowpassResponse(8000, fc);
+      const trace = (filtered: boolean, col: string) => {
+        x.strokeStyle = col; x.lineWidth = 2.4; x.beginPath();
+        for (let i = 0; i <= 240; i++) { const u = i / 240;
+          const tone = Math.sin(u * Math.PI * 2 * 3 + t * 3) * (filtered ? aTone : 1);
+          const hiss = Math.sin(u * Math.PI * 2 * 30 + t * 9) * 0.45 * (filtered ? aHiss : 1);
+          const px = gx + u * gw, py = sy + sh / 2 - (tone + hiss) * sh * 0.34;
+          i ? x.lineTo(px, py) : x.moveTo(px, py); }
+        x.stroke();
+      };
+      trace(false, 'rgba(248,113,113,.55)'); trace(true, '#5eead4');
+      jLabel(x, 'in', gx + 10, sy + 20, '#fca5a5', 12); jLabel(x, 'out (filtered)', gx + 44, sy + 20, '#5eead4', 12);
+    }
+    ['j2-tune', 'j2-q', 'j2-l', 'j2-r', 'j2-c'].forEach((id) => input(id).addEventListener('input', drawJ2));
+
+    /* Step 3: antenna resonator */
+    function drawAntennaEl(x: CanvasRenderingContext2D, kind: AntennaKind, cx: number, cy: number, scale: number, match: number, t: number, flip = false) {
+      x.save(); x.translate(cx, cy); x.scale(flip ? -scale : scale, scale);
+      const col = match > 0.7 ? '#5eead4' : match > 0.35 ? '#fbbf24' : '#f87171';
+      x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 4; x.lineCap = 'round'; x.shadowColor = col; x.shadowBlur = 10 * match;
+      const dots = (x0: number, y0: number, x1: number, y1: number) => {
+        for (let i = 0; i <= 10; i++) { const u = i / 10, a = standingWaveCurrent(u, 0.5) * match;
+          x.globalAlpha = 0.25 + 0.75 * a; x.beginPath();
+          x.arc(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 2 + 4 * a * (0.7 + 0.3 * Math.sin(t * 6 - u * 9)), 0, Math.PI * 2); x.fill(); }
+        x.globalAlpha = 1;
+      };
+      if (kind === 'patch') {
+        x.fillStyle = 'rgba(245,158,11,.35)'; x.fillRect(-46, -46, 92, 92); x.strokeRect(-46, -46, 92, 92);
+        x.beginPath(); x.moveTo(-76, 0); x.lineTo(-46, 0); x.stroke(); dots(-46, 0, 46, 0);
+      } else if (kind === 'ifa') {
+        x.fillStyle = 'rgba(20,83,45,.85)'; x.fillRect(-62, -56, 124, 112);
+        x.strokeStyle = 'rgba(94,234,212,.5)'; x.lineWidth = 1.5; x.strokeRect(-62, -56, 124, 112);
+        x.strokeStyle = match > 0.7 ? '#fbbf24' : '#f87171'; x.lineWidth = 5;
+        x.beginPath(); x.moveTo(-42, 36); x.lineTo(-42, -36); x.lineTo(46, -36); x.moveTo(-18, 36); x.lineTo(-18, -36); x.stroke();
+        dots(-42, -36, 46, -36);
+      } else {
+        x.beginPath(); x.moveTo(0, kind === 'dipole' ? -68 : -68); x.lineTo(0, kind === 'dipole' ? 68 : 40); x.stroke();
+        x.beginPath(); x.moveTo(-36, 0); x.lineTo(0, 0); x.stroke();
+        if (kind === 'monopole') { x.beginPath(); x.moveTo(-40, 42); x.lineTo(40, 42); x.stroke(); }
+        dots(0, -68, 0, kind === 'dipole' ? 68 : 40);
+      }
+      x.restore();
+    }
+    function drawJ3() {
+      journey.carrierMHz = Number(jSel('j3-freq')); journey.kind = jSel('j3-kind') as AntennaKind;
+      journey.txPct = Number(input('j3-tx').value); journey.rxPct = Number(input('j3-rx').value);
+      const f = journey.carrierMHz, lam = wavelengthMm(f), resMm = resonantLengthMm(journey.kind, f);
+      const txMm = resMm * journey.txPct / 100, rxMm = resMm * journey.rxPct / 100;
+      const q = 100 / Math.max(2, ANTENNAS[journey.kind].bandwidthPct);
+      const txMatch = resonanceResponse((f - resonantFreqMHz(journey.kind, txMm)) / resonantFreqMHz(journey.kind, txMm), q);
+      const rxMatch = resonanceResponse((f - resonantFreqMHz(journey.kind, rxMm)) / resonantFreqMHz(journey.kind, rxMm), q);
+      const lossDb = -20 * Math.log10(Math.max(1e-4, txMatch * rxMatch));
+      $('j3-tx-read').textContent = `${journey.txPct}% · ${txMm.toFixed(1)} mm`;
+      $('j3-rx-read').textContent = `${journey.rxPct}% · ${rxMm.toFixed(1)} mm`;
+      $('j3-out').innerHTML =
+        `λ = c/f = <b>${lam.toFixed(1)} mm</b> at ${fmtFreq(f)} · λ/4 = ${(lam / 4).toFixed(1)} mm · λ/2 = ${(lam / 2).toFixed(1)} mm (free space)<br>` +
+        `${ANTENNAS[journey.kind].label} resonant ≈ ${resMm.toFixed(1)} mm${ANTENNAS[journey.kind].substrateBound ? ' on FR4 (substrate slows the wave)' : ' (0.95 end-effect)'} · match TX ${(txMatch * 100).toFixed(0)}% RX ${(rxMatch * 100).toFixed(0)}%<br>` +
+        `received level ${lossDb < 1 ? 'full — both resonators agree with the carrier' : `down ${lossDb.toFixed(1)} dB — detuned length collapses the link`}`;
+      const { c, x } = jCtx('j3-canvas'), W = c.width, H = c.height, t = jPhase;
+      jBg(x, W, H); jLabel(x, `${ANTENNAS[journey.kind].label.toUpperCase()} · STANDING-WAVE CURRENT (NODE AT TIP, ANTINODE AT FEED)`, 36, 38);
+      drawAntennaEl(x, journey.kind, 190, 200, 1.25, txMatch, t);
+      drawAntennaEl(x, journey.kind, 720, 200, 1.25, rxMatch, t, true);
+      jLabel(x, `TX ${txMm.toFixed(1)} mm`, 140, 330, '#e2f3f7', 13);
+      jLabel(x, `RX ${rxMm.toFixed(1)} mm`, 668, 330, '#e2f3f7', 13);
+      for (let i = 0; i < 6; i++) { const u = (t * 0.65 + i / 6) % 1;
+        x.strokeStyle = `rgba(94,234,212,${0.85 * (1 - u) * txMatch})`; x.lineWidth = 3;
+        x.beginPath(); x.arc(268, 200, 18 + u * 330, -0.8, 0.8); x.stroke(); }
+      // received level bar
+      const level = txMatch * rxMatch, bx = 190, bw = 580, by = 366;
+      jLabel(x, 'received level', bx, by - 10, '#94c5d8', 12);
+      x.strokeStyle = 'rgba(148,197,216,.45)'; x.strokeRect(bx, by, bw, 20);
+      const grad = x.createLinearGradient(bx, 0, bx + bw, 0); grad.addColorStop(0, '#f87171'); grad.addColorStop(0.55, '#fbbf24'); grad.addColorStop(1, '#2dd4bf');
+      x.fillStyle = grad; x.fillRect(bx + 2, by + 2, (bw - 4) * level, 16);
+      jLabel(x, `${(level * 100).toFixed(0)}%  (−${lossDb.toFixed(1)} dB)`, bx + bw + 14, by + 16, '#e2f3f7', 13);
+      jState();
+    }
+    ['j3-tx', 'j3-rx'].forEach((id) => input(id).addEventListener('input', drawJ3));
+    ['j3-freq', 'j3-kind'].forEach((id) => (document.getElementById(id) as HTMLSelectElement).addEventListener('change', () => {
+      (document.getElementById('j4-freq') as HTMLSelectElement).value = jSel('j3-freq'); drawJ3();
+    }));
+    $('j3-retune').addEventListener('click', () => { input('j3-tx').value = '100'; input('j3-rx').value = '100'; drawJ3(); });
+
+    /* Step 4: TX/RX chains */
+    function drawJ4() {
+      journey.message = (input('j4-msg').value || 'HELLO').toUpperCase().slice(0, 12);
+      journey.carrierMHz = Number(jSel('j4-freq'));
+      const dist = Number(input('j4-dist').value), noise = Number(input('j4-noise').value);
+      const resMm = resonantLengthMm(journey.kind, journey.carrierMHz);
+      const sim = unifiedLink(journey.message, {
+        txKind: journey.kind, rxKind: journey.kind,
+        txLengthMm: resMm * journey.txPct / 100, rxLengthMm: resMm * journey.rxPct / 100,
+        freqMHz: journey.carrierMHz, modulation: journey.mod, distanceM: dist, noiseDb: noise,
+      });
+      $('j4-dist-read').textContent = `${dist} m`;
+      $('j4-noise-read').textContent = `+${noise} dB`;
+      $('j4-out').innerHTML =
+        `${MODULATION_INFO[journey.mod].label} · ${MODULATION_INFO[journey.mod].bitsPerSymbol} bits/symbol · FSPL ${sim.pathLossDb.toFixed(1)} dB at ${dist} m / ${fmtFreq(journey.carrierMHz)}<br>` +
+        `RX ${sim.rxPowerDbm.toFixed(1)} dBm · SNR ${sim.snrDb.toFixed(1)} dB · BER ${sim.ber.toExponential(1)} · antenna detune loss ${sim.resonanceLossDb.toFixed(1)} dB<br>` +
+        `recovered “${sim.recoveredText}” · ${sim.bitErrors} bit errors`;
+      const { c, x } = jCtx('j4-canvas'), W = c.width, t = jPhase;
+      jBg(x, W, c.height);
+      const blocks = ['BITS', 'MODULATE', 'UPCONVERT', 'TX ANT', 'CHANNEL', 'RX ANT', 'FILTER/TUNE', 'DEMOD', 'BITS'];
+      const bw2 = (W - 72) / blocks.length;
+      blocks.forEach((b, i) => {
+        const bx = 36 + i * bw2;
+        x.fillStyle = i === 4 ? 'rgba(251,191,36,.16)' : 'rgba(167,139,250,.14)';
+        x.strokeStyle = i === 4 ? 'rgba(251,191,36,.7)' : 'rgba(167,139,250,.6)';
+        x.beginPath(); x.roundRect(bx + 3, 26, bw2 - 6, 44, 10); x.fill(); x.stroke();
+        x.fillStyle = '#e2f3f7'; x.font = 'bold 11px ui-monospace, monospace';
+        x.fillText(b, bx + bw2 / 2 - x.measureText(b).width / 2, 53);
+        if (i < blocks.length - 1) { x.fillStyle = '#5eead4'; x.fillText('›', bx + bw2 - 4, 54); }
+      });
+      const bits = textToBits(journey.message).slice(0, 24);
+      const rxBits = textToBits(sim.recoveredText).slice(0, 24);
+      const gx = 56, gw = W - 112, symW = gw / bits.length;
+      const row = (y: number, h: number, label: string, draw: (u: number, px: number) => number, col: string) => {
+        jLabel(x, label, gx, y - 8, '#94c5d8', 12);
+        x.strokeStyle = 'rgba(148,197,216,.35)'; x.strokeRect(gx, y, gw, h);
+        x.strokeStyle = col; x.lineWidth = 2.4; x.beginPath();
+        for (let i = 0; i <= 480; i++) { const u = i / 480, px = gx + u * gw, py = y + h / 2 - draw(u, px) * h * 0.4;
+          i ? x.lineTo(px, py) : x.moveTo(px, py); }
+        x.stroke();
+      };
+      row(112, 56, `bits of “${journey.message}”`, (u) => bits[Math.min(bits.length - 1, Math.floor(u * bits.length))] ? 0.85 : -0.85, '#c4b5fd');
+      const modWave = (u: number) => {
+        const si = Math.min(bits.length - 1, Math.floor(u * bits.length)), bit = bits[si];
+        const ph = u * bits.length * Math.PI * 2 * 2 + t * 4;
+        if (journey.mod === 'ask') return bit ? Math.sin(ph) : 0.05 * Math.sin(ph);
+        if (journey.mod === 'fsk') return Math.sin(ph * (bit ? 1.7 : 0.65));
+        if (journey.mod === 'bpsk') return Math.sin(ph + (bit ? 0 : Math.PI));
+        const pair = (bits[si - (si % 2)] << 1) | (bits[si - (si % 2) + 1] ?? 0);
+        return Math.sin(ph + pair * Math.PI / 2) * 0.9;
+      };
+      row(206, 76, `${MODULATION_INFO[journey.mod].label} on carrier ${fmtFreq(journey.carrierMHz)} (teaching waveform, carrier slowed)`,
+        (u) => modWave(u), '#5eead4');
+      const noiseAmp = Math.min(0.9, Math.pow(10, -sim.snrDb / 20) * 1.6);
+      row(318, 66, `received — path loss + noise (SNR ${sim.snrDb.toFixed(1)} dB)`,
+        (u) => modWave(u) * 0.72 + Math.sin(u * 913 + Math.sin(u * 271) * 7) * noiseAmp * 0.55, '#fbbf24');
+      jLabel(x, `recovered bits → “${sim.recoveredText}” (${sim.bitErrors} errors)`, gx, 408, '#94c5d8', 12);
+      rxBits.forEach((b, i) => {
+        const bad = b !== bits[i];
+        x.fillStyle = bad ? 'rgba(248,113,113,.9)' : 'rgba(45,212,191,.85)';
+        x.beginPath(); x.roundRect(gx + i * symW + 2, 418, symW - 4, 26, 6); x.fill();
+        x.fillStyle = '#04120c'; x.font = 'bold 13px ui-monospace, monospace';
+        x.fillText(String(b), gx + i * symW + symW / 2 - 4, 436);
+      });
+      jState();
+    }
+    document.querySelectorAll('.j4-mod').forEach((b) => b.addEventListener('click', () => {
+      journey.mod = (b as HTMLElement).dataset.mod as ModulationId;
+      document.querySelectorAll('.j4-mod').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      drawJ4();
+    }));
+    ['j4-msg', 'j4-dist', 'j4-noise'].forEach((id) => input(id).addEventListener('input', drawJ4));
+    (document.getElementById('j4-freq') as HTMLSelectElement).addEventListener('change', () => {
+      (document.getElementById('j3-freq') as HTMLSelectElement).value = jSel('j4-freq'); drawJ4();
+    });
+
+    /* Step 5: SNR + filtering */
+    function drawJ5() {
+      const sig = Number(input('j5-sig').value), bwMHz = Number(input('j5-bw').value), gain = Number(input('j5-gain').value);
+      const lnaFirst = jSel('j5-lna') === 'first';
+      const nf = cascadeNoiseFigureDb(lnaFirst
+        ? [{ gainDb: 20, nfDb: 1.5 }, { gainDb: -6, nfDb: 6 }, { gainDb: 10, nfDb: 8 }]
+        : [{ gainDb: -6, nfDb: 6 }, { gainDb: 20, nfDb: 1.5 }, { gainDb: 10, nfDb: 8 }]);
+      const nfAlt = cascadeNoiseFigureDb(lnaFirst
+        ? [{ gainDb: -6, nfDb: 6 }, { gainDb: 20, nfDb: 1.5 }, { gainDb: 10, nfDb: 8 }]
+        : [{ gainDb: 20, nfDb: 1.5 }, { gainDb: -6, nfDb: 6 }, { gainDb: 10, nfDb: 8 }]);
+      const sigBwMHz = 20;
+      const captured = Math.min(1, bwMHz / sigBwMHz);
+      const distortionDb = bwMHz < sigBwMHz ? 10 * Math.log10(captured) - (sigBwMHz - bwMHz) * 0.55 : 0;
+      const effSig = sig + gain + distortionDb;
+      const noise = receiverNoiseDbm(bwMHz * 1e6, nf);
+      const interfRaw = -88 - (input('j5-shield').checked ? 8 : 0) - (input('j5-diff').checked ? 10 : 0);
+      // Interferer sits +31 MHz away: a filter narrower than 62 MHz rejects it (skirt model).
+      const interfRejection = bwMHz >= 62 ? 0 : Math.min(32, 14 + (62 - bwMHz) * 0.45);
+      const interfDbm = interfRaw - interfRejection;
+      const totalNoise = 10 * Math.log10(Math.pow(10, noise / 10) + Math.pow(10, interfDbm / 10));
+      const snr = snrDb(effSig, totalNoise);
+      const ber = modulationBer('qpsk', snr);
+      const rng = seededRng(99);
+      const msgBits = textToBits(journey.message);
+      const rxBits = msgBits.map((b) => (rng() < Math.min(0.45, ber) ? b ^ 1 : b));
+      const recovered = bitsToText(rxBits), errors = rxBits.filter((b, i) => b !== msgBits[i]).length;
+      $('j5-sig-read').textContent = `${sig} dBm`;
+      $('j5-bw-read').textContent = `${bwMHz} MHz`;
+      $('j5-gain-read').textContent = `${gain} dBi`;
+      $('j5-out').innerHTML =
+        `thermal floor kTB = −174 + 10·log₁₀(${(bwMHz * 1e6).toExponential(1)} Hz) = ${thermalNoiseDbm(bwMHz * 1e6).toFixed(1)} dBm · + NF ${nf.toFixed(1)} dB (${lnaFirst ? 'LNA first' : 'cable first'}; other order ${nfAlt.toFixed(1)} dB — Friis) → noise ${noise.toFixed(1)} dBm<br>` +
+        `interferer ${interfRaw} dBm, admitted ${interfDbm.toFixed(0)} dBm after filter rejection ${interfRejection.toFixed(0)} dB + defences · signal ${effSig.toFixed(1)} dBm${bwMHz < sigBwMHz ? ` (filter slices the 20 MHz signal: ${distortionDb.toFixed(1)} dB distortion)` : ''}<br>` +
+        `<b>SNR = ${effSig.toFixed(1)} − ${totalNoise.toFixed(1)} = ${snr.toFixed(1)} dB</b> · QPSK BER ${ber.toExponential(1)} · recovered “${recovered}” · ${errors} bit errors`;
+      const { c, x } = jCtx('j5-canvas'), W = c.width, t = jPhase;
+      jBg(x, W, c.height); jLabel(x, 'SPECTRUM — FILTER WINDOW DECIDES HOW MUCH NOISE YOU ADMIT', 36, 38);
+      const gx = 56, gy = 64, gw = W - 112, gh = 240, span = 90;
+      const f2x = (mhzOff: number) => gx + ((mhzOff + span / 2) / span) * gw;
+      const db2y = (dbm: number) => gy + gh - ((dbm + 125) / 65) * gh;
+      x.strokeStyle = 'rgba(148,197,216,.4)'; x.strokeRect(gx, gy, gw, gh);
+      // rejected region shading outside filter
+      x.fillStyle = 'rgba(248,113,113,.10)';
+      x.fillRect(gx, gy, f2x(-bwMHz / 2) - gx, gh); x.fillRect(f2x(bwMHz / 2), gy, gx + gw - f2x(bwMHz / 2), gh);
+      x.fillStyle = 'rgba(45,212,191,.10)'; x.fillRect(f2x(-bwMHz / 2), gy, f2x(bwMHz / 2) - f2x(-bwMHz / 2), gh);
+      // noise floor (per-bin teaching level) + jitter
+      x.strokeStyle = '#fbbf24'; x.lineWidth = 2.2; x.beginPath();
+      for (let i = 0; i <= 180; i++) { const off = -span / 2 + (i / 180) * span;
+        const lvl = noise - 13 + Math.sin(i * 12.9898) * 2.2 + Math.sin(t * 3 + i) * 0.7;
+        const px = f2x(off), py = db2y(lvl); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.stroke();
+      jLabel(x, `noise admitted ${noise.toFixed(0)} dBm`, gx + 12, db2y(noise - 13) - 10, '#fcd34d', 12);
+      // signal hump 20 MHz
+      x.beginPath();
+      for (let i = 0; i <= 120; i++) { const off = -sigBwMHz / 2 + (i / 120) * sigBwMHz;
+        const shape = Math.cos((off / sigBwMHz) * Math.PI) ** 2;
+        const lvl = (sig + gain) - 6 + shape * 14;
+        const px = f2x(off), py = db2y(lvl); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.strokeStyle = '#5eead4'; x.lineWidth = 3; x.stroke();
+      x.lineTo(f2x(sigBwMHz / 2), gy + gh); x.lineTo(f2x(-sigBwMHz / 2), gy + gh); x.closePath();
+      x.fillStyle = 'rgba(45,212,191,.18)'; x.fill();
+      jLabel(x, `signal 20 MHz · ${effSig.toFixed(0)} dBm`, f2x(0) - 86, db2y(sig + gain + 10), '#5eead4', 12);
+      // interferer spike
+      const ix = f2x(31);
+      x.strokeStyle = '#f472b6'; x.lineWidth = 4; x.beginPath();
+      x.moveTo(ix, gy + gh); x.lineTo(ix, db2y(interfDbm + 16)); x.stroke();
+      jLabel(x, `interferer ${interfRaw}${interfRejection > 1 ? ' (rejected)' : ''}`, ix - 52, db2y(interfDbm + 16) - 8, '#f9a8d4', 12);
+      // filter window edges
+      x.strokeStyle = '#a78bfa'; x.lineWidth = 3; x.setLineDash([7, 5]);
+      [-bwMHz / 2, bwMHz / 2].forEach((off) => { x.beginPath(); x.moveTo(f2x(off), gy); x.lineTo(f2x(off), gy + gh); x.stroke(); });
+      x.setLineDash([]);
+      jLabel(x, `filter ${bwMHz} MHz`, f2x(-bwMHz / 2) + 8, gy + 44, '#c4b5fd', 12);
+      jLabel(x, 'rejected noise', gx + 12, gy + 22, '#fca5a5', 12);
+      jLabel(x, '−45 MHz', gx, gy + gh + 20, '#94c5d8', 11); jLabel(x, 'carrier', f2x(0) - 24, gy + gh + 20, '#94c5d8', 11);
+      jLabel(x, '+45 MHz', gx + gw - 58, gy + gh + 20, '#94c5d8', 11);
+      // SNR meter
+      const my = 352, mw = gw;
+      jLabel(x, `SNR METER — ${snr.toFixed(1)} dB ${snr > 14 ? '(clean)' : snr > 6 ? '(workable)' : '(breaking)'} · BER ${ber.toExponential(1)} · “${recovered}”`, gx, my - 12, '#e2f3f7', 13);
+      x.strokeStyle = 'rgba(148,197,216,.45)'; x.strokeRect(gx, my, mw, 24);
+      const frac = Math.min(1, Math.max(0, (snr + 5) / 40));
+      const grad = x.createLinearGradient(gx, 0, gx + mw, 0);
+      grad.addColorStop(0, '#f87171'); grad.addColorStop(0.45, '#fbbf24'); grad.addColorStop(1, '#2dd4bf');
+      x.fillStyle = grad; x.fillRect(gx + 2, my + 2, (mw - 4) * frac, 20);
+      jLabel(x, 'matched filter: correlate with known symbol shape — noise averages down, signal adds up', gx, my + 52, '#94c5d8', 12);
+    }
+    ['j5-sig', 'j5-bw', 'j5-gain', 'j5-shield', 'j5-diff'].forEach((id) => input(id).addEventListener('input', drawJ5));
+    (document.getElementById('j5-lna') as HTMLSelectElement).addEventListener('change', drawJ5);
+
+    /* Step 6: QAM + FDM */
+    let j6Channel = 'b';
+    function drawJ6() {
+      journey.snrDb = Number(input('j6-snr').value);
+      const spacing = Number(input('j6-spacing').value);
+      const m = qamMetrics(journey.qamOrder, journey.snrDb);
+      const channels: FdmChannel[] = [
+        { id: 'a', label: 'A', centerMHz: 2437 - spacing, bandwidthMHz: 20, active: true },
+        { id: 'b', label: 'B', centerMHz: 2437, bandwidthMHz: 20, active: true },
+        { id: 'c', label: 'C', centerMHz: 2437 + spacing, bandwidthMHz: 20, active: true },
+      ];
+      const fdm = fdmModel(channels, j6Channel);
+      const guard = spacing - 20;
+      $('j6-snr-read').textContent = `${journey.snrDb} dB`;
+      $('j6-spacing-read').textContent = `${spacing} MHz`;
+      $('j6-out').innerHTML =
+        `${journey.qamOrder === 4 ? 'QPSK' : journey.qamOrder + '-QAM'} · ${m.bitsPerSymbol} bits/symbol · EVM ${m.evmPct.toFixed(1)}% · BER ${m.ber.toExponential(1)} · needs ≈${m.requiredSnrDb} dB — ${m.verdict}<br>` +
+        `FDM RX tuned to ${j6Channel.toUpperCase()} · spacing ${spacing} MHz · guard band ${guard} MHz · isolation ${fdm.isolationDb.toFixed(0)} dB · ${fdm.verdict}`;
+      const { c, x } = jCtx('j6-canvas'), W = c.width, t = jPhase;
+      jBg(x, W, c.height);
+      // constellation left
+      const cx = 238, cy = 238, R = 168;
+      jLabel(x, `CONSTELLATION — SNR ${journey.snrDb} dB`, 56, 40);
+      x.strokeStyle = 'rgba(167,139,250,.5)'; x.strokeRect(cx - R, cy - R, R * 2, R * 2);
+      x.strokeStyle = 'rgba(148,197,216,.3)'; x.beginPath();
+      x.moveTo(cx - R, cy); x.lineTo(cx + R, cy); x.moveTo(cx, cy - R); x.lineTo(cx, cy + R); x.stroke();
+      const pts = qamPoints(journey.qamOrder), rng = seededRng(1234);
+      const sigma = Math.pow(10, -journey.snrDb / 20) * 0.62;
+      for (const p of pts) {
+        x.fillStyle = 'rgba(148,197,216,.4)'; x.beginPath();
+        x.arc(cx + p.i * R * 0.86, cy - p.q * R * 0.86, 2.2, 0, Math.PI * 2); x.fill();
+        for (let k = 0; k < 14; k++) {
+          const gi = (rng() + rng() + rng() - 1.5) / 1.5 * sigma, gq = (rng() + rng() + rng() - 1.5) / 1.5 * sigma;
+          x.fillStyle = m.ber > 1e-3 ? 'rgba(248,113,113,.75)' : 'rgba(252,211,77,.8)';
+          x.beginPath(); x.arc(cx + (p.i + gi) * R * 0.86, cy - (p.q + gq) * R * 0.86, 2.4, 0, Math.PI * 2); x.fill();
+        }
+      }
+      jLabel(x, `EVM ${m.evmPct.toFixed(1)}% · BER ${m.ber.toExponential(1)}`, 56, 442, '#94c5d8', 12);
+      // FDM spectrum right
+      const gx = 500, gy = 74, gw = 404, gh = 270;
+      jLabel(x, 'FDM — THREE CHANNELS, ONE AIR', gx, 40);
+      x.strokeStyle = 'rgba(148,197,216,.4)'; x.strokeRect(gx, gy, gw, gh);
+      const f2x = (mhz: number) => gx + ((mhz - 2387) / 100) * gw;
+      const cols: Record<string, string> = { a: '#38bdf8', b: '#5eead4', c: '#f472b6' };
+      for (const ch of channels) {
+        x.beginPath();
+        for (let i = 0; i <= 80; i++) { const off = -14 + (i / 80) * 28;
+          const shape = Math.exp(-(off * off) / (2 * 6.2 * 6.2));
+          const px = f2x(ch.centerMHz + off), py = gy + gh - 24 - shape * (gh - 80);
+          i ? x.lineTo(px, py) : x.moveTo(px, py); }
+        x.strokeStyle = cols[ch.id]; x.lineWidth = ch.id === j6Channel ? 3.4 : 2.2; x.stroke();
+        x.lineTo(f2x(ch.centerMHz + 14), gy + gh - 24); x.lineTo(f2x(ch.centerMHz - 14), gy + gh - 24); x.closePath();
+        x.fillStyle = cols[ch.id] + '2e'; x.fill();
+        jLabel(x, `${ch.label} ${ch.centerMHz}`, f2x(ch.centerMHz) - 30, gy + 26, cols[ch.id], 12);
+      }
+      const sel = channels.find((ch) => ch.id === j6Channel)!;
+      x.strokeStyle = '#fcd34d'; x.lineWidth = 2.6; x.setLineDash([7, 5]);
+      x.strokeRect(f2x(sel.centerMHz - 10), gy + 40, f2x(sel.centerMHz + 10) - f2x(sel.centerMHz - 10), gh - 64);
+      x.setLineDash([]);
+      jLabel(x, `RX filter → ${sel.label}`, f2x(sel.centerMHz) - 42, gy + gh - 2, '#fcd34d', 12);
+      jLabel(x, guard >= 0 ? `guard band ${guard} MHz — clean selection` : `overlap ${-guard} MHz — channels collide`,
+        gx, gy + gh + 34, guard >= 0 ? '#5eead4' : '#f87171', 13);
+      jLabel(x, `isolation ${fdm.isolationDb.toFixed(0)} dB · leakage ${fdm.leakageDb.toFixed(1)} dB`, gx, gy + gh + 58, '#94c5d8', 12);
+      void t;
+    }
+    document.querySelectorAll('.j6-order').forEach((b) => b.addEventListener('click', () => {
+      journey.qamOrder = Number((b as HTMLElement).dataset.order) as QamOrder;
+      document.querySelectorAll('.j6-order').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      drawJ6();
+    }));
+    document.querySelectorAll('.j6-rx').forEach((b) => b.addEventListener('click', () => {
+      j6Channel = (b as HTMLElement).dataset.ch!;
+      document.querySelectorAll('.j6-rx').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      drawJ6();
+    }));
+    ['j6-snr', 'j6-spacing'].forEach((id) => input(id).addEventListener('input', drawJ6));
+
+    /* Step 7: advanced antennas */
+    function drawJ7() {
+      const mode = jSel('j7-mode') as 'array' | 'mimo' | 'circular' | 'yagi' | 'patch-array' | 'metamaterial';
+      const n = Number(input('j7-n').value), phase = Number(input('j7-phase').value);
+      const steer = arraySteerDeg(phase, 0.5);
+      const gain = advancedGainDb(mode);
+      $('j7-n-read').textContent = String(n);
+      $('j7-phase-read').textContent = `${phase}°`;
+      const modeNote: Record<string, string> = {
+        array: 'phase delays steer the beam electronically — Wi-Fi/5G beamforming',
+        mimo: 'independent streams, not one beam — throughput multiplies when the channel decorrelates',
+        circular: 'E-field rotates — banking/rotating receiver keeps the link (drone FPV, GPS); 3 dB vs linear',
+        yagi: 'unwired directors/reflector re-radiate in phase forward — TV antennas, long-range telemetry',
+        'patch-array': 'many λ/2 patches on one board — 5 GHz routers, radar, satellite terminals',
+        metamaterial: 'sub-wavelength resonant cells bend/steer waves — research concept, not a shipping router part',
+      };
+      $('j7-out').innerHTML =
+        `${mode === 'metamaterial' ? 'metamaterial surface (concept)' : mode} · ${n} elements · Δφ ${phase}° · ` +
+        (steer === null ? 'main beam beyond endfire — no physical beam at this phase/spacing' : `main beam at ${steer.toFixed(0)}° from broadside`) +
+        `<br>simplified gain +${gain.toFixed(1)} dB (teaching value) · ${modeNote[mode]}`;
+      const { c, x } = jCtx('j7-canvas'), W = c.width, t = jPhase;
+      jBg(x, W, c.height);
+      jLabel(x, mode === 'metamaterial' ? 'METAMATERIAL SURFACE — CONCEPT' : 'ARRAY PATTERN — DRAG Δφ TO STEER', 36, 38);
+      const ox = W / 2, oy = 372, R = 272;
+      // pattern: array factor polar (upper half)
+      x.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const theta = (-90 + i) * Math.PI / 180;
+        const psi = 2 * Math.PI * 0.5 * Math.sin(theta) + phase * Math.PI / 180;
+        const af = Math.abs(Math.sin(n * psi / 2) / (n * Math.max(1e-6, Math.sin(psi / 2))));
+        const r = Math.min(1, af) * R;
+        const px = ox + Math.sin(theta) * r, py = oy - Math.cos(theta) * r;
+        i ? x.lineTo(px, py) : x.moveTo(px, py);
+      }
+      x.strokeStyle = '#a78bfa'; x.lineWidth = 3; x.stroke();
+      x.lineTo(ox, oy); x.closePath(); x.fillStyle = 'rgba(167,139,250,.16)'; x.fill();
+      if (steer !== null) {
+        const a = steer * Math.PI / 180;
+        x.strokeStyle = 'rgba(94,234,212,.9)'; x.lineWidth = 3; x.setLineDash([8, 6]);
+        x.beginPath(); x.moveTo(ox, oy); x.lineTo(ox + Math.sin(a) * (R + 26), oy - Math.cos(a) * (R + 26)); x.stroke(); x.setLineDash([]);
+        jLabel(x, `beam ${steer.toFixed(0)}°`, ox + Math.sin(a) * (R + 34) - 34, oy - Math.cos(a) * (R + 30), '#5eead4', 13);
+      }
+      if (mode === 'mimo') {
+        [-0.5, 0.5].forEach((off, k) => {
+          x.strokeStyle = k ? '#f472b6' : '#38bdf8'; x.lineWidth = 3;
+          x.beginPath(); x.moveTo(ox + off * 220, oy);
+          x.quadraticCurveTo(ox + off * 320, oy - 180, ox + off * 420, oy - 300); x.stroke();
+          jLabel(x, `stream ${k + 1}`, ox + off * 420 - 36, oy - 316, k ? '#f9a8d4' : '#7dd3fc', 12);
+        });
+      }
+      if (mode === 'circular') {
+        x.strokeStyle = '#f472b6'; x.lineWidth = 3; x.beginPath();
+        for (let i = 0; i <= 90; i++) { const u = i / 90;
+          const px = ox + Math.sin(u * 16 - t * 6) * 52, py = oy - u * 300;
+          i ? x.lineTo(px, py) : x.moveTo(px, py); }
+        x.stroke(); jLabel(x, 'rotating E-field helix', ox + 66, oy - 280, '#f9a8d4', 12);
+      }
+      // elements row
+      const spacingPx = Math.min(64, 560 / Math.max(2, n));
+      for (let i = 0; i < n; i++) {
+        const ex = ox + (i - (n - 1) / 2) * spacingPx;
+        const glow = 0.5 + 0.5 * Math.sin(t * 5 + i * phase * Math.PI / 180);
+        if (mode === 'patch-array' || mode === 'metamaterial') {
+          x.fillStyle = `rgba(245,158,11,${0.35 + 0.5 * glow})`;
+          x.strokeStyle = '#fbbf24'; x.lineWidth = 2;
+          const s = mode === 'metamaterial' ? 30 : 40;
+          x.fillRect(ex - s / 2, oy - s / 2, s, s); x.strokeRect(ex - s / 2, oy - s / 2, s, s);
+          if (mode === 'metamaterial') { x.beginPath(); x.arc(ex, oy, 9, 0, Math.PI * 2); x.stroke(); }
+        } else if (mode === 'yagi') {
+          const len = 92 - i * 7;
+          x.strokeStyle = i === 0 ? '#5eead4' : '#fcd34d'; x.lineWidth = 4; x.lineCap = 'round';
+          x.beginPath(); x.moveTo(ex, oy - len / 2); x.lineTo(ex, oy + len / 2); x.stroke();
+        } else {
+          drawAntennaEl(x, mode === 'circular' ? 'ifa' : 'dipole', ex, oy, 0.52, 0.45 + 0.55 * glow, t + i);
+        }
+      }
+      jLabel(x, mode === 'yagi' ? 'driven element + parasitic directors →' : `${n} elements · d = λ/2 · Δφ ${phase}° per element`,
+        ox - 150, oy + 52, '#94c5d8', 12);
+    }
+    ['j7-n', 'j7-phase'].forEach((id) => input(id).addEventListener('input', drawJ7));
+    (document.getElementById('j7-mode') as HTMLSelectElement).addEventListener('change', drawJ7);
+    $('j7-router').addEventListener('click', () => {
+      (document.getElementById('j7-mode') as HTMLSelectElement).value = 'array';
+      input('j7-n').value = '6'; input('j7-phase').value = '-60'; drawJ7();
+    });
+    $('j7-drone').addEventListener('click', () => {
+      (document.getElementById('j7-mode') as HTMLSelectElement).value = 'circular';
+      input('j7-n').value = '4'; input('j7-phase').value = '0'; drawJ7();
+    });
+
+    function jDraw() {
+      [drawJ1, drawJ2, drawJ3, drawJ4, drawJ5, drawJ6, drawJ7][journey.step - 1]();
+    }
+    jShow(1);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const jLoop = () => { jPhase += 0.016; jDraw(); requestAnimationFrame(jLoop); };
+      requestAnimationFrame(jLoop);
+    }
 
     /* ---------- Antenna designer ---------- */
     let antKind: AntennaKind = 'ifa';

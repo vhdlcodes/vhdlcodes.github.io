@@ -883,3 +883,78 @@ export function unifiedLink(message: string, p: UnifiedParams, seed = 7): Unifie
 export function standingWaveCurrent(x01: number, lengthLambda: number): number {
   return Math.abs(Math.sin(Math.PI * lengthLambda * (1 - x01)));
 }
+
+/* ---------- Build21: LC / RC / resonator / array maths (exact) ---------- */
+/** LC tank resonance f0 = 1/(2π√LC). L in henries, C in farads, returns Hz. */
+export function lcResonanceHz(inductanceH: number, capacitanceF: number): number {
+  return 1 / (2 * Math.PI * Math.sqrt(Math.max(1e-18, inductanceH * capacitanceF)));
+}
+/** Capacitance needed to resonate L at f: C = 1/((2πf)²L). */
+export function capacitanceForResonanceF(inductanceH: number, freqHz: number): number {
+  const w = 2 * Math.PI * freqHz;
+  return 1 / (w * w * Math.max(1e-18, inductanceH));
+}
+/** RC low/high-pass corner fc = 1/(2πRC). R in ohms, C in farads, returns Hz. */
+export function rcCutoffHz(resistanceOhm: number, capacitanceF: number): number {
+  return 1 / (2 * Math.PI * Math.max(1e-18, resistanceOhm * capacitanceF));
+}
+/** First-order RC low-pass magnitude |H(f)| = 1/√(1+(f/fc)²). */
+export function rcLowpassResponse(freqHz: number, cutoffHz: number): number {
+  const x = freqHz / Math.max(1e-9, cutoffHz);
+  return 1 / Math.sqrt(1 + x * x);
+}
+/** First-order RC high-pass magnitude |H(f)| = (f/fc)/√(1+(f/fc)²). */
+export function rcHighpassResponse(freqHz: number, cutoffHz: number): number {
+  const x = freqHz / Math.max(1e-9, cutoffHz);
+  return x / Math.sqrt(1 + x * x);
+}
+/**
+ * Parallel-LC tank voltage response (normalised): 1/√(1+Q²(f/f0 − f0/f)²).
+ * Exactly 1 at f=f0; 1/√2 (−3 dB) at the half-power band edges.
+ */
+export function resonatorResponse(freqHz: number, resonantHz: number, q: number): number {
+  const x = q * (freqHz / resonantHz - resonantHz / freqHz);
+  return 1 / Math.sqrt(1 + x * x);
+}
+/** Resonator −3 dB bandwidth BW = f0/Q (Hz). */
+export function resonatorBandwidthHz(resonantHz: number, q: number): number {
+  return resonantHz / Math.max(0.1, q);
+}
+/**
+ * Phased-array main-beam angle from broadside: sinθ = −Δφ/(2π·d/λ),
+ * Δφ = phase step per element (degrees), d = spacing in wavelengths.
+ * Returns null when the demanded beam is beyond endfire (|sinθ|>1).
+ */
+export function arraySteerDeg(phaseStepDeg: number, spacingLambda: number): number | null {
+  const s = -(phaseStepDeg * Math.PI / 180) / (2 * Math.PI * Math.max(0.01, spacingLambda));
+  if (Math.abs(s) > 1) return null;
+  return Math.asin(s) * 180 / Math.PI;
+}
+
+/* ---------- Build21b: SNR, thermal noise, Friis ---------- */
+/** Thermal (Johnson) noise power kTB in dBm. At 290 K: -174.0 dBm/Hz. */
+export function thermalNoiseDbm(bandwidthHz: number, tempK = 290): number {
+  const k = 1.380649e-23; // Boltzmann, J/K (exact SI)
+  return 10 * Math.log10(k * tempK * Math.max(1, bandwidthHz) / 1e-3);
+}
+/** SNR in dB from signal and noise powers in dBm (exact subtraction). */
+export function snrDb(signalDbm: number, noiseDbm: number): number {
+  return signalDbm - noiseDbm;
+}
+/**
+ * Friis cascade noise figure (dB): F = F1 + (F2-1)/G1 + (F3-1)/(G1G2)...
+ * First stage dominates — put the LNA first, before lossy cable/filter.
+ */
+export function cascadeNoiseFigureDb(stages: { gainDb: number; nfDb: number }[]): number {
+  let f = 0, gainBefore = 1;
+  for (const s of stages) {
+    const fi = Math.pow(10, s.nfDb / 10);
+    f += (fi - 1) / gainBefore + (gainBefore === 1 && f === 0 ? 1 : 0);
+    gainBefore *= Math.pow(10, s.gainDb / 10);
+  }
+  return 10 * Math.log10(Math.max(1, f));
+}
+/** Noise power after a receiver filter: kTB(filter BW) + noise figure. */
+export function receiverNoiseDbm(filterBandwidthHz: number, nfDb: number, tempK = 290): number {
+  return thermalNoiseDbm(filterBandwidthHz, tempK) + nfDb;
+}

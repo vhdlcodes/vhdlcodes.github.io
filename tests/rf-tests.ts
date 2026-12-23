@@ -5,6 +5,7 @@ import {
   wifiRateMbps, noiseModel, MODULATIONS,
   pathLossDb, linkBudget, simulateLink, fdmModel, textToBits, bitsToText,
   parasiticModel, patternWithParasitics, polarizationLossDb, dishGainDbi, mimoGainDb, ANTENNA_PRESETS, harmonicSuppressionDb, forkFreqHz, forkResponse, resonanceResponse, unifiedLink, standingWaveCurrent, advancedGainDb,
+  lcResonanceHz, capacitanceForResonanceF, rcCutoffHz, rcLowpassResponse, rcHighpassResponse, resonatorResponse, resonatorBandwidthHz, arraySteerDeg, thermalNoiseDbm, snrDb, cascadeNoiseFigureDb, receiverNoiseDbm,
 } from '../src/wireless/rf.js';
 
 let passed = 0, failed = 0;
@@ -209,6 +210,33 @@ check('unified detuned RX loss >10dB', uniDetuned.resonanceLossDb>10, String(uni
 check('unified detuned BER worse', uniDetuned.ber > uniMatched.ber);
 check('advanced array gain positive', advancedGainDb('array')>0 && advancedGainDb('none')===0);
 check('standing wave node at tip, antinode feed', standingWaveCurrent(1,0.5)<0.01 && standingWaveCurrent(0,0.5)>0.99);
+
+// Build21 LC/RC/resonator/array maths
+check('LC 100nH+25pF = 100.7MHz', near(lcResonanceHz(100e-9,25e-12)/1e6,100.66,0.05), String(lcResonanceHz(100e-9,25e-12)/1e6));
+check('C for 100nH at 98MHz round-trips', near(lcResonanceHz(100e-9,capacitanceForResonanceF(100e-9,98e6)),98e6,10));
+check('RC 10k + 15.915nF fc = 1kHz', near(rcCutoffHz(10e3,15.915e-9),1000,2), String(rcCutoffHz(10e3,15.915e-9)));
+check('RC lowpass -3dB at fc, ~0.1 at 10fc', near(rcLowpassResponse(1000,1000),Math.SQRT1_2,1e-9) && rcLowpassResponse(10000,1000)<0.11);
+check('RC highpass -3dB at fc, blocks DC', near(rcHighpassResponse(1000,1000),Math.SQRT1_2,1e-9) && rcHighpassResponse(0,1000)===0);
+check('tank response =1 at f0', resonatorResponse(98e6,98e6,50)===1);
+check('tank -3dB at band edge f0+BW/2 (approx)', near(resonatorResponse(98e6+resonatorBandwidthHz(98e6,50)/2,98e6,50),Math.SQRT1_2,0.01));
+check('higher Q rejects adjacent station more', resonatorResponse(96.5e6,94.5e6,120) < resonatorResponse(96.5e6,94.5e6,20));
+check('BW = f0/Q', near(resonatorBandwidthHz(100e6,50),2e6,1));
+check('array steer 0 phase = broadside', arraySteerDeg(0,0.5)===0);
+check('array steer -90deg step, d=lambda/2 -> +30deg', near(arraySteerDeg(-90,0.5)!,30,0.01), String(arraySteerDeg(-90,0.5)));
+check('array steer beyond endfire = null', arraySteerDeg(180,0.25)===null);
+check('FSPL 10m 2.44GHz = 60.2dB', near(pathLossDb(10,2440),60.2,0.2), String(pathLossDb(10,2440)));
+
+// Build21b SNR / thermal noise / Friis
+check('kT at 290K = -174.0 dBm/Hz', near(thermalNoiseDbm(1),-174.0,0.15), String(thermalNoiseDbm(1)));
+check('kTB 20MHz = -101.0 dBm', near(thermalNoiseDbm(20e6),-101.0,0.2), String(thermalNoiseDbm(20e6)));
+check('halving filter BW cuts noise power 3.01 dB', near(thermalNoiseDbm(20e6)-thermalNoiseDbm(10e6),3.0103,0.001));
+check('SNR exact: -82 - (-101) = 19 dB', snrDb(-82,-101)===19);
+check('receiver noise = kTB + NF', near(receiverNoiseDbm(20e6,5),thermalNoiseDbm(20e6)+5,1e-9));
+const lnaFirst=cascadeNoiseFigureDb([{gainDb:20,nfDb:1.5},{gainDb:-6,nfDb:6},{gainDb:10,nfDb:8}]);
+const cableFirst=cascadeNoiseFigureDb([{gainDb:-6,nfDb:6},{gainDb:20,nfDb:1.5},{gainDb:10,nfDb:8}]);
+check('Friis: LNA first NF ~2.2dB', near(lnaFirst,2.2,0.25), String(lnaFirst));
+check('Friis: lossy cable first ruins NF (>7dB)', cableFirst>7, String(cableFirst));
+check('Friis single stage = its NF', near(cascadeNoiseFigureDb([{gainDb:10,nfDb:3}]),3,0.01));
 
 console.log(`rf tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

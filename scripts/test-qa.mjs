@@ -352,6 +352,72 @@ check('maker', 'no console errors during maker session', consoleErrors.length ==
 
 /* ---------- Wireless: antenna / bands / noise / QAM / beam ---------- */
 await goto('/wireless/', 1600);
+// Build21 resonance journey: 7 step tabs, keyboard, per-step play, state carries
+check('wireless', 'journey 7 tabs + step label', await evaluate(
+  `document.querySelectorAll('#journey-tabs [role="tab"]').length === 7 && document.getElementById('journey-step-label').textContent === 'Step 1 of 7'`));
+const j1 = await evaluate(`(() => {
+  const rx = document.getElementById('j1-rx'); rx.value = 150; rx.dispatchEvent(new Event('input'));
+  const detuned = document.getElementById('j1-out').innerText;
+  document.getElementById('j1-match').click();
+  return detuned + '|' + document.getElementById('j1-out').innerText;
+})()`);
+check('wireless', 'step1 fork detune collapses, match restores', /detuned/.test(j1) && /matched/.test(j1), j1.slice(0, 200));
+await evaluate(`document.getElementById('journey-next').click()`);
+const j2 = await evaluate(`(() => {
+  const tune = document.getElementById('j2-tune'); tune.value = 94.5; tune.dispatchEvent(new Event('input'));
+  const q = document.getElementById('j2-q'); q.value = 160; q.dispatchEvent(new Event('input'));
+  return document.getElementById('journey-step-label').textContent + '|' + document.getElementById('j2-out').innerText;
+})()`);
+check('wireless', 'step2 LC tank f0/Q/BW + RC fc readouts', /Step 2 of 7/.test(j2) && /1\/(2π√LC)/.test(j2) && /bandwidth/.test(j2) && /RC fc/.test(j2), j2.slice(0, 240));
+await evaluate(`document.getElementById('jtab-3').click()`);
+const j3 = await evaluate(`(() => {
+  const rx = document.getElementById('j3-rx'); rx.value = 145; rx.dispatchEvent(new Event('input'));
+  const detuned = document.getElementById('j3-out').innerText;
+  document.getElementById('j3-retune').click();
+  return detuned + '|' + document.getElementById('j3-out').innerText;
+})()`);
+check('wireless', 'step3 lambda fractions + detune collapse dB', /λ\/4 =/.test(j3) && /λ\/2 =/.test(j3) && /down [0-9.]+ dB/.test(j3) && /full/.test(j3), j3.slice(0, 260));
+await evaluate(`document.getElementById('jtab-4').click()`);
+const j4 = await evaluate(`(() => {
+  document.querySelector('.j4-mod[data-mod="fsk"]').click();
+  const m = document.getElementById('j4-msg'); m.value = 'RADIO'; m.dispatchEvent(new Event('input'));
+  return document.getElementById('j4-out').innerText + '|' + document.getElementById('journey-state').innerText;
+})()`);
+check('wireless', 'step4 chain FSK recovers + state carries message', /recovered “RADIO”/.test(j4) && /FSPL/.test(j4) && /message “RADIO”/.test(j4), j4.slice(0, 240));
+await evaluate(`document.getElementById('jtab-5').click()`);
+const j5 = await evaluate(`(() => {
+  const bw = document.getElementById('j5-bw'); bw.value = 80; bw.dispatchEvent(new Event('input'));
+  const wide = document.getElementById('j5-out').innerText;
+  bw.value = 20; bw.dispatchEvent(new Event('input'));
+  const narrow = document.getElementById('j5-out').innerText;
+  const lna = document.getElementById('j5-lna'); lna.value = 'cable'; lna.dispatchEvent(new Event('change'));
+  const cable = document.getElementById('j5-out').innerText;
+  lna.value = 'first'; lna.dispatchEvent(new Event('change'));
+  const snrOf = (t) => Number(t.match(/SNR = [^=]*= (-?[0-9.]+) dB/)[1]);
+  return wide + '||' + narrow + '||' + cable + '||' + (snrOf(narrow) - snrOf(wide)).toFixed(1);
+})()`);
+check('wireless', 'step5 SNR kTB + narrower filter improves SNR ~6dB', /kTB = −174/.test(j5) && /Friis/.test(j5) && Number(j5.split('||')[3]) > 4, j5.slice(0, 300));
+await evaluate(`document.getElementById('jtab-6').click()`);
+const j6 = await evaluate(`(() => {
+  document.querySelector('.j6-order[data-order="256"]').click();
+  const sp = document.getElementById('j6-spacing'); sp.value = 12; sp.dispatchEvent(new Event('input'));
+  return document.getElementById('j6-out').innerText;
+})()`);
+check('wireless', 'step6 256-QAM + FDM overlap guard', /8 bits\/symbol/.test(j6) && /EVM/.test(j6) && /guard band -8 MHz/.test(j6), j6.slice(0, 240));
+await evaluate(`document.getElementById('jtab-7').click()`);
+const j7 = await evaluate(`(() => {
+  document.getElementById('j7-drone').click();
+  const drone = document.getElementById('j7-out').innerText;
+  document.getElementById('j7-router').click();
+  return drone + '|' + document.getElementById('j7-out').innerText + '|' + document.getElementById('journey-step-label').textContent;
+})()`);
+check('wireless', 'step7 presets + beam steer + step 7 of 7', /circular/.test(j7) && /main beam at/.test(j7) && /Step 7 of 7/.test(j7), j7.slice(0, 240));
+const jKeys = await evaluate(`(() => {
+  document.getElementById('jtab-7').focus();
+  document.getElementById('jtab-7').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  return document.getElementById('journey-step-label').textContent + '|' + document.getElementById('jtab-1').getAttribute('aria-selected');
+})()`);
+check('wireless', 'journey keyboard arrows wrap + aria-selected', /Step 1 of 7/.test(jKeys) && /true/.test(jKeys), jKeys);
 const antOut = await evaluate(`document.getElementById('ant-out').innerText`);
 check('wireless', 'antenna designer tuned readout (S11/VSWR)', /S11 = -/.test(antOut) && /VSWR/.test(antOut), antOut.slice(0, 200));
 await evaluate(`document.getElementById('antenna').scrollIntoView()`);
