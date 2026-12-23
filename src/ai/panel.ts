@@ -1,12 +1,12 @@
 /**
  * AI assistant panel (build17) — site-wide chat box, AI-native bench.
  * Primary: Tier 1 Chrome built-in AI + Tier 4 deep-link prompt copy.
- * Local WebLLM model is explicit opt-in with size shown first.
+ * No local-model download in this build (future option only).
  * Page is fully usable with zero AI download. No API keys.
  */
 import {
-  AI_TARGETS, DEEP_LINKS, LOCAL_MODELS, buildPrompt, parseReply,
-  templateGenerate, tierLabel, validateCircuitJson,
+  AI_TARGETS, DEEP_LINKS, buildPrompt, parseReply,
+  tierLabel, validateCircuitJson,
   type AiTarget, type AiTier,
 } from './assistant';
 
@@ -16,7 +16,6 @@ type LM = {
 };
 
 const $ = (id: string) => document.getElementById(id);
-let localEngine: { chat: { completions: { create: (o: unknown) => Promise<{ choices: { message: { content: string } }[] }> } } } | null = null;
 
 function pageContext() {
   const editor = ($('editor') ?? $('code-editor')) as HTMLTextAreaElement | null;
@@ -93,16 +92,6 @@ async function chromeTier(prompt: string): Promise<string | null> {
   return session.prompt(prompt);
 }
 
-async function localTier(prompt: string): Promise<string | null> {
-  if (!localEngine) return null;
-  const reply = await localEngine.chat.completions.create({
-    messages: [{ role: 'user', content: prompt }],
-    temperature: 0.4,
-    max_tokens: 900,
-  });
-  return reply.choices[0]?.message?.content ?? '';
-}
-
 async function generate() {
   const ask = ($('ai-ask') as HTMLTextAreaElement).value.trim();
   const target = ($('ai-target') as HTMLSelectElement).value as AiTarget;
@@ -120,57 +109,8 @@ async function generate() {
   } catch (e) {
     setStatus(`Chrome built-in AI failed (${(e as Error).message}). Trying other tiers…`);
   }
-  try {
-    const localReply = await localTier(prompt);
-    if (localReply) {
-      let { code, notes } = parseReply(localReply);
-      if (target === 'circuit' && code) {
-        const v = validateCircuitJson(code);
-        if (!v.ok) notes = `⚠ Circuit JSON check: ${v.error}. ${notes}`;
-      }
-      showResult(code || localReply, code ? notes : '', 'local-model');
-      setStatus('Done — review, then insert.');
-      return;
-    }
-  } catch (e) {
-    setStatus(`Local model failed (${(e as Error).message}).`);
-  }
-  const template = templateGenerate(target, ask);
-  if (template) {
-    showResult(template, 'Instant template — no AI model was available in this browser. For free-form generation, copy the prompt to your own AI account below, or opt in to the local model.', 'template');
-    setStatus('Template ready.');
-    return;
-  }
-  setStatus('No on-device AI in this browser and no template matches. Use “Copy prompt” below with your own Meta AI / Gemini / ChatGPT account, then paste the reply back.');
-}
-
-async function downloadLocalModel() {
-  const select = $('ai-model') as HTMLSelectElement;
-  const model = LOCAL_MODELS[Number(select.value)] ?? LOCAL_MODELS[1];
-  const gpu = (navigator as { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
-  if (!gpu || !(await gpu.requestAdapter().catch(() => null))) {
-    setStatus('WebGPU is not available in this browser/device, so the local model cannot run here. Chrome built-in AI or prompt copy still work.');
-    return;
-  }
-  if (!confirm(`Download ${model.label}?\n\n• ${model.downloadMB} MB download from Hugging Face (model CDN, not this site)\n• ~${model.vramGB} GB GPU memory while running\n• Cached in your browser afterwards; works offline\n• License ${model.license}\n\nNothing downloads unless you confirm.`)) return;
-  const bar = $('ai-progress') as HTMLProgressElement;
-  bar.hidden = false;
-  setStatus(`Downloading ${model.label} (${model.downloadMB} MB)…`);
-  try {
-    const url = 'https://esm.run/@mlc-ai/web-llm';
-    const webllm = await import(/* @vite-ignore */ url);
-    localEngine = await webllm.CreateMLCEngine(model.id, {
-      initProgressCallback: (p: { progress: number; text: string }) => {
-        bar.value = Math.round(p.progress * 100);
-        setStatus(p.text);
-      },
-    });
-    bar.hidden = true;
-    setStatus(`${model.label} ready — prompts never leave this device. Ask away.`);
-  } catch (e) {
-    bar.hidden = true;
-    setStatus(`Local model download failed: ${(e as Error).message}. The bench still works; try prompt copy.`);
-  }
+  setStatus('Chrome built-in AI is not available in this browser. Your prompt is ready below: copy it into Meta AI, Gemini, or ChatGPT (your own account), then paste the reply back — insert and run work the same.');
+  showResult('', 'Prompt ready to copy — use the account links above. Paste the reply back and it lands in the editor the same way.', 'deep-link');
 }
 
 export function initAiPanel() {
@@ -186,7 +126,7 @@ export function initAiPanel() {
       setStatus(availability === 'available'
         ? '✦ Chrome built-in AI ready — free, on-device, no key. Prompts never leave this device.'
         : availability === 'unavailable'
-          ? 'No built-in AI in this browser. Copy a prompt to your own AI account, use instant templates, or opt in to a local model below.'
+          ? 'No built-in AI in this browser. Copy a prompt to your own Meta AI / Gemini / ChatGPT account and paste the reply back.'
           : '✦ Chrome built-in AI can download its on-device model on first use (managed by Chrome, no key).');
       ($('ai-ask') as HTMLTextAreaElement)?.focus();
     }
@@ -219,7 +159,6 @@ export function initAiPanel() {
     }
     showResult(code, notes, 'deep-link');
   });
-  $('ai-download-model')?.addEventListener('click', () => void downloadLocalModel());
   // URL parameters so external AIs can link into live benches:
   // ?code=<url-encoded> or ?example=<name> (example handled by benches).
   const params = new URLSearchParams(location.search);
@@ -230,4 +169,4 @@ export function initAiPanel() {
   }
 }
 
-export { AI_TARGETS, DEEP_LINKS, LOCAL_MODELS };
+export { AI_TARGETS, DEEP_LINKS };

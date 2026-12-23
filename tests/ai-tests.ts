@@ -1,7 +1,7 @@
 /** AI assistant pure-logic tests. Run: npm run test:ai */
 import {
   buildPrompt, parseReply, templateGenerate, validateCircuitJson,
-  LOCAL_MODELS, DEEP_LINKS, tierLabel,
+  DEEP_LINKS, tierLabel,
 } from '../src/ai/assistant.js';
 
 let passed = 0, failed = 0;
@@ -33,10 +33,8 @@ check('template circuit json valid', validateCircuitJson(templateGenerate('circu
 check('template fm tank maths', (templateGenerate('explain', 'fm tank resonance') ?? '').includes('100.7 MHz'));
 check('template no match returns null', templateGenerate('arduino', 'quantum entanglement') === null);
 
-check('local models disclose size/license/source',
-  LOCAL_MODELS.every((m) => m.downloadMB > 0 && m.license === 'Apache-2.0' && m.source.startsWith('https://huggingface.co/')));
 check('deep links are the three accounts', DEEP_LINKS.length === 3);
-check('tier labels honest', tierLabel('template').includes('no model') && tierLabel('chrome-builtin').includes('no key'));
+check('tier labels honest', tierLabel('deep-link').includes('own AI account') && tierLabel('chrome-builtin').includes('no key'));
 
 console.log(`ai tests: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

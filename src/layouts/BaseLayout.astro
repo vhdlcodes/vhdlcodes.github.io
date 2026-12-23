@@ -189,8 +189,8 @@ const jsonLd = {
       }
     </script>
   
-    <!-- AI assistant: Chrome built-in AI + prompt copy primary;
-         local model explicit opt-in only. No API keys. -->
+    <!-- AI assistant: Chrome built-in AI + deep-link prompt copy.
+         No local-model download in this build. No API keys. -->
     <button id="ai-toggle" type="button" aria-expanded="false" aria-controls="ai-panel">✦ Ask AI</button>
     <section id="ai-panel" hidden aria-label="AI assistant">
       <div class="ai-head">
@@ -226,18 +226,6 @@ const jsonLd = {
         <summary>Paste a reply back</summary>
         <textarea id="ai-paste" rows="4" placeholder="Paste the AI reply (code block or circuit JSON)…"></textarea>
         <button id="ai-paste-import" type="button" class="chip-btn">Import pasted code</button>
-      </details>
-      <details class="ai-details">
-        <summary>Local model (opt-in download)</summary>
-        <p class="ai-note">Runs entirely in your browser via WebGPU. Nothing downloads until you confirm the exact size. Weights come from the Hugging Face model CDN, are cached by your browser, and prompts never leave this device.</p>
-        <label class="ai-field">Model
-          <select id="ai-model">
-            <option value="0">Small coder 0.5B — 390 MB download, ~0.95 GB GPU, weaker</option>
-            <option value="1" selected>Coder 1.5B — 868 MB download, ~1.6 GB GPU, better code</option>
-          </select>
-        </label>
-        <button id="ai-download-model" type="button" class="chip-btn">Download local model…</button>
-        <progress id="ai-progress" max="100" value="0" hidden></progress>
       </details>
       <p class="ai-note">Generated code runs only in the bench’s sandboxed engines, and only after you insert it and press Build/Run. Real-hardware writes always ask first.</p>
     </section>

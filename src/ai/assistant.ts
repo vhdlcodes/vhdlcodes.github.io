@@ -5,9 +5,9 @@
  * capability-detected, no key, no download by us.
  * Tier 4: deep-link prompt copy for the visitor's own logged-in
  * Meta AI / Gemini / ChatGPT account + paste-back import.
- * Opt-in only: local WebLLM model, exact size shown before download,
- * never auto-downloaded. Templates are invisible grounding / instant
- * fallback, labelled when used. No API keys anywhere.
+ * No local-model download in this build (future option only).
+ * Templates exist only as invisible grounding examples in prompts.
+ * No API keys anywhere.
  */
 
 export type AiTarget = 'verilog' | 'vhdl' | 'arduino' | 'circuit' | 'pcb' | 'explain';
@@ -140,35 +140,12 @@ export const DEEP_LINKS = [
   { name: 'ChatGPT', url: 'https://chatgpt.com/' },
 ] as const;
 
-/** Opt-in local model choices — sizes disclosed before any download. */
-export const LOCAL_MODELS = [
-  {
-    id: 'Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC',
-    label: 'Small coder 0.5B',
-    downloadMB: 390,
-    vramGB: 0.95,
-    note: 'weaker, faster download',
-    license: 'Apache-2.0',
-    source: 'https://huggingface.co/mlc-ai/Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC',
-  },
-  {
-    id: 'Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC',
-    label: 'Coder 1.5B (recommended)',
-    downloadMB: 868,
-    vramGB: 1.6,
-    note: 'better code, bigger download',
-    license: 'Apache-2.0',
-    source: 'https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC',
-  },
-] as const;
 
-export type AiTier = 'chrome-builtin' | 'local-model' | 'template' | 'deep-link';
+export type AiTier = 'chrome-builtin' | 'deep-link';
 
 export function tierLabel(tier: AiTier): string {
   return {
     'chrome-builtin': 'Chrome built-in AI (on-device, no key)',
-    'local-model': 'Local model in your browser (opt-in download)',
-    template: 'Instant template (no model)',
     'deep-link': 'Your own AI account (copy prompt)',
   }[tier];
 }

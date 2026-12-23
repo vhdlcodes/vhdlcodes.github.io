@@ -183,13 +183,8 @@ const aiPaste = await evaluate(`(() => {
   return document.getElementById('ai-output').innerText;
 })()`);
 check('ai paste-back import parses code', aiPaste.includes('pinMode(13'), aiPaste.slice(0, 160));
-const aiOptIn = await evaluate(`(() => {
-  const details = document.querySelectorAll('.ai-details')[1];
-  details.open = true;
-  return details.innerText;
-})()`);
-check('local model opt-in discloses exact size', /868 MB/.test(aiOptIn) && /390 MB/.test(aiOptIn), aiOptIn.slice(0, 200));
-await shot('ai-model-download');
+check('no local-model download shipped', await evaluate(`!document.getElementById('ai-download-model')`));
+await shot('ai-deep-link');
 await evaluate(`document.getElementById('ai-close').click()`);
 
 // 404
