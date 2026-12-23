@@ -1,314 +1,128 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import '../styles/pcb.css';
-import { BOARDS } from '../lab/boards';
-import { renderBoardPcb } from '../lab/pcb';
-import { EXAMPLE_CATALOG, ENGINE_LABEL } from '../data/examples-catalog';
+import '../styles/home.css';
+import { EXAMPLE_CATALOG } from '../data/examples-catalog';
 
-const galleryIds = ['led-counter', 'antenna-2g4', 'uart-echo', 'fm-radio-breadboard', 'beamforming-grid', 'burn-demo'];
-const gallery = galleryIds.map((id) => EXAMPLE_CATALOG.find((e) => e.id === id)).filter(Boolean);
-
-const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
-const fmt = (d: Date) =>
-  `${d.getUTCFullYear()} · ${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+const benches = [
+  { id: 'lab', href: '/lab/', w: 1280, h: 962, alt: 'A Zybo board running a design, with three LEDs lit', title: 'HDL lab', text: 'Write VHDL, Verilog or SystemVerilog and run it on a virtual FPGA board. Flip the switches, type into the UART, see your VGA picture.' },
+  { id: 'maker', href: '/maker/', w: 1280, h: 662, alt: 'A push button, resistor and LED on a breadboard, wired to an Uno', title: 'Breadboard', text: 'Plug parts into the holes, wire them to an Uno or ESP32, edit the sketch and press Run.' },
+  { id: 'wireless', href: '/wireless/', w: 1012, h: 838, alt: 'Rings of radio waves leaving an antenna', title: 'Wireless', text: 'Pull an antenna longer and watch it fall out of tune. Steer a beam. Send bits through noise.' },
+  { id: 'pcb', href: '/pcb/', w: 1280, h: 697, alt: 'A small circuit board with four routed tracks', title: 'PCB', text: 'Lay copper on two sides of a board while the rule checker looks over your shoulder.' },
+  { id: 'fpga', href: '/fpga/', w: 1280, h: 812, alt: 'The grid of logic cells inside an FPGA with one design placed', title: 'Inside an FPGA', text: 'Follow a design into lookup tables, then through the switches that join them.' },
+  { id: 'processors', href: '/processors/', w: 1280, h: 767, alt: 'A RISC-V core with the values of the current instruction', title: 'Processors', text: 'Step a RISC-V core one instruction at a time, or boot Linux in the tab.' },
+];
+const BENCH: Record<string, string> = { lab: 'HDL lab', maker: 'Breadboard', fpga: 'FPGA', riscv: 'Processors' };
+const picks = ['pong', 'antenna-2g4', 'uart-echo', 'fm-radio-breadboard', 'camera-edge', 'burn-demo', 'clock-divider', 'robot-line']
+  .map((id) => EXAMPLE_CATALOG.find((e) => e.id === id)!);
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 ---
 
-<BaseLayout title="vhdlcodes — Prasad Pandit · hardware, verification, simulation">
-  <main class="wrap">
-    <div class="hero">
+<BaseLayout
+  title="vhdlcodes: build circuits and chips in your browser"
+  description="A workshop in a browser tab. Draw circuits, wire a breadboard, write VHDL and Verilog, tune antennas and lay out boards. Everything runs, and everything can be changed. By Prasad Pandit."
+>
+  <main class="home">
+    <section class="hm-hero">
+      <div class="hm-lead">
+        <h1><span>Build it.</span> <span>Run it.</span> <span>Change it.</span></h1>
+        <p>A workshop for circuits, code, chips and radio, in your browser. Nothing to install, nothing to break.</p>
+        <div class="hm-cta">
+          <a class="btn solid" href="/circuits/">Draw a circuit</a>
+          <a class="btn" href="/lab/">Write some HDL</a>
+        </div>
+        <p class="hm-side">New to this? <a href="/learn/">Start with a lesson</a></p>
+      </div>
+      <figure class="hm-live">
+        <canvas id="hero-circuit" role="img" aria-label="A running two-transistor flasher. Two LEDs light in turn while current flows through the wires."></canvas>
+        <figcaption>
+          <label>Capacitor C1 <output id="hero-c">10 µF</output>
+            <input id="hero-knob" type="range" min="0" max="100" value="50" data-info="Changes C1 in the running circuit, from 2.2 to 47 microfarads. A larger capacitor takes longer to charge, so one LED stays on longer." />
+          </label>
+          <p id="hero-times" aria-live="off">Two transistors take turns switching each other off.</p>
+          <button id="hero-play" type="button" data-info="Stops the circuit so you can look at it, or lets it run on from the same moment.">Pause</button>
+          <a href="/circuits/#flasher">Take it apart</a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="hm-benches" id="pillars" aria-labelledby="hm-b">
+      <h2 id="hm-b">Pick a bench</h2>
+      <div class="hm-grid">
+        {benches.map((b) => (
+          <a class={`hm-bench hm-${b.id}`} href={b.href}>
+            <span class="hm-pic"><img src={`/benches/${b.id}.webp`} width={b.w} height={b.h} alt={b.alt} loading="lazy" decoding="async" /></span>
+            <h3>{b.title}</h3>
+            <p>{b.text}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="hm-picks" id="examples" aria-labelledby="hm-e">
       <div>
-        <p class="eyebrow">// hardware · verification · simulation</p>
-        <h1>Design a chip.<br />Right here.<br /><span class="grad">RTL to GDSII.</span></h1>
-        <p class="lede">
-          I'm Prasad Pandit — a hardware verification and simulation-acceleration
-          engineer. This site is a bench, not a brochure: write HDL, simulate it on
-          emulated DE1, Zybo, iCE40, ECP5, and Gowin boards, pull IP and protocol modules off the shelf,
-          and take a design all the way to layout — in your browser.
-        </p>
-        <div class="cta">
-          <a class="btn solid" href="/lab/">Open the HDL Lab →</a>
-          <a class="btn" href="/maker/">Maker bench</a>
-        </div>
-        <p class="hero-quiet">Or start with <a href="/learn/">guided lessons</a> · <a href="/ips/">IPs &amp; protocols</a> · <a href="/wireless/">wireless</a></p>
+        <h2 id="hm-e">Start from something that works</h2>
+        <p>Open one, press Run or Build, then change a number and see what happens. Your changes stay in your browser.</p>
+        <a href="/lab/#catalog-disclosure">All {EXAMPLE_CATALOG.length} examples</a>
       </div>
-      <div class="scope" aria-label="Live waveform preview">
-        <div class="scope-head"><span>CH1–CH3 · <b>LIVE WAVEFORM</b></span><span>10 ns/div</span></div>
-        <canvas id="scope" width="1120" height="600"></canvas>
-        <div class="legend">
-          <span><i style="background:#2dd4bf"></i>clk</span>
-          <span><i style="background:#f59e0b"></i>data</span>
-          <span><i style="background:#a78bfa"></i>valid</span>
-          <span style="margin-left:auto">t = <span id="scope-t">0</span> ns</span>
-        </div>
-      </div>
-    </div>
-
-
-    <section class="block reveal" aria-label="Chip design flow">
-      <div class="flow-strip">
-        <div class="flow-stage on"><b>RTL</b><span>VHDL · Verilog · SV</span></div>
-        <div class="flow-arrow">→</div>
-        <div class="flow-stage on"><b>Simulate / Emulate</b><span>DE1 · Zybo · iCE40 · ECP5 · Gowin</span></div>
-        <div class="flow-arrow">→</div>
-        <div class="flow-stage"><b>Synthesize</b><span>netlist · timing</span></div>
-        <div class="flow-arrow">→</div>
-        <div class="flow-stage"><b>Place &amp; Route</b><span>visual floorplan</span></div>
-        <div class="flow-arrow">→</div>
-        <div class="flow-stage"><b>GDSII</b><span>layout showcase</span></div>
-      </div>
-      <p class="flow-note">
-        One bench for the whole flow — emulated FPGA boards today, ASIC layout showcase next. No physical board needed; the emulation is the product.
-        AI agents: start at <a href="/llms.txt">/llms.txt</a>.
-      </p>
-    </section>
-    <style>
-      .flow-strip{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
-      .flow-stage{flex:1;min-width:150px;border:1px solid var(--line);border-radius:16px;padding:20px;background:linear-gradient(180deg,var(--panel),var(--panel2));text-align:center}
-      .flow-stage b{display:block;font-family:var(--mono);font-size:17px;color:var(--bright);letter-spacing:.06em}
-      .flow-stage span{font-size:13px;color:var(--faint)}
-      .flow-stage.on{border-color:rgba(45,212,191,.55);box-shadow:0 14px 36px rgba(13,148,136,.16)}
-      .flow-stage.on b{color:var(--teal)}
-      .flow-arrow{align-self:center;color:var(--amber);font-size:20px}
-      .flow-note{margin-top:16px;color:var(--faint);font-size:14.5px;text-align:center}
-      .flow-note a{color:var(--teal)}
-    </style>
-
-    <section class="block reveal" id="lab-teaser">
-      <div class="sec-head">
-        <span class="no">01</span><h2>The HDL Lab</h2>
-        <p>Write Verilog, SystemVerilog, or VHDL and emulate it in your browser on DE1, Zybo, iCE40, ECP5, or Gowin boards.</p>
-      </div>
-      <a class="card" href="/lab/">
-        <span class="tag">In-browser · WASM · Virtual boards</span>
-        <h3>Compile. Simulate. Probe.</h3>
-        <p>
-          A bench with emulated Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, and Gowin boards, SRAM/DRAM/flash memory,
-          VGA/HDMI output, a 16×2 LCD, a 64×64 LED matrix, speaker and camera I/O, protocol
-          partners for UART, SPI, QSPI, I2C, and I2S — and a waveform viewer with protocol
-          decode. Every tutorial on this site is meant to run there.
-        </p>
-        <div class="home-pcbs" aria-hidden="true">
-          <div set:html={renderBoardPcb(BOARDS.zybo20, { interactive: false })} />
-        </div>
-        <style>
-          .home-pcbs{max-width:760px;margin:22px auto 6px;pointer-events:none}
-          .home-pcbs :global(.pcb-svg){height:auto;margin-top:0}
-          .hero-quiet{margin-top:18px;color:var(--faint);font-size:14.5px}
-          .hero-quiet a{color:var(--teal2)}
-          .hero-quiet a:hover{text-decoration:underline}
-          main .block{padding-top:58px}
-        </style>
-        <div class="meta"><span>STATUS: PREVIEW BENCH LIVE</span><span>→</span></div>
-      </a>
-    </section>
-
-    <section class="block reveal" id="projects">
-      <div class="sec-head">
-        <span class="no">02</span><h2>Projects</h2>
-        <p>Tools and experiments from the lab bench — accelerators, protocol emulation, and the tutorials that started it all.</p>
-      </div>
-      <div class="cards">
-        <a class="card" href="/projects/#tbengy">
-          <span class="tag">Zynq · Open Source</span>
-          <h3>tbengy</h3>
-          <p>Open simulation acceleration on Zynq — pushing testbench execution onto FPGA fabric, with debug and waveform visibility front and center.</p>
-          <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q37 2 75 30 T150 30 T225 30 T300 30" fill="none" stroke="#f59e0b" stroke-width="2.5" /></svg>
-          <div class="meta"><span>STATUS: OPEN</span><span>→</span></div>
-        </a>
-        <a class="card" href="/projects/#protocol-emulation">
-          <span class="tag">RTL · Protocols</span>
-          <h3>Protocol emulation</h3>
-          <p>A hardware protocol emulator proving UART, SPI, I2C, JTAG, CAN, USB low-speed, and more in RTL — the same protocol models that feed the Lab's virtual partners.</p>
-          <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44 H40 V12 H80 V44 H120 V12 H160 V44 H200 V12 H240 V44 H300" fill="none" stroke="#2dd4bf" stroke-width="2.5" /></svg>
-          <div class="meta"><span>13 PROTOCOLS PROVEN</span><span>→</span></div>
-        </a>
-        <a class="card" href="/blog/">
-          <span class="tag">VHDL · Tutorials</span>
-          <h3>vhdlcodes tutorials</h3>
-          <p>Where this site began: hands-on VHDL examples — clock dividers, seven-segment decoders, and FPGA basics explained from first principles.</p>
-          <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44 H90 V12 H150 V44 H210 V12 H300" fill="none" stroke="#a78bfa" stroke-width="2.5" /></svg>
-          <div class="meta"><span>SINCE 2016</span><span>→</span></div>
-        </a>
-      </div>
-    </section>
-
-    <section class="block reveal" id="processors">
-      <div class="sec-head">
-        <span class="no">03</span><h2>Processors, running here</h2>
-        <p>RISC-V on the website itself — Linux booting in the web simulator.</p>
-      </div>
-      <a class="card" href="/processors/">
-        <span class="tag">WASM · RISC-V · Linux</span>
-        <h3>Run anything in the web itself.</h3>
-        <p>
-          Two labelled paths: a WASM CPU emulator that boots Linux at usable speed,
-          and an RTL-simulated RISC-V core that showcases the real hardware design,
-          cycle by cycle. Same console, honest stage labels.
-        </p>
-        <div class="meta"><span>SHOWCASE · STAGED</span><span>→</span></div>
-      </a>
-    </section>
-
-
-    <section class="block reveal" id="pillars">
-      <div class="sec-head">
-        <span class="no">◆</span><h2>One platform, transistor to chip</h2>
-        <p>Best of everything: very-low-level HDL on one side, embedded/IoT and wireless on the other — everything simulates in your browser.</p>
-      </div>
-      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
-        {gallery.slice(0, 3).map((e) => e && (
-          <a class="card" href={e.href}>
-            <span class="tag">{e.surface === 'lab' ? 'Lab' : 'Maker'} · {e.language} · {ENGINE_LABEL[e.engine] ?? e.engine}</span>
-            <h3 style="font-size:20px">{e.title}</h3>
-            <p>{e.description}</p>
-            <div class="meta"><span>RUN →</span><span>{e.difficulty}</span></div>
-          </a>
+      <ul>
+        {picks.map((e) => (
+          <li><a href={e.href}><b>{e.title}</b><span>{BENCH[e.surface]}</span></a></li>
         ))}
-      </div>
-      <details class="disclosure more">
-        <summary><span class="d-title">Show 3 more examples</span><span class="d-chev" aria-hidden="true">▾</span></summary>
-        <div class="disclosure-body">
-          <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
-            {gallery.slice(3).map((e) => e && (
-              <a class="card" href={e.href}>
-                <span class="tag">{e.surface === 'lab' ? 'Lab' : 'Maker'} · {e.language} · {ENGINE_LABEL[e.engine] ?? e.engine}</span>
-                <h3 style="font-size:20px">{e.title}</h3>
-                <p>{e.description}</p>
-                <div class="meta"><span>RUN →</span><span>{e.difficulty}</span></div>
-              </a>
-            ))}
-          </div>
-        </div>
-      </details>
-      <p style="margin-top:16px;color:var(--faint)">{EXAMPLE_CATALOG.length} examples in the catalog — <a href="/lab/" style="color:var(--teal)">search them all on the Lab page →</a></p>
+      </ul>
     </section>
 
-    <section class="block reveal" id="examples">
-      <div class="sec-head">
-        <span class="no">★</span><h2>Awesome examples</h2>
-        <p>One click from running. Honest labels: real engine or simplified teaching model.</p>
+    <section class="hm-about" id="about">
+      <div>
+        <h2>Who makes this</h2>
+        <p>I'm Prasad Pandit, a hardware verification engineer. I work on simulation acceleration for large chips, and before that on FPGA prototyping. This site began in 2016 as a set of VHDL tutorials for people with one board and a lot of questions.</p>
+        <p><a href="/about/">More about me</a></p>
       </div>
-      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
-        <a class="card" href="/lab/"><span class="tag">Lab · real engine</span><h3 style="font-size:20px">LED counter + waveform</h3><p>Real Verilog on an emulated board; counters plot as analog steps.</p><div class="meta"><span>RUN →</span></div></a>
-        <a class="card" href="/maker/"><span class="tag">Maker · solver</span><h3 style="font-size:20px">FM radio on a breadboard</h3><p>Antenna → LC tank at 100.7 MHz → receiver → speaker, on a virtual Giga-class board.</p><div class="meta"><span>RUN →</span></div></a>
-        <a class="card" href="/wireless/"><span class="tag">Wireless · exact maths</span><h3 style="font-size:20px">Steer a phased array</h3><p>Phase the elements, watch the beam swing and grating lobes appear.</p><div class="meta"><span>RUN →</span></div></a>
+      <div>
+        <h3>Projects</h3>
+        <ul>
+          <li><a href="/projects/#tbengy">tbengy</a> runs testbenches on Zynq FPGA hardware.</li>
+          <li><a href="/projects/#protocol-emulation">Protocol emulation</a> puts UART, SPI, I2C, CAN and more in RTL.</li>
+          <li><a href="/ips/">IPs and protocols</a> lists the blocks, with what is proven and what is planned.</li>
+        </ul>
       </div>
-      <details class="disclosure more">
-        <summary><span class="d-title">Show 3 more</span><span class="d-chev" aria-hidden="true">▾</span></summary>
-        <div class="disclosure-body">
-          <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
-            <a class="card" href="/maker/"><span class="tag">Maker · 🔥</span><h3 style="font-size:20px">Burn a resistor (safely)</h3><p>Dial resistance down live; the magic smoke comes out, with the numbers why.</p><div class="meta"><span>RUN →</span></div></a>
-            <a class="card" href="/pcb/"><span class="tag">PCB · interactive</span><h3 style="font-size:20px">Route the blink board</h3><p>45° routing, ground pour, DRC — clean board or flagged issues.</p><div class="meta"><span>ROUTE →</span></div></a>
-            <a class="card" href="/processors/"><span class="tag">Processors · real Linux</span><h3 style="font-size:20px">Boot RISC-V Linux</h3><p>Kernel to BusyBox shell in this tab, terminal teed to a VGA monitor.</p><div class="meta"><span>BOOT →</span></div></a>
-          </div>
-        </div>
-      </details>
-    </section>
-
-    <section class="block reveal" id="writing">
-      <div class="sec-head">
-        <span class="no">04</span><h2>Writing</h2>
-        <p>Notes from the archive, with new essays on verification and simulation on the way.</p>
-      </div>
-      <div class="posts">
-        {posts.slice(0, 4).map((post) => (
-          <a class="post" href={`/post/${post.id}/`}>
-            <time datetime={post.data.pubDate.toISOString()}>{fmt(post.data.pubDate)}</time>
-            <div>
-              <h3>{post.data.title}</h3>
-              <p>{post.data.description}</p>
-            </div>
-            <span class="arrow">→</span>
-          </a>
-        ))}
-      </div>
-      {posts.length > 4 && (
-        <details class="disclosure more">
-          <summary><span class="d-title">Show {posts.length - 4} older posts</span><span class="d-chev" aria-hidden="true">▾</span></summary>
-          <div class="disclosure-body">
-            <div class="posts">
-              {posts.slice(4).map((post) => (
-                <a class="post" href={`/post/${post.id}/`}>
-                  <time datetime={post.data.pubDate.toISOString()}>{fmt(post.data.pubDate)}</time>
-                  <div>
-                    <h3>{post.data.title}</h3>
-                    <p>{post.data.description}</p>
-                  </div>
-                  <span class="arrow">→</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        </details>
-      )}
-    </section>
-
-    <section class="block reveal" id="about">
-      <div class="about-strip">
-        <div>
-          <p class="eyebrow">// about</p>
-          <h2>Verification engineer, tool builder.</h2>
-          <p>
-            By day I work on simulation acceleration and performance sign-off for large
-            SoCs, with a background in FPGA emulation and prototyping. By night: open
-            tools, protocol hardware, and this site.
-          </p>
-          <p style="margin-top:18px"><a class="btn" href="/about/">More about me →</a></p>
-        </div>
-        <div class="stats">
-          <div class="stat"><b>DV</b><span>UVM / SVA verification</span></div>
-          <div class="stat"><b>EMU</b><span>ZeBu · Palladium prototyping</span></div>
-          <div class="stat"><b>SIM</b><span>Simulation acceleration</span></div>
-          <div class="stat"><b>2016</b><span>vhdlcodes tutorials since</span></div>
-        </div>
+      <div>
+        <h3>Writing</h3>
+        <ul>
+          {posts.slice(0, 4).map((p) => <li><a href={`/post/${p.id}/`}>{p.data.title}</a>, {p.data.pubDate.getUTCFullYear()}</li>)}
+        </ul>
       </div>
     </section>
   </main>
 
   <script>
-    const canvas = document.getElementById('scope') as HTMLCanvasElement | null;
-    const tEl = document.getElementById('scope-t');
-    if (canvas) {
-      const x = canvas.getContext('2d')!;
-      let t = 0;
-      const trace = (y: number, amp: number, fn: (p: number) => number, color: string) => {
-        x.beginPath();
-        for (let i = 0; i <= canvas.width; i += 4) {
-          const yy = y - fn(i / 46 + t) * amp;
-          if (i === 0) x.moveTo(i, yy);
-          else x.lineTo(i, yy);
+    import { mountMini } from '../circuit/mini';
+    import { EXAMPLES } from '../circuit/examples';
+    import { formatSI } from '../circuit/model';
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const doc = EXAMPLES.find((e) => e.id === 'flasher')!.build();
+    // Measured from the running circuit: how long each LED was last on.
+    const lit: Record<string, { on: number | null; length: number }> = { D1: { on: null, length: 0 }, D2: { on: null, length: 0 } };
+    const mini = mountMini($<HTMLCanvasElement>('hero-circuit'), doc, {
+      labels: ['C1', 'C2'],
+      each: (engine) => {
+        for (const id of ['D1', 'D2']) {
+          const on = engine.currents(id)[0] > 0.004, s = lit[id];
+          if (on && s.on === null) s.on = engine.time;
+          if (!on && s.on !== null) { if (s.on > 0.05) s.length = engine.time - s.on; s.on = null; }
         }
-        x.strokeStyle = color;
-        x.lineWidth = 3.4;
-        x.shadowColor = color;
-        x.shadowBlur = 12;
-        x.stroke();
-        x.shadowBlur = 0;
-      };
-      const draw = () => {
-        x.clearRect(0, 0, canvas.width, canvas.height);
-        x.strokeStyle = 'rgba(94,234,212,.10)';
-        x.lineWidth = 1;
-        for (let i = 0; i < canvas.width; i += 56) {
-          x.beginPath(); x.moveTo(i, 0); x.lineTo(i, canvas.height); x.stroke();
-        }
-        for (let i = 0; i < canvas.height; i += 56) {
-          x.beginPath(); x.moveTo(0, i); x.lineTo(canvas.width, i); x.stroke();
-        }
-        trace(130, 52, (p) => (Math.sin(p) > 0 ? 1 : -1), '#2dd4bf');
-        trace(310, 64, (p) => Math.sin(p * 0.55) * Math.cos(p * 0.21), '#f59e0b');
-        trace(490, 46, (p) => (Math.sin(p * 0.5 + 1.4) > 0.25 ? 1 : -1), '#a78bfa');
-        t += 0.035;
-        if (tEl) tEl.textContent = String(Math.round(t * 28.57) % 1000);
-      };
-      let visible = true;
-      new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }).observe(canvas);
-      const loop = () => { if (visible && !document.hidden) draw(); requestAnimationFrame(loop); };
-      // draw() itself schedules via loop; keep single rAF chain.
-      requestAnimationFrame(loop);
-    }
+      },
+    });
+    setInterval(() => {
+      if (lit.D1.length && lit.D2.length) $('hero-times').textContent = `Red stays on for ${lit.D1.length.toFixed(2)} s, green for ${lit.D2.length.toFixed(2)} s.`;
+    }, 200);
+    const knob = $<HTMLInputElement>('hero-knob');
+    const farads = () => Number((2.2e-6 * (47 / 2.2) ** (knob.valueAsNumber / 100)).toPrecision(2));
+    knob.addEventListener('input', () => { mini.set('C1', 'c', farads()); $('hero-c').textContent = formatSI(farads(), 'F'); });
+    const play = (on: boolean) => { mini.playing = on; $('hero-play').textContent = on ? 'Pause' : 'Run'; };
+    $('hero-play').addEventListener('click', () => play(!mini.playing));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) play(false);
+    (window as unknown as { __hero: unknown }).__hero = { mini, lit };
   </script>
 </BaseLayout>

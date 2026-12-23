@@ -92,7 +92,7 @@ for (const [path, name] of pages) {
 }
 // Home pillars/gallery
 await goto('/');
-check('home pillars', await evaluate(`!!document.querySelector('#pillars') && document.body.innerText.includes('Maker bench')`));
+check('home pillars', await evaluate(`!!document.querySelector('#pillars') && document.body.innerText.includes('Pick a bench')`));
 check('home examples gallery', await evaluate(`!!document.querySelector('#examples')`));
 // Learn Ohm demo
 await goto('/learn/');

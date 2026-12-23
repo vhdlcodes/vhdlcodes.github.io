@@ -167,8 +167,11 @@ await viewport(1440, 1100, false);
 
 /* ---------- Home ---------- */
 await goto('/');
-check('home', 'hero scope + pillars + catalog gallery', await evaluate(
-  `!!document.getElementById('scope') && !!document.getElementById('pillars') && document.querySelectorAll('#examples .card').length === 6`));
+check('home', 'live circuit, six benches, examples', await evaluate(
+  `!!document.getElementById('hero-circuit') && document.querySelectorAll('#pillars .hm-bench').length === 6 && document.querySelectorAll('#examples li').length === 8`));
+const heroRuns = await waitFor(`__hero.lit.D1.length > 0.2 && __hero.lit.D2.length > 0.2`, 15000);
+const heroTimes = await evaluate(`[__hero.lit.D1.length, __hero.lit.D2.length].join('|')`);
+check('home', 'the hero circuit flashes at the rate the maths gives', heroRuns && heroTimes.split('|').every((t) => Math.abs(t - 0.47 * Math.log((8.3 + 7) / 8.3)) < 0.03), heroTimes);
 check('home', 'gallery fed by catalog (antenna card)', await evaluate(
   `document.body.innerText.includes('2.4 GHz antenna')`));
 const theme1 = await evaluate(`document.documentElement.dataset.theme`);

@@ -1065,6 +1065,7 @@ const openShared = async () => {
 };
 void openShared();
 window.addEventListener('hashchange', () => { void openShared(); });
+if (location.hash === '#catalog-disclosure') $<HTMLDetailsElement>('catalog-disclosure').open = true;
 
 /* All examples: search and filters. Lab examples load in place. */
 const cards = [...document.querySelectorAll<HTMLElement>('.catalog-card')];
