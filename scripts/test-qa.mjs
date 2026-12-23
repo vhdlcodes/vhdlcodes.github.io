@@ -248,20 +248,29 @@ check('lab', 'engine pack loaded on Build (compile succeeded)', built);
 await sleep(2500);
 const cycles = await evaluate(`document.getElementById('stat-cycles').textContent`);
 check('lab', 'simulation cycles advance', Number(cycles.replace(/[^0-9]/g, '')) > 0, cycles);
-check('lab', 'waveform panel present with signals', await evaluate(
-  `!!document.getElementById('wave') && document.getElementById('wave-rows').children.length >= 0`));
+check('lab', 'waveform panel lists signals', await evaluate(
+  `!!document.getElementById('wave') && document.getElementById('wave-rows').querySelectorAll('.wave-rowhead').length >= 3`));
 await evaluate(`document.getElementById('btn-run').click()`); // pause
-await sleep(400);
-const pausedLabel = await evaluate(`document.getElementById('btn-run').textContent`);
-await evaluate(`document.getElementById('btn-step').click()`);
+await sleep(900);
+const held = await evaluate(`(async () => {
+  document.getElementById('step-size').value = '100';
+  const a = __bench.simTimeNs();
+  await new Promise(r => setTimeout(r, 400));
+  const b = __bench.simTimeNs();
+  document.getElementById('btn-step').click();
+  await new Promise(r => setTimeout(r, 900));
+  return [document.getElementById('btn-run').textContent, b - a, __bench.simTimeNs() - b].join('|');
+})()`);
+check('lab', 'pause holds time and one step is one clock', held === 'Run|0|100', held);
 await evaluate(`document.getElementById('btn-run').click()`); // resume
-check('lab', 'pause/step/resume controls respond', /run|resume|play/i.test(pausedLabel) || pausedLabel.length > 0, pausedLabel);
-// Terminal
-await evaluate(`document.getElementById('term-screen').click()`);
-await send('Input.insertText', { text: 'help\r' });
-await sleep(1200);
-const termText = await evaluate(`document.getElementById('term-screen').innerText`);
-check('lab', 'terminal responds to help', termText.length > 10, termText.slice(0, 160));
+// Terminal: the UART design echoes what is typed
+await evaluate(`document.querySelector('#examples .ex[data-id="uart-echo"]').click()`);
+await evaluate(`document.getElementById('btn-build').click()`);
+await waitFor(`__bench.realBuilt() && __bench.simTimeNs() > 100000`, 45000);
+await evaluate(`document.getElementById('term-input').focus()`);
+await send('Input.insertText', { text: 'hello' });
+const echoed = await waitFor(`__bench.terminalText().includes('hello')`, 15000);
+check('lab', 'terminal echo comes back from the design', echoed, await evaluate(`__bench.terminalText()`));
 // Board + engine selects, VGA mode
 const boardSwitch = await evaluate(`(() => {
   const sel = document.getElementById('board-select');
@@ -271,10 +280,11 @@ const boardSwitch = await evaluate(`(() => {
   return before + '|' + document.getElementById('board').innerHTML.length + '|' + sel.value;
 })()`);
 check('lab', 'board select re-renders board', boardSwitch.split('|')[1] !== '0', boardSwitch);
-await evaluate(`document.getElementById('vga-mode-bars').click()`);
-check('lab', 'VGA colour-bars mode toggles', await evaluate(
-  `document.getElementById('vga-mode-bars').getAttribute('aria-pressed') === 'true'`));
-await evaluate(`document.getElementById('vga-mode-console').click()`);
+await evaluate(`document.querySelector('#examples .ex[data-id="vga-bars"]').click()`);
+await evaluate(`document.getElementById('btn-build').click()`);
+await waitFor(`!!__bench.frame()`, 45000);
+const picture = await evaluate(`(() => { const f = __bench.frame(); return f && [f.width, f.height, f.at(0, 0), f.at(639, 479), f.at(100, 0)].join('|'); })()`);
+check('lab', 'monitor shows the picture the design makes', picture === '640|480|255,255,255|0,0,0|255,255,0', picture);
 // VHDL example
 await evaluate(`[...document.querySelectorAll('#examples .ex')].find(b => b.dataset.id === 'clock-divider').click()`);
 await sleep(500);
@@ -284,13 +294,14 @@ await evaluate(`document.getElementById('btn-build').click()`);
 await sleep(6000);
 const vhdlConsole = await evaluate(`document.getElementById('console').innerText`);
 check('lab', 'VHDL builds and simulates', !/error/i.test(vhdlConsole.split('\\n')[0]), vhdlConsole.slice(0, 200));
-// Demo roadmap honesty
-await evaluate(`[...document.querySelectorAll('#examples .ex')].find(b => b.dataset.id === 'pong').click()`);
-await sleep(700);
-check('lab', 'roadmap example honestly labelled', await evaluate(
-  `/planned|demo/i.test(document.body.innerText)`));
-await evaluate(`document.getElementById('btn-layout-reset').click()`);
-check('lab', 'layout reset responds', true);
+const panelState = await evaluate(`(() => {
+  const first = __panels.state().order.join();
+  __panels.move('board', 1);
+  const moved = __panels.state().order.join();
+  document.getElementById('btn-layout-reset').click();
+  return first !== moved && __panels.state().order.join() === first;
+})()`);
+check('lab', 'panels move and the layout resets', panelState);
 check('lab', 'no console errors during lab session', consoleErrors.length === 0, consoleErrors.join(' | '));
 
 /* ---------- Maker ---------- */

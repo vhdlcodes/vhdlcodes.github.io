@@ -1,7 +1,7 @@
 {
   "id": "audio-tone",
-  "title": "Audio tone generator",
-  "label": "Audio tone generator",
+  "title": "Tone generator",
+  "label": "Tone generator",
   "surface": "lab",
   "language": "verilog",
   "board": "Zybo",
@@ -12,11 +12,13 @@
     "pwm"
   ],
   "protocol": "I2S",
-  "description": "Roadmap example: tone generation to the speaker output. Demo placeholder, labelled.",
-  "expectedOutput": "Planned — demo logic only today.",
-  "engine": "demo",
+  "description": "A sine wave from a phase accumulator and a table, sent out as PWM. The switches choose one of four notes.",
+  "expectedOutput": "A 440 Hz sine in the waveform; SW changes the note.",
+  "engine": "real",
   "topModule": "tone_gen",
-  "files": [],
+  "files": [
+    "tone_gen.v"
+  ],
   "href": "/lab/?example=audio-tone",
   "order": 7
 }

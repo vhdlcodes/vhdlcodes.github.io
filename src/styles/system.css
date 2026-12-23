@@ -86,7 +86,7 @@ body.app footer.site,body.app #ai-toggle,body.app #ai-panel{display:none}
 .ai-primary{background:var(--teal)!important;color:#04211c!important;border-color:transparent!important;font-weight:600}
 .ai-tier-badge{font-family:var(--sans);border:0;padding:0;color:var(--faint);font-size:13px}
 @media(max-width:640px){#ai-toggle{height:30px;padding:0 8px;font-size:13px;margin:0}#ai-panel{bottom:auto}.nav nav>a[href="/learn/"]{display:flex}}
-@media(min-width:641px){body:has(.mk) .nav{max-width:1720px;padding:0 20px}body:has(.rf) :is(.nav,.foot){max-width:1480px;padding:0 20px}}
+@media(min-width:641px){body:has(:is(.mk,.lb)) :is(.nav,.foot){max-width:1720px;padding:0 20px}body:has(.rf) :is(.nav,.foot){max-width:1480px;padding:0 20px}}
 @media(max-width:640px){#ai-toggle span{display:none}.nav nav>a,.menu>summary{padding:7px 4px}.nav-actions .icon-btn{width:30px}.nav,body.app .nav{padding:0 8px 0 12px;gap:4px}.logo{font-size:15.5px}.menu>summary svg{display:none}#ai-toggle{border:0;padding:0 5px;height:34px}}
 
 .nav-actions .info-tip{display:none!important}

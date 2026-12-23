@@ -73,9 +73,9 @@ const check = (name, cond, extra = '') => {
 
 try {
   await cdp('Page.enable'); await cdp('Runtime.enable');
-  await waitFor(`document.getElementById('example-select')?.options.length > 5`, 'lab load');
+  await waitFor(`document.querySelectorAll('#examples .ex').length > 5 && !!window.__bench`, 'lab load');
   const text = (id) => ev(`document.getElementById('${id}').textContent`);
-  const pick = (id) => ev(`(()=>{const s=document.getElementById('example-select');s.value='${id}';s.dispatchEvent(new Event('change'));return true})()`);
+  const pick = (id) => ev(`(()=>{document.querySelector('#examples .ex[data-id="${id}"]').click();return true})()`);
   const type = (js) => ev(`(()=>{const e=document.getElementById('editor');e.value=(${js})(e.value);e.dispatchEvent(new Event('input'));return true})()`);
   const build = async (label) => {
     await ev(`document.getElementById('btn-build').click()`);
@@ -106,7 +106,7 @@ try {
   check('broken VHDL does not build', c3.includes('Build stopped') && !(await ev(`window.__bench.realBuilt()`)), c3);
   // 4. Edits survive a reload; the original can be restored
   await ev(`location.href='/lab/?example=clock-divider'`); await sleep(1500);
-  await waitFor(`document.getElementById('example-select')?.options.length > 5`, 'reload');
+  await waitFor(`document.querySelectorAll('#examples .ex').length > 5 && !!window.__bench`, 'reload');
   check('edits survive a reload', (await ev(`document.getElementById('editor').value`)).includes('"1010101010"'));
   await ev(`window.confirm=()=>true; window.prompt=(m,v)=>v; document.getElementById('btn-restore').click()`);
   check('original can be restored', (await ev(`document.getElementById('editor').value`)).includes('count(19 downto 10)'));

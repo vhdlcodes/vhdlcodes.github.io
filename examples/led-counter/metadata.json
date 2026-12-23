@@ -1,7 +1,7 @@
 {
   "id": "led-counter",
   "title": "LED counter",
-  "label": "LED counter · real sim",
+  "label": "LED counter",
   "surface": "lab",
   "language": "verilog",
   "board": "Zybo / DE1",
@@ -12,7 +12,7 @@
     "waveform"
   ],
   "protocol": null,
-  "description": "Binary counter XORed with slide switches; plot the count as an analog step in the waveform viewer.",
+  "description": "A binary counter shown on the LEDs. The switches flip its bits, and BTN1 pauses it.",
   "expectedOutput": "LD counts up in binary; SW flips the pattern; BTN1 pauses.",
   "engine": "real",
   "topModule": "led_counter",

@@ -11,11 +11,11 @@
  * no random squiggles: every trace connects two real endpoints.
  *
  * Interactive elements (ids/classes the Lab script drives):
- *   #led{i} (.pcb-led, toggles .on), #hex{i} (seven-seg digit text),
+ *   #led{i} (.pcb-led, toggles .on), #rgb{i} (--rgb), #hex{i} (seven
+ *   segments a..g, each toggles .on), #chip-state,
  *   [data-sw] slide switches (role=switch), [data-key] push buttons
- *   (momentary, .pressed while held), [data-port] connectors/headers
- *   (role=button, aria-pressed; .connected = instrument plugged in,
- *   shown with an emissive glow ring + LINK dot + lit label).
+ *   (momentary, .pressed while held), [data-port] the UART and video
+ *   connectors (.connected = the built design drives these pins).
  */
 
 import type { BoardDef } from './boards';
@@ -61,31 +61,16 @@ const CONN_W: Record<ConnectorType, number> = {
   sd: 104, microsd: 84, pcam: 92,
 };
 
-/** Which bench instrument a port plugs into. */
-function instrumentFor(c: Connector): string {
-  switch (c.type) {
-    case 'hdmi': case 'vga': return 'monitor';
-    case 'ethernet': return 'network';
-    case 'audio3': case 'jack': return c.label === 'RESET' ? 'reset' : 'speaker';
-    case 'sd': case 'microsd': return 'storage';
-    case 'pcam': return 'camera';
-    case 'ps2': return 'keyboard';
-    case 'barrel': return 'power';
-    case 'rs232': return 'terminal';
-    default: return /UART/.test(c.label) ? 'terminal' : 'usb';
-  }
+/** Connectors the simulation really drives; the others are artwork. */
+function liveSignal(c: Connector): 'uart' | 'vga' | null {
+  if (c.type === 'rs232' || /UART/.test(c.label)) return 'uart';
+  return c.type === 'vga' || (c.type === 'hdmi' && !/ IN$/.test(c.label)) ? 'vga' : null;
 }
-const INSTRUMENT_NAME: Record<string, string> = {
-  terminal: 'UART terminal', monitor: 'VGA/HDMI monitor', network: 'Ethernet network',
-  speaker: 'speaker', storage: 'SD storage', camera: 'camera', keyboard: 'PS/2 keyboard',
-  power: 'power supply', usb: 'USB host', reset: 'reset button', pmod: 'Pmod module',
-  gpio: 'GPIO header', analog: 'analog input',
-};
 
 const VISUALS: Record<string, PcbVisual> = {
   de1: {
     h: 730, accent: '#38c8ff', led: '#f87171',
-    title: 'DE1', subtitle: 'CYCLONE II STARTER BOARD', rev: 'REV 2.0 · VIRTUAL LAB',
+    title: 'DE1', subtitle: 'CYCLONE II STARTER BOARD', rev: 'REV 2.0',
     chip: { x: 330, y: 330, s: 190, pkg: 'bga' },
     connectors: [
       { type: 'usb-a', label: 'USB', x: 44 },
@@ -114,7 +99,7 @@ const VISUALS: Record<string, PcbVisual> = {
   },
   de1soc: {
     h: 730, accent: '#38c8ff', led: '#f87171',
-    title: 'DE1-SoC', subtitle: 'CYCLONE V SoC · ARM HPS', rev: 'REV F · VIRTUAL LAB',
+    title: 'DE1-SoC', subtitle: 'CYCLONE V SoC · ARM HPS', rev: 'REV F',
     chip: { x: 330, y: 330, s: 190, pkg: 'bga' },
     connectors: [
       { type: 'usb-a', label: 'USB HOST', x: 44 },
@@ -142,7 +127,7 @@ const VISUALS: Record<string, PcbVisual> = {
   },
   zybo20: {
     h: 690, accent: '#ffb02e', led: '#4ade80',
-    title: 'ZYBO Z7-20', subtitle: 'ZYNQ-7000 · ARM + FPGA', rev: 'REV B · VIRTUAL LAB',
+    title: 'ZYBO Z7-20', subtitle: 'ZYNQ-7000 · ARM + FPGA', rev: 'REV B',
     chip: { x: 360, y: 320, s: 190, pkg: 'bga' },
     connectors: [
       { type: 'barrel', label: '5V DC', x: 44 },
@@ -173,7 +158,7 @@ const VISUALS: Record<string, PcbVisual> = {
   },
   zybo10: {
     h: 690, accent: '#ffb02e', led: '#4ade80',
-    title: 'ZYBO Z7-10', subtitle: 'ZYNQ-7000 · ARM + FPGA', rev: 'REV B · VIRTUAL LAB',
+    title: 'ZYBO Z7-10', subtitle: 'ZYNQ-7000 · ARM + FPGA', rev: 'REV B',
     chip: { x: 360, y: 320, s: 190, pkg: 'bga' },
     connectors: [
       { type: 'barrel', label: '5V DC', x: 44 },
@@ -234,7 +219,7 @@ const VISUALS: Record<string, PcbVisual> = {
   },
   artya7: {
     h: 690, accent: '#ff5a5a', led: '#4ade80',
-    title: 'ARTY A7-100T', subtitle: 'ARTIX-7 · XC7A100T', rev: 'REV E · VIRTUAL LAB',
+    title: 'ARTY A7-100T', subtitle: 'ARTIX-7 · XC7A100T', rev: 'REV E',
     chip: { x: 400, y: 320, s: 190, pkg: 'bga' },
     connectors: [
       { type: 'barrel', label: '7–15V DC', x: 44 },
@@ -261,7 +246,7 @@ const VISUALS: Record<string, PcbVisual> = {
   },
   icebreaker: {
     h: 610, accent: '#14e0c8', led: '#4ade80',
-    title: 'iCEBreaker', subtitle: 'iCE40 UP5K · OPEN HARDWARE', rev: 'V1.0E · VIRTUAL LAB',
+    title: 'iCEBreaker', subtitle: 'iCE40 UP5K · OPEN HARDWARE', rev: 'V1.0E',
     chip: { x: 420, y: 300, s: 158, pkg: 'qfp' },
     connectors: [
       { type: 'usb-c', label: 'USB-C UART', x: 44 },
@@ -283,7 +268,7 @@ const VISUALS: Record<string, PcbVisual> = {
   },
   ulx3s: {
     h: 670, accent: '#a3e635', led: '#a3e635',
-    title: 'ULX3S', subtitle: 'ECP5 · OPEN HARDWARE', rev: 'V3.1 · VIRTUAL LAB',
+    title: 'ULX3S', subtitle: 'ECP5 · OPEN HARDWARE', rev: 'V3.1',
     chip: { x: 390, y: 320, s: 182, pkg: 'bga' },
     connectors: [
       { type: 'usb-c', label: 'USB-C OTG', x: 44 },
@@ -524,7 +509,7 @@ function passives(board: BoardDef, v: PcbVisual): string {
   return out;
 }
 
-function mainChip(board: BoardDef, v: PcbVisual): string {
+function mainChip(board: BoardDef, v: PcbVisual, interactive: boolean): string {
   const { x, y, s, pkg } = v.chip;
   const x0 = x - s / 2, y0 = y - s / 2;
   let pins = '';
@@ -549,9 +534,9 @@ function mainChip(board: BoardDef, v: PcbVisual): string {
     <rect x="${x0}" y="${y0}" width="${s}" height="${s}" rx="10" fill="url(#pcb-chipgrad)" stroke="#4a5058" stroke-width="1.4"/>
     <rect x="${x0 + 10}" y="${y0 + 10}" width="${s - 20}" height="${s - 20}" rx="7" fill="none" stroke="rgba(184,188,194,.28)"/>
     <circle cx="${x0 + 22}" cy="${y0 + 22}" r="5" fill="none" stroke="#9aa0a8" stroke-width="1.6"/>
-    <text x="${x}" y="${y - 16}" text-anchor="middle" class="pcb-chip-name" ${board.chip.length > 9 ? 'font-size="19"' : ''}>${esc(board.chip)}</text>
+    <text x="${x}" y="${y - 16}" text-anchor="middle" class="pcb-chip-name" ${board.chip.length > 9 ? 'style="font-size:19px"' : ''}>${esc(board.chip)}</text>
     <text x="${x}" y="${y + 8}" text-anchor="middle" class="pcb-chip-sub">${esc(board.chipSub.toUpperCase())}</text>
-    <text x="${x}" y="${y + 34}" text-anchor="middle" class="pcb-chip-sub pcb-running" fill="${v.accent}">● RUNNING</text>
+    ${interactive ? `<text id="chip-state" x="${x}" y="${y + 36}" text-anchor="middle" class="pcb-chip-state">Not built</text>` : ''}
     <text x="${x}" y="${y0 + s - 16}" text-anchor="middle" class="pcb-chip-sub" opacity=".6">vhdlcodes lab</text>
   </g>`;
 }
@@ -620,26 +605,19 @@ function connectorBody(c: Connector): string {
   }
 }
 
-function portAttrs(id: string, label: string, instrument: string, interactive: boolean, connected: boolean): string {
-  const name = `${label} port — ${INSTRUMENT_NAME[instrument] ?? instrument}`;
-  return `class="pcb-port${connected ? ' connected' : ''}" data-port="${id}" data-port-label="${esc(label)}" data-instrument="${instrument}"${interactive ? ` tabindex="0" role="button" aria-pressed="${connected}" aria-label="${esc(name)}. Activate to connect or disconnect."` : ''}`;
-}
-
 function connector(c: Connector, index: number, interactive: boolean): string {
   const w = CONN_W[c.type];
-  const instrument = instrumentFor(c);
-  const connected = instrument === 'terminal' || (instrument === 'monitor' && !/ IN$/.test(c.label));
+  const live = liveSignal(c);
   const cx = c.x + w / 2;
-  return `<g ${portAttrs(`${slug(c.label)}-${index}`, c.label, instrument, interactive, connected)}>
-    <title>${esc(c.label)} — ${esc(INSTRUMENT_NAME[instrument])} (click to connect/disconnect)</title>
-    <rect class="port-ring" x="${c.x - 7}" y="7" width="${w + 14}" height="64" rx="12"/>
+  const where = live === 'uart' ? 'terminal' : 'monitor';
+  return `<g ${live ? `class="pcb-port" data-port="${live}" id="port-${slug(c.label)}-${index}"${interactive ? ` tabindex="0" role="button" aria-label="${esc(c.label)}: go to the ${where}"` : ''}` : ''}>
+    ${live && interactive ? `<title>${esc(c.label)}: go to the ${where}</title><rect class="port-ring" x="${c.x - 7}" y="7" width="${w + 14}" height="64" rx="12"/>` : ''}
     ${connectorBody(c)}
-    <circle class="port-dot" cx="${c.x + w + 2}" cy="12" r="5"/>
     <text x="${cx}" y="88" text-anchor="middle" class="pcb-silk-sm port-label" fill="${SILK_DIM}">${esc(c.label)}</text>
   </g>`;
 }
 
-function header(h: Header, index: number, interactive: boolean): string {
+function header(h: Header): string {
   const hb = headerBox(h);
   let pins = '';
   for (let rI = 0; rI < h.rows; rI++) {
@@ -649,13 +627,9 @@ function header(h: Header, index: number, interactive: boolean): string {
       pins += `<rect x="${px - 5}" y="${py - 5}" width="10" height="10" rx="2" fill="#101215" stroke="rgba(233,231,223,.2)"/><rect x="${px - 2}" y="${py - 2}" width="4" height="4" fill="${COPPER}"/>`;
     }
   }
-  const instrument = /XADC/.test(h.label) ? 'analog' : /PMOD|^J[A-E]$/.test(h.label) ? 'pmod' : 'gpio';
   const labelX = h.vertical ? h.x + hb.w / 2 : h.x + 2;
-  return `<g ${portAttrs(`${slug(h.label)}-${index}`, h.label, instrument, interactive, false)}>
-    <title>${esc(h.label)} — ${esc(INSTRUMENT_NAME[instrument])} (click to connect/disconnect)</title>
-    <rect class="port-ring" x="${hb.x - 6}" y="${hb.y - 6}" width="${hb.w + 12}" height="${hb.h + 12}" rx="10"/>
+  return `<g>
     <rect x="${hb.x}" y="${hb.y}" width="${hb.w}" height="${hb.h}" rx="5" fill="rgba(0,0,0,.45)" stroke="rgba(233,231,223,.22)"/>${pins}
-    <circle class="port-dot" cx="${hb.x + hb.w + 1}" cy="${hb.y - 1}" r="5"/>
     <text x="${labelX}" y="${h.y - 10}" ${h.vertical ? 'text-anchor="middle"' : ''} class="pcb-silk-sm port-label" fill="${SILK_DIM}">${esc(h.label)}</text>
   </g>`;
 }
@@ -670,6 +644,11 @@ function esp32(x: number, y: number): string {
     <text x="${x + 52}" y="${y + 112}" text-anchor="middle" class="pcb-silk-sm" fill="${SILK_DIM}">WIFI · BT</text></g>`;
 }
 
+/** Segments a..g in a 28 x 52 box. */
+const SEGMENTS = [
+  'M4 0h20l-4 5h-12z', 'M28 3v21l-5 -4v-13z', 'M28 28v21l-5 -4v-13z', 'M4 52h20l-4 -5h-12z',
+  'M0 28v21l5 -4v-13z', 'M0 3v21l5 -4v-13z', 'M5 26l3 -3h12l3 3l-3 3h-12z',
+];
 function sevenSeg(board: BoardDef, v: PcbVisual, interactive: boolean): string {
   if (!board.sevenSegDigits) return '';
   const dw = board.sevenSegDigits > 4 ? 46 : 56, gap = board.sevenSegDigits > 4 ? 8 : 10;
@@ -680,7 +659,7 @@ function sevenSeg(board: BoardDef, v: PcbVisual, interactive: boolean): string {
     const idx = board.sevenSegDigits - 1 - i;
     const dx = x + 14 + i * (dw + gap);
     digits += `<rect x="${dx}" y="${y + 12}" width="${dw}" height="76" rx="8" fill="#120608" stroke="rgba(248,113,113,.35)"/>
-      <text ${interactive ? `id="hex${idx}"` : ''} x="${dx + dw / 2}" y="${y + 70}" text-anchor="middle" class="pcb-hex-digit${idx > 1 ? ' off' : ''}">${idx > 1 ? '8' : '0'}</text>
+      <g ${interactive ? `id="hex${idx}"` : ''} class="pcb-digit" transform="translate(${dx + dw / 2 - 14} ${y + 24}) skewX(-5)">${SEGMENTS.map((d) => `<path d="${d}"/>`).join('')}</g>
       <text x="${dx + dw / 2}" y="${y + 106}" text-anchor="middle" class="pcb-silk-sm" fill="${SILK_DIM}">HEX${idx}</text>`;
   }
   return `<g><rect x="${x}" y="${y}" width="${totalW}" height="100" rx="10" fill="#0a0b0d" stroke="rgba(233,231,223,.2)"/>${digits}</g>`;
@@ -702,9 +681,9 @@ function ledRow(board: BoardDef, v: PcbVisual, interactive: boolean): string {
   for (let i = 0; i < board.rgbLeds; i++) {
     const x = rgbStart + i * 56;
     const y = v.rows.ledY;
-    out += `<g class="pcb-rgb">
+    out += `<g ${interactive ? `id="rgb${i}"` : ''} class="pcb-rgb">
       <rect x="${x - 15}" y="${y - 15}" width="30" height="30" rx="7" fill="#e8e6df" stroke="rgba(233,231,223,.4)"/>
-      <rect class="rgb-lens" x="${x - 10}" y="${y - 10}" width="20" height="20" rx="5" fill="url(#pcb-rgbgrad)"/>
+      <rect class="rgb-lens" x="${x - 10}" y="${y - 10}" width="20" height="20" rx="5"/>
       <text x="${x}" y="${y + 32}" text-anchor="middle" class="pcb-silk-sm" fill="${SILK_DIM}">RGB${board.rgbLeds > 1 ? i : ''}</text></g>`;
   }
   return out;
@@ -719,7 +698,7 @@ function switchRow(board: BoardDef, v: PcbVisual, interactive: boolean): string 
     const x = v.rows.swX + pos * spacing;
     const y = v.rows.swY;
     out += `<g class="pcb-sw" data-sw="${i}" ${interactive ? `tabindex="0" role="switch" aria-checked="false" aria-label="Slide switch SW${i}"` : ''}>
-      <title>SW${i} — slide switch</title>
+      <title>SW${i} slide switch</title>
       <rect class="sw-body" x="${x - 16}" y="${y}" width="32" height="58" rx="8" fill="#101215" stroke="#4a5058"/>
       <rect x="${x - 10}" y="${y + 6}" width="20" height="46" rx="5" fill="#050607"/>
       <rect class="sw-act" x="${x - 11}" y="${y + 30}" width="22" height="22" rx="5"/>
@@ -729,13 +708,13 @@ function switchRow(board: BoardDef, v: PcbVisual, interactive: boolean): string 
 }
 
 function keyRow(board: BoardDef, v: PcbVisual, interactive: boolean): string {
-  let out = `<text x="${v.rows.keyX - 14}" y="${v.rows.keyY - 16}" class="pcb-silk-sm" fill="${SILK_DIM}">${board.keyPrefix}[${board.keys - 1}:0] · MOMENTARY</text>`;
+  let out = `<text x="${v.rows.keyX - 14}" y="${v.rows.keyY - 16}" class="pcb-silk-sm" fill="${SILK_DIM}">${board.keyPrefix}[${board.keys - 1}:0]</text>`;
   for (let i = board.keys - 1; i >= 0; i--) {
     const pos = board.keys - 1 - i;
     const x = v.rows.keyX + pos * 64;
     const y = v.rows.keyY;
     out += `<g class="pcb-key" data-key="${i}" ${interactive ? `tabindex="0" role="button" aria-pressed="false" aria-label="Push button ${board.keyPrefix}${i} (momentary)"` : ''}>
-      <title>${board.keyPrefix}${i} — momentary push button</title>
+      <title>${board.keyPrefix}${i} push button, on while you hold it</title>
       <rect class="key-body" x="${x - 22}" y="${y + 4}" width="44" height="44" rx="9" fill="#14161a" stroke="#4a5058"/>
       <circle class="key-cap" cx="${x}" cy="${y + 26}" r="14" fill="#2b2f36" stroke="${v.accent}" stroke-width="1.6"/>
       <circle class="key-glint" cx="${x - 4}" cy="${y + 21}" r="4.5" fill="rgba(255,255,255,.4)"/>
@@ -754,7 +733,7 @@ export function renderBoardPcb(board: BoardDef, opts: { interactive?: boolean } 
     .map(([x, y]) => `<g><circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${SILK_DIM}"/><circle cx="${x}" cy="${y}" r="3" fill="${COPPER}"/></g>`)
     .join('');
 
-  return `<svg class="pcb-svg" viewBox="0 0 ${W} ${v.h}" role="img" aria-label="${esc(board.name)} printed circuit board with interactive switches, push buttons, LEDs, and connectable ports">
+  return `<svg class="pcb-svg" viewBox="0 0 ${W} ${v.h}" role="img" aria-label="${esc(board.name)} printed circuit board with interactive switches, push buttons and LEDs">
   <defs>
     <linearGradient id="pcb-sub" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="${SUB1}"/><stop offset=".55" stop-color="${SUB2}"/><stop offset="1" stop-color="${SUB1}"/>
@@ -764,9 +743,6 @@ export function renderBoardPcb(board: BoardDef, opts: { interactive?: boolean } 
     </linearGradient>
     <linearGradient id="pcb-metal" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#cfd3d9"/><stop offset=".45" stop-color="#878d96"/><stop offset=".55" stop-color="#b8bcc2"/><stop offset="1" stop-color="#6e747d"/>
-    </linearGradient>
-    <linearGradient id="pcb-rgbgrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f43f5e"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#38bdf8"/>
     </linearGradient>
     <pattern id="pcb-pour" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <line x1="0" y1="0" x2="0" y2="22" stroke="${TRACE}" stroke-width="3" opacity=".05"/>
@@ -780,20 +756,20 @@ export function renderBoardPcb(board: BoardDef, opts: { interactive?: boolean } 
   </g>
   ${holes}${fiducials}
   ${v.connectors.map((c, i) => connector(c, i, interactive)).join('')}
-  ${v.headers.map((h, i) => header(h, i, interactive)).join('')}
+  ${v.headers.map(header).join('')}
   ${v.mem.map((m) => memChip(m)).join('')}
   ${v.esp32 ? esp32(v.esp32.x, v.esp32.y) : ''}
   ${v.lcdFpc ? `<g><text x="${v.lcdFpc.x}" y="${v.lcdFpc.y - 10}" class="pcb-silk-sm" fill="${SILK_DIM}">${esc(v.lcdFpc.label)}</text><rect x="${v.lcdFpc.x}" y="${v.lcdFpc.y}" width="150" height="34" rx="5" fill="#d8d5cc" stroke="#8a877c"/><rect x="${v.lcdFpc.x + 8}" y="${v.lcdFpc.y + 8}" width="134" height="18" fill="#23262b"/>${Array.from({ length: 20 }, (_, i) => `<rect x="${v.lcdFpc!.x + 14 + i * 6.4}" y="${v.lcdFpc!.y + 10}" width="2.6" height="14" fill="${COPPER}"/>`).join('')}</g>` : ''}
   ${passives(board, v)}
-  <text x="44" y="130" class="pcb-title" ${v.title.length > 12 ? 'font-size="26"' : ''} fill="${SILK}">${esc(v.title)}</text>
+  <text x="44" y="130" class="pcb-title" ${v.title.length > 12 ? 'style="font-size:26px"' : ''} fill="${SILK}">${esc(v.title)}</text>
   <text x="44" y="154" class="pcb-subtitle" fill="${SILK_DIM}">${esc(v.subtitle)}</text>
   <text x="44" y="176" class="pcb-silk-sm" fill="${v.accent}">${esc(v.rev)}</text>
-  ${mainChip(board, v)}
+  ${mainChip(board, v, interactive)}
   ${sevenSeg(board, v, interactive)}
   ${v.notes.map((n) => `<text x="${n.x}" y="${n.y}" class="pcb-silk-sm" fill="${SILK_DIM}">${esc(n.text)}</text>`).join('')}
   ${ledRow(board, v, interactive)}
   ${switchRow(board, v, interactive)}
   ${keyRow(board, v, interactive)}
-  <text x="${W - 72}" y="${v.h - 20}" text-anchor="end" class="pcb-silk-sm" fill="${SILK_DIM}">vhdlcodes · virtual lab · emulation</text>
+  <text x="${W - 72}" y="${v.h - 20}" text-anchor="end" class="pcb-silk-sm" fill="${SILK_DIM}">vhdlcodes virtual lab</text>
 </svg>`;
 }

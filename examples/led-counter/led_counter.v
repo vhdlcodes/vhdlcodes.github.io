@@ -1,13 +1,11 @@
-// LED counter — real simulation.
-// Press Build, then Run: LD counts up in binary, XORed with the
-// slide switches. Flip SW and watch the pattern change; hold BTN1
-// to pause the count. The counter is in the waveform viewer —
-// plot it as analog step and watch the ramp.
+// LED counter: the LEDs count up in binary.
+// Press Build. Flip a switch to invert its LED, or hold BTN1 to pause.
+// "count" in the waveform is the full counter; the LEDs show bits 14-17.
 module led_counter (
-  input  wire       clk,        // 10 MHz bench clock (scaled)
+  input  wire       clk,        // 10 MHz
   input  wire [3:0] SW,         // slide switches
-  input  wire [3:0] BTN,        // push buttons (BTN0 = board reset)
-  output wire [3:0] LD          // discrete LEDs
+  input  wire [3:0] BTN,        // push buttons
+  output wire [3:0] LD          // LEDs
 );
   reg [23:0] count = 24'd0;
 

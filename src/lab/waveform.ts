@@ -1,38 +1,21 @@
 /**
- * Surfer-class waveform viewer for the HDL Lab.
+ * Waveform viewer for the HDL Lab.
  *
- * Data model (engine-ready): a signal is a hierarchical path + width +
- * a list of transitions { timeNs, value }, value being a packed number
- * or 'x' / 'z'. That is exactly what a VCD/FST reader or the WASM
- * engine (Lab v1) will produce; the demo source below materialises
- * transitions analytically from the scaled demo timebase so the viewer
- * UI is identical when the real engine lands.
- *
- * Demo timebase: the bench clock is scaled for viewing (see panel
- * note). Waveform time advances 2 ns per demo cycle; CLOCK_50 is drawn
- * divided so it is visible at bench zoom, like a scope trigger view.
+ * A signal is a hierarchical path, a width and an exact record of its
+ * changes (trace.ts). Everything drawn comes from the simulator. Where a
+ * signal changes faster than the screen can show, it is drawn as a solid
+ * band, never as a sampled and therefore false wave.
  */
+import { indexAt, X, Z, type Trace } from './trace.js';
 
 export type LogicState = number | 'x' | 'z';
 export type RenderMode = 'digital' | 'analog';
 export type Radix = 'bin' | 'hex' | 'dec' | 'signed';
 
-export interface WaveTransition {
-  timeNs: number;
-  value: LogicState;
-}
-
-export interface WaveContext {
-  sw: number;
-  key: number;
-  led: number;
-  cycles: number;
-}
-
-/** One signal in the hierarchy, as an engine/VCD reader would report it. */
+/** One signal in the hierarchy, as the simulator reports it. */
 export interface WaveSignalDef {
   id: string;
-  /** Full hierarchical path, e.g. top.u_counter.count[25:0] */
+  /** Full hierarchical path, e.g. top.u_counter.count */
   path: string;
   name: string;
   group: string;
@@ -40,81 +23,42 @@ export interface WaveSignalDef {
   color: string;
   defaultMode: RenderMode;
   defaultRadix: Radix;
-  /** Demo source: value at waveform time t (ns, scaled timebase). */
-  valueAt?: (tNs: number, ctx: WaveContext) => LogicState;
-  /** Real-engine source: recorded transitions from the simulator. */
-  transitions?: WaveTransition[];
+  trace: Trace;
 }
 
-/** Value of a signal at time t, from transitions or the demo source. */
-export function valueOf(def: WaveSignalDef, tNs: number, ctx: WaveContext): LogicState {
-  if (def.transitions) {
-    const tr = def.transitions;
-    if (!tr.length) return 'x';
-    let lo = 0, hi = tr.length - 1, ans = 0;
-    if (tNs < tr[0].timeNs) return tr[0].value;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (tr[mid].timeNs <= tNs) { ans = mid; lo = mid + 1; } else hi = mid - 1;
-    }
-    return tr[ans].value;
-  }
-  return def.valueAt ? def.valueAt(tNs, ctx) : 'x';
+const state = (v: number): LogicState => (v === X ? 'x' : v === Z ? 'z' : v);
+
+/** Value of a signal at time t, or undefined before the record begins. */
+export function valueOf(def: { trace: Trace }, tNs: number): LogicState | undefined {
+  const i = indexAt(def.trace, tNs);
+  return i < 0 ? undefined : state(def.trace.v[i]);
 }
 
-/** Materialise transitions for a window — the shape the WASM engine
- *  will stream. Sampling step adapts to the window so bus segments and
- *  X/Z intervals survive at any zoom. */
-export function materializeTransitions(
-  def: WaveSignalDef,
-  t0: number,
-  t1: number,
-  ctx: WaveContext,
-  maxPoints = 900,
-): WaveTransition[] {
-  if (def.transitions) {
-    const out: WaveTransition[] = [{ timeNs: t0, value: valueOf(def, t0, ctx) }];
-    for (const tr of def.transitions) {
-      if (tr.timeNs <= t0) continue;
-      if (tr.timeNs > t1) break;
-      if (out[out.length - 1].value !== tr.value) out.push(tr);
-    }
-    return out;
-  }
-  const span = Math.max(1, t1 - t0);
-  const step = Math.max(1, span / maxPoints);
-  const out: WaveTransition[] = [];
-  let prev: LogicState | undefined;
-  for (let t = t0; t <= t1; t += step) {
-    const v = valueOf(def, t, ctx);
-    if (v !== prev) {
-      out.push({ timeNs: t, value: v });
-      prev = v;
-    }
-  }
-  if (!out.length) out.push({ timeNs: t0, value: valueOf(def, t0, ctx) });
-  return out;
-}
-
-export function formatValue(v: LogicState, width: number, radix: Radix): string {
+export function formatValue(v: LogicState | undefined, width: number, radix: Radix): string {
+  if (v === undefined) return '–';
   if (v === 'x') return 'x';
   if (v === 'z') return 'z';
-  const mask = width >= 31 ? 0xffffffff : (1 << width) - 1;
-  const u = (v & mask) >>> 0;
   switch (radix) {
     case 'bin':
-      return width > 1 ? `0b${u.toString(2).padStart(width, '0')}` : String(u);
-    case 'hex':
-      return `0x${u.toString(16).toUpperCase().padStart(Math.ceil(width / 4), '0')}`;
-    case 'signed': {
-      const sign = 1 << (width - 1);
-      return String(u & sign ? u - (1 << width) : u);
+      return width > 1 ? `0b${v.toString(2).padStart(width, '0')}` : String(v);
+    case 'hex': {
+      const digits = v.toString(16).toUpperCase().padStart(Math.ceil(width / 4), '0');
+      // Beyond 53 bits only the leading digits are known.
+      return v > Number.MAX_SAFE_INTEGER ? `0x${digits.slice(0, 12)}…` : `0x${digits}`;
     }
+    case 'signed':
+      return String(signed(v, width, radix));
     default:
-      return String(u);
+      return String(v);
   }
 }
 
+/** Time to the nanosecond, for measurements. */
+export function formatExact(ns: number): string {
+  const n = Math.round(ns), a = Math.abs(n);
+  const f = (v: number, d: number) => v.toFixed(d).replace(/\.?0+$/, '');
+  return a < 1000 ? `${n} ns` : a < 1_000_000 ? `${f(n / 1000, 3)} µs` : `${f(n / 1_000_000, 6)} ms`;
+}
 export function formatTime(ns: number): string {
   const a = Math.abs(ns);
   if (a < 1000) return `${Math.round(ns)} ns`;
@@ -126,189 +70,7 @@ function trim(n: number): string {
   return n.toFixed(Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2).replace(/\.0+$/, '');
 }
 
-/* ------------------------------------------------------------------ */
-/* Demo signal catalog (per example, hierarchical)                     */
-/* ------------------------------------------------------------------ */
-
-const C = {
-  teal: '#14e0c8', amber: '#ffb02e', violet: '#9d6bff', sky: '#2fb9ff',
-  green: '#5eeaa0', rose: '#ff8fa3', orange: '#ff9e57', cyan: '#4fc3ff',
-};
-
-/** cycles at waveform time t (2 ns per demo cycle). */
-const cyc = (t: number) => Math.floor(t / 2);
-const bit = (t: number, n: number) => (cyc(t) >> n) & 1;
-const square = (t: number, periodNs: number, duty = 0.5, phase = 0) =>
-  ((t / periodNs + phase) % 1 + 1) % 1 < duty ? 1 : 0;
-
-export interface BoardWaveInfo {
-  switches: number;
-  leds: number;
-  ledPrefix: string;
-  keyPrefix: string;
-  sevenSegDigits: number;
-}
-
-export function buildSignalCatalog(
-  exampleId: string,
-  topModule: string,
-  board: BoardWaveInfo,
-): WaveSignalDef[] {
-  const top = topModule || 'top';
-  const swW = Math.max(4, board.switches);
-  const ledW = Math.max(4, board.leds);
-  const defs: WaveSignalDef[] = [];
-  const add = (d: WaveSignalDef) => defs.push(d);
-
-  // --- top-level ports -------------------------------------------------
-  add({ id: 'clk', path: `${top}.CLOCK_50`, name: 'CLOCK_50', group: top, width: 1,
-    color: C.teal, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => square(t, 2000) });
-  add({ id: 'sw', path: `${top}.SW[${swW - 1}:0]`, name: `SW[${swW - 1}:0]`, group: top, width: swW,
-    color: C.sky, defaultMode: 'digital', defaultRadix: 'hex',
-    valueAt: (_t, ctx) => ctx.sw & ((1 << swW) - 1) });
-  add({ id: 'key', path: `${top}.${board.keyPrefix}[3:0]`, name: `${board.keyPrefix}[3:0]`, group: top, width: 4,
-    color: C.rose, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (_t, ctx) => ctx.key & 0xf });
-  add({ id: 'led', path: `${top}.${board.ledPrefix}[${ledW - 1}:0]`, name: `${board.ledPrefix}[${ledW - 1}:0]`, group: top, width: ledW,
-    color: C.violet, defaultMode: 'digital', defaultRadix: 'hex',
-    valueAt: (t, ctx) => (ctx.led ^ (cyc(t) >> 16)) & ((1 << ledW) - 1) });
-  if (board.sevenSegDigits > 0) {
-    add({ id: 'hex0', path: `${top}.HEX0[6:0]`, name: 'HEX0[6:0]', group: top, width: 7,
-      color: C.orange, defaultMode: 'digital', defaultRadix: 'hex',
-      valueAt: (t) => [0x40, 0x79, 0x24, 0x30, 0x19, 0x12, 0x02, 0x78, 0x00, 0x10][
-        Math.floor(cyc(t) / 65536) % 10] });
-  }
-
-  // --- counter block: the analog-step showcase -------------------------
-  const cg = `${top}.u_counter`;
-  add({ id: 'count', path: `${cg}.count[25:0]`, name: 'count[25:0]', group: cg, width: 26,
-    color: C.amber, defaultMode: 'analog', defaultRadix: 'dec',
-    valueAt: (t) => cyc(t) & 0x3ffffff });
-  add({ id: 'count_hi', path: `${cg}.count[25:16]`, name: 'count[25:16]', group: cg, width: 10,
-    color: C.orange, defaultMode: 'analog', defaultRadix: 'dec',
-    valueAt: (t) => (cyc(t) >> 16) & 0x3ff });
-  add({ id: 'count25', path: `${cg}.count[25]`, name: 'count[25]', group: cg, width: 1,
-    color: C.amber, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => bit(t, 25) });
-  add({ id: 'tick', path: `${cg}.tick_1hz`, name: 'tick_1hz', group: cg, width: 1,
-    color: C.green, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => square(t, 262144, 0.02) });
-  add({ id: 'fsm', path: `${cg}.state[2:0]`, name: 'state[2:0] (FSM)', group: cg, width: 3,
-    color: C.violet, defaultMode: 'analog', defaultRadix: 'dec',
-    valueAt: (t) => Math.floor(cyc(t) / 8192) % 5 });
-
-  // --- UART -------------------------------------------------------------
-  const ug = `${top}.u_uart`;
-  const uartByte = (t: number) => {
-    // 115200 baud scaled: 1 bit = 4000 waveform-ns; frame = idle,start,8 data,stop
-    const bits = [1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1]; // 'H' = 0x48 LSB first
-    return bits[Math.floor(t / 4000) % bits.length];
-  };
-  add({ id: 'uart_tx', path: `${ug}.tx`, name: 'tx', group: ug, width: 1,
-    color: C.amber, defaultMode: 'digital', defaultRadix: 'bin', valueAt: uartByte });
-  add({ id: 'uart_rx', path: `${ug}.rx`, name: 'rx', group: ug, width: 1,
-    color: C.sky, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => uartByte(t + 28000) });
-  add({ id: 'uart_data', path: `${ug}.tx_data[7:0]`, name: 'tx_data[7:0]', group: ug, width: 8,
-    color: C.orange, defaultMode: 'digital', defaultRadix: 'hex',
-    valueAt: (t) => [0x48, 0x45, 0x4c, 0x4c, 0x4f][Math.floor(t / 56000) % 5] });
-  add({ id: 'uart_busy', path: `${ug}.busy`, name: 'busy', group: ug, width: 1,
-    color: C.rose, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => square(t, 56000, 0.72) });
-
-  // --- VGA timing --------------------------------------------------------
-  const vg = `${top}.u_vga`;
-  add({ id: 'hcount', path: `${vg}.hcount[9:0]`, name: 'hcount[9:0]', group: vg, width: 10,
-    color: C.cyan, defaultMode: 'analog', defaultRadix: 'dec',
-    valueAt: (t) => Math.floor(cyc(t) / 8) % 800 });
-  add({ id: 'vcount', path: `${vg}.vcount[9:0]`, name: 'vcount[9:0]', group: vg, width: 10,
-    color: C.sky, defaultMode: 'analog', defaultRadix: 'dec',
-    valueAt: (t) => Math.floor(cyc(t) / 6400) % 525 });
-  add({ id: 'vga_hs', path: `${vg}.hsync`, name: 'hsync', group: vg, width: 1,
-    color: C.teal, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => (Math.floor(cyc(t) / 8) % 800) >= 656 && (Math.floor(cyc(t) / 8) % 800) < 752 ? 0 : 1 });
-  add({ id: 'vga_vs', path: `${vg}.vsync`, name: 'vsync', group: vg, width: 1,
-    color: C.violet, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => { const v = Math.floor(cyc(t) / 6400) % 525; return v >= 490 && v < 492 ? 0 : 1; } });
-  add({ id: 'vga_rgb', path: `${vg}.rgb[11:0]`, name: 'rgb[11:0]', group: vg, width: 12,
-    color: C.green, defaultMode: 'digital', defaultRadix: 'hex',
-    valueAt: (t) => [0xccc, 0xcc0, 0x0cc, 0x0c0, 0xc0c, 0xc00, 0x00c, 0x222][
-      Math.floor((Math.floor(cyc(t) / 8) % 800) / 100) % 8] });
-
-  // --- memory bus with X/Z ------------------------------------------------
-  const mg = `${top}.u_mem`;
-  add({ id: 'mem_addr', path: `${mg}.addr[15:0]`, name: 'addr[15:0]', group: mg, width: 16,
-    color: C.cyan, defaultMode: 'analog', defaultRadix: 'hex',
-    valueAt: (t) => (Math.floor(cyc(t) / 2048) * 4) & 0xffff });
-  add({ id: 'mem_data', path: `${mg}.data[15:0]`, name: 'data[15:0]', group: mg, width: 16,
-    color: C.orange, defaultMode: 'digital', defaultRadix: 'hex',
-    valueAt: (t) => {
-      const phase = Math.floor(cyc(t) / 16384) % 8;
-      if (phase === 6) return 'z';
-      if (phase === 7) return 'x';
-      return (0xdead ^ (Math.floor(cyc(t) / 16384) * 0x111)) & 0xffff;
-    } });
-  add({ id: 'mem_we', path: `${mg}.we_n`, name: 'we_n', group: mg, width: 1,
-    color: C.rose, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => square(t, 65536, 0.8) });
-
-  // --- audio / sensors: true analog values --------------------------------
-  const ag = `${top}.u_audio`;
-  add({ id: 'aud_sample', path: `${ag}.sample[15:0]`, name: 'sample[15:0]', group: ag, width: 16,
-    color: C.green, defaultMode: 'analog', defaultRadix: 'signed',
-    valueAt: (t) => Math.round(24000 * Math.sin(t / 9000)) & 0xffff });
-  add({ id: 'aud_bclk', path: `${ag}.bclk`, name: 'bclk', group: ag, width: 1,
-    color: C.teal, defaultMode: 'digital', defaultRadix: 'bin',
-    valueAt: (t) => square(t, 3000) });
-  add({ id: 'temp', path: `${top}.u_sensor.temp[7:0]`, name: 'temp[7:0]', group: `${top}.u_sensor`, width: 8,
-    color: C.rose, defaultMode: 'analog', defaultRadix: 'dec',
-    valueAt: (t) => Math.round(25 + 3 * Math.sin(t / 400000)) });
-
-  // --- per-example extras ---------------------------------------------------
-  if (exampleId === 'seg7') {
-    add({ id: 'digit', path: `${top}.digit[3:0]`, name: 'digit[3:0]', group: top, width: 4,
-      color: C.amber, defaultMode: 'analog', defaultRadix: 'dec',
-      valueAt: (_t, ctx) => ctx.sw & 0xf });
-    add({ id: 'seg', path: `${top}.seg[6:0]`, name: 'seg[6:0]', group: top, width: 7,
-      color: C.orange, defaultMode: 'digital', defaultRadix: 'hex',
-      valueAt: (_t, ctx) => [0x40, 0x79, 0x24, 0x30, 0x19, 0x12, 0x02, 0x78, 0x00, 0x10, 0x08, 0x03, 0x46, 0x21, 0x06, 0x0e][ctx.sw & 0xf] });
-  }
-  if (exampleId === 'pong') {
-    add({ id: 'ball_x', path: `${top}.u_pong.ball_x[9:0]`, name: 'ball_x[9:0]', group: `${top}.u_pong`, width: 10,
-      color: C.amber, defaultMode: 'analog', defaultRadix: 'dec',
-      valueAt: (t) => Math.round(320 + 300 * Math.sin(t / 120000)) });
-    add({ id: 'ball_y', path: `${top}.u_pong.ball_y[9:0]`, name: 'ball_y[9:0]', group: `${top}.u_pong`, width: 10,
-      color: C.violet, defaultMode: 'analog', defaultRadix: 'dec',
-      valueAt: (t) => Math.round(240 + 210 * Math.sin(t / 83000 + 1.2)) });
-  }
-  if (exampleId === 'audio-tone') {
-    add({ id: 'phase', path: `${top}.u_tone.phase[15:0]`, name: 'phase[15:0]', group: `${top}.u_tone`, width: 16,
-      color: C.amber, defaultMode: 'analog', defaultRadix: 'dec',
-      valueAt: (t) => Math.floor(t / 30) & 0xffff });
-  }
-  if (exampleId === 'camera-edge') {
-    add({ id: 'pix', path: `${top}.u_cam.pixel[7:0]`, name: 'pixel[7:0]', group: `${top}.u_cam`, width: 8,
-      color: C.green, defaultMode: 'analog', defaultRadix: 'dec',
-      valueAt: (t) => Math.round(128 + 110 * Math.sin(t / 5000) * Math.cos(t / 17000)) });
-    add({ id: 'edge', path: `${top}.u_cam.edge`, name: 'edge', group: `${top}.u_cam`, width: 1,
-      color: C.rose, defaultMode: 'digital', defaultRadix: 'bin',
-      valueAt: (t) => square(t, 34000, 0.08) });
-  }
-  return defs;
-}
-
-export function defaultSelection(exampleId: string): string[] {
-  switch (exampleId) {
-    case 'vga-bars': return ['clk', 'hcount', 'vga_hs', 'vcount', 'vga_rgb'];
-    case 'seg7': return ['clk', 'digit', 'seg', 'sw'];
-    case 'uart-echo': return ['clk', 'uart_rx', 'uart_data', 'uart_tx', 'uart_busy'];
-    case 'pong': return ['clk', 'ball_x', 'ball_y', 'vga_hs'];
-    case 'audio-tone': return ['aud_bclk', 'phase', 'aud_sample'];
-    case 'camera-edge': return ['clk', 'pix', 'edge', 'hcount'];
-    default: return ['clk', 'count', 'led', 'uart_tx', 'sw'];
-  }
-}
+const COLORS = ['#2de0c4', '#ffc24d', '#a896ff', '#63b7ff', '#7ddc8c', '#ff8f9f', '#ff9e57', '#8fd3ff'];
 
 /* ------------------------------------------------------------------ */
 /* Viewer                                                              */
@@ -331,13 +93,12 @@ export interface WaveViewerOpts {
   canvas: HTMLCanvasElement;
   markerEl: HTMLElement;
   readoutEl: HTMLElement;
-  getContext: () => WaveContext;
   getTimeNs: () => number;
   isRunning: () => boolean;
 }
 
 const RULER_H = 30;
-const HEIGHTS = [58, 92, 124];
+const HEIGHTS = [56, 88, 140];
 
 export class WaveformViewer {
   private catalog: WaveSignalDef[] = [];
@@ -354,7 +115,7 @@ export class WaveformViewer {
   private collapsed = new Set<string>();
   private lastDrawKey = '';
   private dataVersion = 0;
-  external = false;
+  private wanted: string[] | null = null;
   private drag: { x: number; start: number; moved: boolean } | null = null;
 
   constructor(private opts: WaveViewerOpts) {
@@ -363,77 +124,62 @@ export class WaveformViewer {
 
   /* ----- catalog / selection ----- */
 
-  setExample(exampleId: string, topModule: string, board: BoardWaveInfo, urlIds?: string[] | null) {
-    this.external = false;
+  /** A different design, or none built yet: nothing to show. */
+  clear(exampleId: string, wanted?: string[] | null) {
     this.exampleId = exampleId;
-    this.catalog = buildSignalCatalog(exampleId, topModule, board);
-    this.byId = new Map(this.catalog.map((d) => [d.id, d]));
-    const saved = urlIds?.length ? urlIds : this.loadSaved();
-    const ids = (saved?.length ? saved : defaultSelection(exampleId))
-      .filter((id) => this.byId.has(id));
-    this.rows = ids.map((id) => this.freshRow(this.byId.get(id)!));
+    this.wanted = wanted?.length ? wanted : null;
+    this.catalog = [];
+    this.byId = new Map();
+    this.rows = [];
     this.follow = true;
     this.viewSpan = 200_000;
-    const now = this.opts.getTimeNs();
-    this.viewStart = Math.max(0, now - this.viewSpan);
-    this.cursorA = this.viewStart + this.viewSpan * 0.35;
-    this.cursorB = this.viewStart + this.viewSpan * 0.7;
+    this.viewStart = 0;
+    this.cursorA = this.viewSpan * 0.35;
+    this.cursorB = this.viewSpan * 0.7;
     this.renderBrowser();
     this.renderRows();
     this.invalidate();
   }
 
   /**
-   * Feed real simulator signals (VCD transitions) into the viewer.
-   * First call for an example builds the catalog + default rows; later
-   * calls update transitions in place, preserving the user's rows.
+   * Signals from the simulator. The first call for a design chooses the
+   * rows; later calls refresh the records and keep the visitor's rows.
    */
-  setExternalSignals(
-    exampleId: string,
-    signals: { path: string; name: string; group: string; width: number;
-               transitions: WaveTransition[] }[],
-  ) {
-    const colors = [C.teal, C.amber, C.violet, C.sky, C.green, C.rose, C.orange, C.cyan];
+  setSignals(signals: { path: string; name: string; group: string; width: number; trace: Trace }[]) {
     const defs: WaveSignalDef[] = signals.map((sig, i) => {
-      const analog = sig.width >= 8 && /count|hcount|vcount|addr|data|phase|sample/i.test(sig.name);
+      const analog = sig.width >= 8 && /count|addr|data|phase|sample/i.test(sig.name);
       return {
-        id: sig.path,
-        path: sig.path,
-        name: sig.name,
-        group: sig.group,
-        width: sig.width,
-        color: colors[i % colors.length],
+        id: sig.path, path: sig.path, name: sig.name, group: sig.group, width: sig.width,
+        color: COLORS[i % COLORS.length],
         defaultMode: analog ? 'analog' : 'digital',
         defaultRadix: analog ? 'dec' : sig.width > 1 ? 'hex' : 'bin',
-        transitions: sig.transitions,
+        trace: sig.trace,
       };
     });
-    const sameCatalog = this.external && this.exampleId === exampleId
-      && defs.length === this.catalog.length
-      && defs.every((d) => this.byId.has(d.id));
-    this.external = true;
-    this.exampleId = exampleId;
-    if (sameCatalog) {
-      for (const d of defs) this.byId.get(d.id)!.transitions = d.transitions;
-      this.catalog = this.catalog.map((d) => this.byId.get(d.id)!);
+    const same = defs.length === this.catalog.length && defs.every((d) => this.byId.has(d.id));
+    if (same) {
+      for (const d of defs) this.byId.get(d.id)!.trace = d.trace;
     } else {
+      const kept = this.rows.map((r) => r.id);
       this.catalog = defs;
       this.byId = new Map(defs.map((d) => [d.id, d]));
-      const want = [/count/i, /^(ld|ledr|led)$/i, /uart_?tx|^tx$/i, /^sw$/i, /hcount/i, /^seg$/i, /^clk/i];
-      const ids: string[] = [];
-      for (const re of want) {
-        const hit = defs.find((d) => re.test(d.name) && !ids.includes(d.id));
-        if (hit) ids.push(hit.id);
-        if (ids.length >= 5) break;
+      let ids = (kept.length ? kept : this.wanted ?? this.loadSaved() ?? []).filter((id) => this.byId.has(id));
+      if (!ids.length) {
+        const want = [/^cl(oc)?k/i, /hcount/i, /count/i, /sample/i, /^(ld|ledr|leds?)$/i, /uart_?rx|^rx$/i, /uart_?tx|^tx$/i, /^seg$/i, /vga_hs/i, /^sw$/i];
+        for (const re of want) {
+          const hit = defs.find((d) => re.test(d.name) && !ids.includes(d.id));
+          if (hit && ids.length < 5) ids.push(hit.id);
+        }
+        if (!ids.length) ids = defs.slice(0, 4).map((d) => d.id);
       }
-      if (!ids.length) ids.push(...defs.slice(0, 4).map((d) => d.id));
       this.rows = ids.map((id) => this.freshRow(this.byId.get(id)!));
-      this.follow = true;
-      this.viewSpan = 2_000_000;
-      const now = this.opts.getTimeNs();
-      this.viewStart = Math.max(0, now - this.viewSpan);
-      this.cursorA = this.viewStart + this.viewSpan * 0.35;
-      this.cursorB = this.viewStart + this.viewSpan * 0.7;
+      if (!kept.length) {
+        this.follow = true;
+        this.viewSpan = this.rows.some((r) => /sample/i.test(this.byId.get(r.id)!.name)) ? 5_000_000 : 1_000_000;
+        this.viewStart = Math.max(0, this.opts.getTimeNs() - this.viewSpan);
+        this.cursorA = this.viewStart + this.viewSpan * 0.35;
+        this.cursorB = this.viewStart + this.viewSpan * 0.7;
+      }
       this.renderBrowser();
       this.renderRows();
     }
@@ -444,7 +190,7 @@ export class WaveformViewer {
   private freshRow(def: WaveSignalDef): RowState {
     return {
       id: def.id, mode: def.defaultMode, radix: def.defaultRadix,
-      color: def.color, height: def.defaultMode === 'analog' ? 92 : 58,
+      color: def.color, height: def.defaultMode === 'analog' ? 88 : 56,
       autoRange: true, min: 0, max: def.width >= 31 ? 1 : (1 << def.width) - 1,
     };
   }
@@ -513,7 +259,7 @@ export class WaveformViewer {
     const row = this.rows.find((r) => r.id === id);
     if (!row) return;
     row.mode = mode;
-    if (mode === 'analog' && row.height < 92) row.height = 92;
+    if (mode === 'analog' && row.height < 88) row.height = 88;
     this.renderRows();
     this.invalidate();
   }
@@ -545,7 +291,7 @@ export class WaveformViewer {
   /** Show everything that happened, up to the last change (testbenches). */
   showActivity() {
     let last = 0;
-    for (const d of this.catalog) last = Math.max(last, d.transitions?.[d.transitions.length - 1]?.timeNs ?? 0);
+    for (const d of this.catalog) last = Math.max(last, d.trace.n ? d.trace.t[d.trace.n - 1] : 0);
     if (!last) return;
     this.follow = false;
     this.viewStart = 0;
@@ -560,8 +306,8 @@ export class WaveformViewer {
     this.invalidate();
   }
   setCursor(which: 'A' | 'B', tNs: number) {
-    if (which === 'A') this.cursorA = Math.max(0, tNs);
-    else this.cursorB = Math.max(0, tNs);
+    if (which === 'A') this.cursorA = Math.max(0, Math.round(tNs));
+    else this.cursorB = Math.max(0, Math.round(tNs));
     this.renderRows();
     this.invalidate();
   }
@@ -574,9 +320,9 @@ export class WaveformViewer {
   }
   private invalidate() { this.lastDrawKey = ''; }
 
-  valueAt(id: string, tNs: number): LogicState {
+  valueAt(id: string, tNs: number): LogicState | undefined {
     const def = this.byId.get(id);
-    return def ? valueOf(def, tNs, this.opts.getContext()) : 'x';
+    return def && tNs <= this.opts.getTimeNs() ? valueOf(def, tNs) : undefined;
   }
   formattedAt(id: string, tNs: number): string {
     const def = this.byId.get(id);
@@ -588,22 +334,17 @@ export class WaveformViewer {
   /** Analog range for a row over the current window (autoscale or manual). */
   analogRange(row: RowState): { min: number; max: number } {
     if (!row.autoRange) return { min: row.min, max: row.max };
-    const def = this.byId.get(row.id)!;
-    const ctx = this.opts.getContext();
+    const def = this.byId.get(row.id)!, tr = def.trace;
     let min = Infinity, max = -Infinity;
-    const N = 240;
-    for (let i = 0; i <= N; i++) {
-      const v = valueOf(def, this.viewStart + (this.viewSpan * i) / N, ctx);
-      if (typeof v !== 'number') continue;
-      const n = row.radix === 'signed' && def.width > 1 && v & (1 << (def.width - 1))
-        ? v - (1 << def.width) : v;
+    for (let i = Math.max(0, indexAt(tr, this.viewStart)); i < tr.n && tr.t[i] <= this.viewStart + this.viewSpan; i++) {
+      if (tr.v[i] < 0) continue;
+      const n = signed(tr.v[i], def.width, row.radix);
       if (n < min) min = n;
       if (n > max) max = n;
     }
     if (!isFinite(min)) { min = 0; max = 1; }
     if (max - min < 1) { max = min + 1; }
-    const pad = (max - min) * 0.06;
-    return { min: min - pad, max: max + pad };
+    return { min, max };
   }
 
   /* ----- signal browser DOM ----- */
@@ -622,7 +363,7 @@ export class WaveformViewer {
       groups.get(d.group)!.push(d);
     }
     if (!groups.size) {
-      el.innerHTML = '<div class="wave-empty">No signals match the filter.</div>';
+      el.innerHTML = `<div class="wave-empty">${this.catalog.length ? 'No signal has that name.' : 'Signals appear here after a build.'}</div>`;
       return;
     }
     el.innerHTML = '';
@@ -645,12 +386,12 @@ export class WaveformViewer {
       title.textContent = group;
       title.title = group;
       const addAll = document.createElement('button');
-      addAll.type = 'button'; addAll.className = 'wave-mini'; addAll.textContent = '+ all';
+      addAll.type = 'button'; addAll.className = 'wave-mini'; addAll.textContent = 'All';
       addAll.title = `Add all signals in ${group}`;
       addAll.dataset.groupAdd = group;
       addAll.addEventListener('click', () => this.addGroup(group));
       const rmAll = document.createElement('button');
-      rmAll.type = 'button'; rmAll.className = 'wave-mini'; rmAll.textContent = '− all';
+      rmAll.type = 'button'; rmAll.className = 'wave-mini'; rmAll.textContent = 'None';
       rmAll.title = `Remove all signals in ${group}`;
       rmAll.dataset.groupRemove = group;
       rmAll.addEventListener('click', () => this.removeGroup(group));
@@ -690,7 +431,7 @@ export class WaveformViewer {
     if (!this.rows.length) {
       const empty = document.createElement('div');
       empty.className = 'wave-empty';
-      empty.textContent = 'No signals — tick signals in the browser to add them.';
+      empty.textContent = this.catalog.length ? 'Tick a signal in the list to show it.' : 'Nothing recorded yet.';
       el.appendChild(empty);
     }
     for (const row of this.rows) {
@@ -725,7 +466,7 @@ export class WaveformViewer {
       val.textContent = this.formattedAt(row.id, this.cursorA);
       val.title = `Value at cursor A (${formatTime(this.cursorA)})`;
       const remove = document.createElement('button');
-      remove.type = 'button'; remove.className = 'wave-mini'; remove.textContent = '✕';
+      remove.type = 'button'; remove.className = 'wave-mini'; remove.textContent = '×';
       remove.title = `Remove ${def.path}`;
       remove.setAttribute('aria-label', `Remove ${def.name}`);
       remove.dataset.waveRemove = row.id;
@@ -737,10 +478,10 @@ export class WaveformViewer {
       const modeBtn = document.createElement('button');
       modeBtn.type = 'button';
       modeBtn.className = 'wave-mini' + (row.mode === 'analog' ? ' on' : '');
-      modeBtn.textContent = row.mode === 'analog' ? 'analog' : 'digital';
+      modeBtn.textContent = 'Graph';
       modeBtn.title = def.width > 1
-        ? 'Toggle digital bus / analog-step rendering'
-        : 'Single-bit signal (analog = step plot of 0/1)';
+        ? 'Draw the value as a graph instead of a bus'
+        : 'Draw this signal as a graph';
       modeBtn.dataset.waveMode = row.id;
       modeBtn.setAttribute('aria-pressed', String(row.mode === 'analog'));
       modeBtn.addEventListener('click', () =>
@@ -832,8 +573,9 @@ export class WaveformViewer {
   private renderMarkers() {
     const el = this.opts.markerEl;
     const delta = this.cursorB - this.cursorA;
-    this.opts.readoutEl.textContent =
-      `A ${formatTime(this.cursorA)} · B ${formatTime(this.cursorB)} · Δ ${formatTime(delta)}`;
+    const hz = delta ? 1e9 / Math.abs(delta) : 0;
+    this.opts.readoutEl.textContent = !this.rows.length ? '' :
+      `A ${formatExact(this.cursorA)}   B ${formatExact(this.cursorB)}   between them ${formatExact(Math.abs(delta))}${hz ? ` (${formatHz(hz)})` : ''}`;
     if (!this.rows.length) { el.innerHTML = ''; return; }
     const rows = this.rows.map((row) => {
       const def = this.byId.get(row.id)!;
@@ -842,7 +584,7 @@ export class WaveformViewer {
         `<td>${this.formattedAt(row.id, this.cursorB)}</td></tr>`;
     }).join('');
     el.innerHTML =
-      `<table class="wave-markers"><thead><tr><th>signal</th><th>@ A</th><th>@ B</th></tr></thead>` +
+      `<table class="wave-markers"><thead><tr><th>Signal</th><th>At A</th><th>At B</th></tr></thead>` +
       `<tbody>${rows}</tbody></table>`;
   }
 
@@ -882,7 +624,7 @@ export class WaveformViewer {
     });
     canvas.addEventListener('pointerup', (e) => {
       if (this.drag && !this.drag.moved) {
-        this.setCursor(this.activeCursor, timeAt(e.clientX));
+        this.setCursor(this.activeCursor, this.snap(timeAt(e.clientX), e.clientY - canvas.getBoundingClientRect().top));
       }
       this.drag = null;
     });
@@ -904,6 +646,20 @@ export class WaveformViewer {
     new ResizeObserver(() => this.invalidate()).observe(canvas);
   }
 
+  /** The nearest change on the row under the pointer, if it is close by. */
+  private snap(t: number, y: number): number {
+    let top = RULER_H;
+    for (const row of this.rows) {
+      if (y >= top && y < top + row.height) {
+        const tr = this.byId.get(row.id)!.trace, i = Math.max(0, indexAt(tr, t));
+        const near = [tr.t[i], tr.t[i + 1] ?? Infinity].filter((v, k) => i + k < tr.n && Math.abs(v - t) < (this.viewSpan / this.opts.canvas.clientWidth) * 9);
+        return near.length ? near.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)) : t;
+      }
+      top += row.height;
+    }
+    return t;
+  }
+
   /* ----- drawing ----- */
 
   /** Called from the bench tick; redraws only when something changed. */
@@ -923,7 +679,7 @@ export class WaveformViewer {
       this.viewStart | 0, this.viewSpan | 0, this.cursorA | 0, this.cursorB | 0,
       this.rows.map((r) => `${r.id}:${r.mode}:${r.radix}:${r.color}:${r.height}:${r.autoRange}:${r.min}:${r.max}`).join('|'),
       this.opts.canvas.clientWidth,
-      this.opts.getContext().sw, this.opts.getContext().key, this.dataVersion,
+      this.dataVersion,
     ].join(';');
     if (key === this.lastDrawKey) return;
     this.lastDrawKey = key;
@@ -937,225 +693,202 @@ export class WaveformViewer {
 
   private draw() {
     const canvas = this.opts.canvas;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     const W = Math.max(50, canvas.clientWidth);
-    const H = this.totalHeight();
-    if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
+    const H = Math.max(this.totalHeight(), canvas.clientHeight);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
     }
     const g = canvas.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = '#02060b';
+    g.fillStyle = '#0e1215';
     g.fillRect(0, 0, W, H);
+    g.lineJoin = 'round';
+    if (!this.rows.length) {
+      g.fillStyle = '#84929a';
+      g.font = '14px "IBM Plex Sans Variable", sans-serif';
+      g.textBaseline = 'middle';
+      g.textAlign = 'center';
+      g.fillText(this.catalog.length ? 'Choose signals from the list.' : 'Build the design to record its signals.', W / 2, H / 2);
+      g.textAlign = 'left';
+      return;
+    }
     const t0 = this.viewStart;
-    const t1 = this.viewStart + this.viewSpan;
+    const t1 = t0 + this.viewSpan;
     const x = (t: number) => ((t - t0) / this.viewSpan) * W;
 
-    // Time ruler with nice ticks.
-    const tickNs = niceStep(this.viewSpan / 8);
-    g.font = '10.5px "IBM Plex Mono", monospace';
+    const tickNs = niceStep(this.viewSpan / Math.max(2, W / 130));
+    g.font = '12px "IBM Plex Mono", monospace';
     g.textBaseline = 'middle';
     for (let t = Math.ceil(t0 / tickNs) * tickNs; t <= t1; t += tickNs) {
-      const px = x(t);
-      g.strokeStyle = 'rgba(120,200,220,.10)';
+      const px = Math.round(x(t)) + 0.5;
+      g.strokeStyle = 'rgba(255,255,255,.06)';
       g.beginPath(); g.moveTo(px, RULER_H); g.lineTo(px, H); g.stroke();
-      g.strokeStyle = 'rgba(120,200,220,.35)';
-      g.beginPath(); g.moveTo(px, RULER_H - 7); g.lineTo(px, RULER_H); g.stroke();
-      g.fillStyle = '#7e97a1';
-      g.fillText(formatTime(t), px + 4, RULER_H / 2);
+      g.strokeStyle = 'rgba(255,255,255,.25)';
+      g.beginPath(); g.moveTo(px, RULER_H - 6); g.lineTo(px, RULER_H); g.stroke();
+      g.fillStyle = '#84929a';
+      g.fillText(formatTime(t), px + 5, RULER_H / 2);
     }
-    g.strokeStyle = 'rgba(255,255,255,.14)';
-    g.beginPath(); g.moveTo(0, RULER_H - 0.5); g.lineTo(W, RULER_H - 0.5); g.stroke();
-
-    const ctx = this.opts.getContext();
     let y = RULER_H;
+    const now = Math.min(t1, this.opts.getTimeNs());
     for (const row of this.rows) {
       const def = this.byId.get(row.id)!;
-      // Row separator + alternating tint
-      g.fillStyle = 'rgba(255,255,255,.018)';
-      if (this.rows.indexOf(row) % 2 === 0) g.fillRect(0, y, W, row.height);
-      g.strokeStyle = 'rgba(255,255,255,.07)';
-      g.beginPath(); g.moveTo(0, y + row.height - 0.5); g.lineTo(W, y + row.height - 0.5); g.stroke();
-      if (row.mode === 'analog') this.drawAnalog(g, def, row, y, W, t0, ctx);
-      else if (def.width === 1) this.drawDigitalBit(g, def, row, y, W, t0, ctx);
-      else this.drawBus(g, def, row, y, W, t0, t1, ctx);
+      g.strokeStyle = 'rgba(255,255,255,.08)';
+      g.beginPath(); g.moveTo(0, y - 0.5); g.lineTo(W, y - 0.5); g.stroke();
+      if (row.mode === 'analog') this.drawAnalog(g, def, row, y, W, now);
+      else if (def.width === 1) this.drawBit(g, def, row, y, W, now);
+      else this.drawBus(g, def, row, y, W, now);
       y += row.height;
     }
-    if (!this.rows.length) {
-      g.fillStyle = '#5b7484';
-      g.font = '13px "IBM Plex Mono", monospace';
-      g.fillText('no signals selected — use the signal browser', 16, RULER_H + 26);
-    }
+    g.strokeStyle = 'rgba(255,255,255,.08)';
+    g.beginPath(); g.moveTo(0, y - 0.5); g.lineTo(W, y - 0.5); g.stroke();
 
-    // Cursors A / B
-    const drawCursor = (t: number, color: string, label: string) => {
+    const cursor = (t: number, color: string, label: string) => {
       if (t < t0 || t > t1) return;
-      const px = x(t);
+      const px = Math.round(x(t)) + 0.5;
       g.strokeStyle = color;
-      g.lineWidth = 1.6;
-      g.shadowColor = color;
-      g.shadowBlur = 8;
-      g.beginPath(); g.moveTo(px, 0); g.lineTo(px, H); g.stroke();
-      g.shadowBlur = 0;
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(px - 6, 0); g.lineTo(px + 6, 0); g.lineTo(px, 9); g.closePath(); g.fill();
-      g.font = 'bold 10px "IBM Plex Mono", monospace';
-      g.fillText(label, px + 8, 12);
       g.lineWidth = 1;
+      g.beginPath(); g.moveTo(px, 0); g.lineTo(px, y); g.stroke();
+      g.fillStyle = color;
+      g.beginPath(); g.roundRect(px - 9, 5, 18, 18, 4); g.fill();
+      g.fillStyle = '#0e1215';
+      g.font = '500 12px "IBM Plex Mono", monospace';
+      g.textAlign = 'center';
+      g.fillText(label, px, 14.5);
+      g.textAlign = 'left';
     };
-    drawCursor(this.cursorA, '#2ee6c8', 'A');
-    drawCursor(this.cursorB, '#ffb02e', 'B');
+    cursor(this.cursorA, '#2de0c4', 'A');
+    cursor(this.cursorB, '#ffc24d', 'B');
   }
 
-  private drawDigitalBit(
-    g: CanvasRenderingContext2D, def: WaveSignalDef, row: RowState,
-    y: number, W: number, t0: number, ctx: WaveContext,
+  /**
+   * Walk the visible part of a record. Changes closer together than `minPx`
+   * are handed over as one dense stretch.
+   */
+  private walk(
+    tr: Trace, W: number, now: number, minPx: number,
+    segment: (x0: number, x1: number, v: number, i: number) => void,
+    dense: (x0: number, x1: number, from: number, to: number) => void,
   ) {
-    const hi = y + 9;
-    const lo = y + row.height - 11;
-    g.strokeStyle = row.color;
-    g.lineWidth = 2;
-    g.shadowColor = row.color;
-    g.shadowBlur = 6;
-    g.beginPath();
-    let prevY: number | null = null;
-    for (let px = 0; px <= W; px += 2) {
-      const t = t0 + (px / W) * this.viewSpan;
-      const v = valueOf(def, t, ctx);
-      const yy = v === 1 ? hi : v === 0 ? lo : (hi + lo) / 2;
-      if (prevY === null) g.moveTo(px, yy);
-      else {
-        if (yy !== prevY) { g.lineTo(px, prevY); g.lineTo(px, yy); }
-        else g.lineTo(px, yy);
-      }
-      prevY = yy;
+    const x = (t: number) => ((t - this.viewStart) / this.viewSpan) * W;
+    let i = Math.max(0, indexAt(tr, this.viewStart));
+    while (i < tr.n && tr.t[i] < now) {
+      const x0 = Math.max(0, x(tr.t[i]));
+      const x1 = x(i + 1 < tr.n ? Math.min(now, tr.t[i + 1]) : now);
+      if (x1 - x0 >= minPx || i + 1 >= tr.n) { segment(x0, x1, tr.v[i], i); i++; continue; }
+      let j = i + 1;
+      while (j + 1 < tr.n && tr.t[j] < now && x(tr.t[j + 1]) - x(tr.t[j]) < minPx) j++;
+      const end = x(Math.min(now, tr.t[j]));
+      // A single short pulse is still worth drawing as itself.
+      if (j - i < 3) { segment(x0, x1, tr.v[i], i); i++; continue; }
+      dense(x0, end, i, j);
+      i = j;
     }
-    g.stroke();
-    g.shadowBlur = 0;
+  }
+
+  private drawBit(g: CanvasRenderingContext2D, def: WaveSignalDef, row: RowState, y: number, W: number, now: number) {
+    const hi = y + 14, lo = y + row.height - 14, mid = (hi + lo) / 2;
+    const level = (v: number) => (v === X || v === Z ? mid : v ? hi : lo);
+    g.lineWidth = 1.5;
+    let last: number | null = null;
+    this.walk(def.trace, W, now, 1.5, (x0, x1, v) => {
+      g.strokeStyle = v === X ? '#e5604a' : v === Z ? '#84929a' : row.color;
+      if (v === X) { g.fillStyle = 'rgba(229,96,74,.2)'; g.fillRect(x0, hi, x1 - x0, lo - hi); }
+      g.beginPath();
+      if (last !== null && last !== level(v)) { g.moveTo(x0, last); g.lineTo(x0, level(v)); } else g.moveTo(x0, level(v));
+      g.lineTo(x1, level(v));
+      g.stroke();
+      last = level(v);
+    }, (x0, x1) => {
+      g.fillStyle = hexA(row.color, 0.34);
+      g.fillRect(x0, hi, Math.max(1, x1 - x0), lo - hi);
+      last = null;
+    });
     g.lineWidth = 1;
   }
 
-  private drawBus(
-    g: CanvasRenderingContext2D, def: WaveSignalDef, row: RowState,
-    y: number, W: number, t0: number, t1: number, ctx: WaveContext,
-  ) {
-    const top = y + 8;
-    const bot = y + row.height - 10;
-    const mid = (top + bot) / 2;
-    const transitions = materializeTransitions(def, t0, t1, ctx);
-    g.font = '11px "IBM Plex Mono", monospace';
-    for (let i = 0; i < transitions.length; i++) {
-      const segStart = Math.max(t0, transitions[i].timeNs);
-      const segEnd = i + 1 < transitions.length ? transitions[i + 1].timeNs : t1;
-      const x0 = ((segStart - t0) / this.viewSpan) * W;
-      const x1 = ((segEnd - t0) / this.viewSpan) * W;
-      if (x1 < 0 || x0 > W) continue;
-      const v = transitions[i].value;
-      const cross = Math.min(7, Math.max(0, (x1 - x0) / 2));
-      if (v === 'x') {
-        g.fillStyle = 'rgba(255,80,80,.20)';
-        g.fillRect(x0, top, x1 - x0, bot - top);
-        g.strokeStyle = '#ff6b6b';
-      } else if (v === 'z') {
-        g.strokeStyle = '#8aa5b4';
-        g.setLineDash([5, 4]);
+  private drawBus(g: CanvasRenderingContext2D, def: WaveSignalDef, row: RowState, y: number, W: number, now: number) {
+    const top = y + 13, bot = y + row.height - 13, mid = (top + bot) / 2;
+    g.font = '13px "IBM Plex Mono", monospace';
+    this.walk(def.trace, W, now, 4, (x0, x1, v) => {
+      const c = Math.min(5, (x1 - x0) / 2);
+      g.lineWidth = 1.5;
+      if (v === Z) {
+        g.strokeStyle = '#84929a';
         g.beginPath(); g.moveTo(x0, mid); g.lineTo(x1, mid); g.stroke();
-        g.setLineDash([]);
-        if (x1 - x0 > 30) {
-          g.fillStyle = '#8aa5b4';
-          g.fillText('z', x0 + (x1 - x0) / 2 - 3, mid);
-        }
-        continue;
       } else {
-        g.strokeStyle = row.color;
+        g.beginPath();
+        g.moveTo(x0, mid); g.lineTo(x0 + c, top); g.lineTo(x1 - c, top); g.lineTo(x1, mid); g.lineTo(x1 - c, bot); g.lineTo(x0 + c, bot);
+        g.closePath();
+        if (v === X) { g.fillStyle = 'rgba(229,96,74,.2)'; g.fill(); }
+        g.strokeStyle = v === X ? '#e5604a' : row.color;
+        g.stroke();
       }
-      g.lineWidth = 1.8;
-      g.shadowColor = row.color;
-      g.shadowBlur = 5;
-      g.beginPath();
-      // Bus outline with X-crossing at transitions (Surfer/GTKWave style)
-      g.moveTo(x0, mid);
-      g.lineTo(x0 + cross, top);
-      g.lineTo(Math.max(x0 + cross, x1 - cross), top);
-      g.lineTo(x1, mid);
-      g.lineTo(Math.max(x0 + cross, x1 - cross), bot);
-      g.lineTo(x0 + cross, bot);
-      g.closePath();
-      g.stroke();
-      g.shadowBlur = 0;
-      g.lineWidth = 1;
-      const label = formatValue(v, def.width, row.radix);
+      const label = formatValue(state(v), def.width, row.radix);
       const tw = g.measureText(label).width;
       if (x1 - x0 > tw + 14) {
-        g.fillStyle = v === 'x' ? '#ff9a9a' : '#e8f1f4';
-        g.fillText(label, x0 + (x1 - x0 - tw) / 2, mid);
+        g.fillStyle = v === X ? '#ff9a8a' : '#f3f6f7';
+        g.fillText(label, x0 + (x1 - x0 - tw) / 2, mid + 0.5);
       }
-    }
+    }, (x0, x1) => {
+      g.fillStyle = hexA(row.color, 0.34);
+      g.fillRect(x0, top, Math.max(1, x1 - x0), bot - top);
+    });
+    g.lineWidth = 1;
   }
 
-  private drawAnalog(
-    g: CanvasRenderingContext2D, def: WaveSignalDef, row: RowState,
-    y: number, W: number, t0: number, ctx: WaveContext,
-  ) {
-    const top = y + 7;
-    const bot = y + row.height - 9;
+  private drawAnalog(g: CanvasRenderingContext2D, def: WaveSignalDef, row: RowState, y: number, W: number, now: number) {
+    const top = y + 14, bot = y + row.height - 14;
     const { min, max } = this.analogRange(row);
-    const yOf = (n: number) => bot - ((n - min) / (max - min)) * (bot - top);
-    const num = (v: LogicState): number | null => {
-      if (typeof v !== 'number') return null;
-      return row.radix === 'signed' && def.width > 1 && v & (1 << (def.width - 1))
-        ? v - (1 << def.width) : v;
-    };
-    // Value gridlines + axis labels (min / mid / max)
-    g.font = '10px "IBM Plex Mono", monospace';
-    for (const frac of [0, 0.5, 1]) {
-      const val = min + frac * (max - min);
-      const yy = yOf(val);
-      g.strokeStyle = 'rgba(120,200,220,.13)';
-      g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke();
-      g.fillStyle = 'rgba(2,6,11,.72)';
-      const label = formatAxis(val);
-      g.fillRect(3, yy - 13, g.measureText(label).width + 6, 13);
-      g.fillStyle = '#9fc3d2';
-      g.fillText(label, 6, yy - 6);
-    }
-    // Stepped (hold) trace with filled area — counters ramp as stairs.
-    const stepPx = 3;
-    const points: { x: number; y: number }[] = [];
-    for (let px = 0; px <= W; px += stepPx) {
-      const t = t0 + (px / W) * this.viewSpan;
-      const n = num(valueOf(def, t, ctx));
-      if (n === null) continue;
-      points.push({ x: px, y: yOf(Math.max(min, Math.min(max, n))) });
-    }
-    if (points.length < 2) return;
-    const tracePath = () => {
-      g.beginPath();
-      g.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i++) {
-        g.lineTo(points[i].x, points[i - 1].y); // hold
-        g.lineTo(points[i].x, points[i].y);     // step
+    const yOf = (n: number) => bot - ((Math.max(min, Math.min(max, n)) - min) / (max - min)) * (bot - top);
+    const at = (v: number) => (v < 0 ? null : yOf(signed(v, def.width, row.radix)));
+    g.strokeStyle = 'rgba(255,255,255,.06)';
+    for (const f of [0, 1]) { const yy = Math.round(yOf(min + f * (max - min))) + 0.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke(); }
+
+    // One continuous staircase. Dense stretches show the full range of each column.
+    const steps = new Path2D(), fill = new Path2D();
+    let last: number | null = null;
+    this.walk(def.trace, W, now, 1, (x0, x1, v) => {
+      const yy = at(v);
+      if (yy !== null) {
+        if (last === null) steps.moveTo(x0, yy); else steps.lineTo(x0, yy);
+        steps.lineTo(x1, yy);
+        fill.rect(x0, yy, x1 - x0, bot - yy);
       }
-    };
-    tracePath();
-    g.lineTo(W, bot);
-    g.lineTo(0, bot);
-    g.closePath();
-    const grad = g.createLinearGradient(0, top, 0, bot);
-    grad.addColorStop(0, hexA(row.color, 0.38));
-    grad.addColorStop(1, hexA(row.color, 0.03));
-    g.fillStyle = grad;
-    g.fill();
-    tracePath();
+      last = yy;
+    }, (_x0, _x1, from, to) => {
+      const tr = def.trace;
+      let col = -1, lo = 0, hi = 0;
+      const flush = () => {
+        if (col < 0) return;
+        if (last === null) steps.moveTo(col, hi); else steps.lineTo(col, hi);
+        steps.lineTo(col, lo); steps.lineTo(col, last = at(tr.v[Math.min(to, k)]) ?? lo);
+        fill.rect(col, Math.min(lo, hi), 1, bot - Math.min(lo, hi));
+      };
+      let k = from;
+      for (; k <= to; k++) {
+        const yy = at(tr.v[k]);
+        if (yy === null) continue;
+        const c = Math.floor(Math.max(0, ((tr.t[k] - this.viewStart) / this.viewSpan) * W));
+        if (c !== col) { flush(); col = c; lo = hi = yy; } else { lo = Math.max(lo, yy); hi = Math.min(hi, yy); }
+      }
+      flush();
+    });
+    g.fillStyle = hexA(row.color, 0.1);
+    g.fill(fill);
     g.strokeStyle = row.color;
-    g.lineWidth = 2.2;
-    g.shadowColor = row.color;
-    g.shadowBlur = 7;
-    g.stroke();
-    g.shadowBlur = 0;
+    g.lineWidth = 1.5;
+    g.stroke(steps);
     g.lineWidth = 1;
+    g.font = '12px "IBM Plex Mono", monospace';
+    for (const f of [0, 1]) {
+      const v = min + f * (max - min), label = formatAxis(v), yy = yOf(v) + (f ? 8 : -8);
+      g.fillStyle = 'rgba(14,18,21,.8)';
+      g.fillRect(4, yy - 8, g.measureText(label).width + 8, 16);
+      g.fillStyle = '#a3b0b6';
+      g.fillText(label, 8, yy);
+    }
   }
 
   /** Test/debug state — same values the UI renders. */
@@ -1178,6 +911,12 @@ export class WaveformViewer {
   }
 }
 
+function formatHz(hz: number): string {
+  return hz >= 1e6 ? `${trim(hz / 1e6)} MHz` : hz >= 1e3 ? `${trim(hz / 1e3)} kHz` : `${trim(hz)} Hz`;
+}
+function signed(v: number, width: number, radix: Radix): number {
+  return radix === 'signed' && width > 1 && v >= 2 ** (width - 1) ? v - 2 ** width : v;
+}
 function niceStep(raw: number): number {
   const pow = Math.pow(10, Math.floor(Math.log10(raw)));
   for (const m of [1, 2, 5, 10]) if (raw <= m * pow) return m * pow;

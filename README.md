@@ -36,15 +36,16 @@ deployable to GitHub Pages via `.github/workflows/deploy.yml`
 - `src/content/blog/` — migrated archive posts (2016–2018).
 - `src/data/catalog.ts` — IP/protocol/module catalog; drives `/ips/`
   pages and the llms files.
-- `src/lab/` — Lab core: `boards.ts` (board/memory definitions as data),
-  `engine.ts` (SimEngine interface + worker protocol), `demo-engine.ts`
-  (Phase-0 JS preview engine), `memory.ts` (sparse SRAM/DRAM/flash
-  models), `examples.ts`.
+- `src/lab/` — the HDL Lab: `ui.ts` (the page), `real-engine.ts` and
+  `engine-worker.ts` (simulator), `harness.ts` (board test bench),
+  `vhdl/` (VHDL front end), `vga.ts` (monitor), `trace.ts` and
+  `waveform.ts` (exact waveform), `pcb.ts` (board drawings),
+  `boards.ts`, `examples.ts`.
 - `src/styles/` — Signal Lab design system (`global.css`) + Lab bench
   styles (`lab.css`).
 - `examples/` — **the examples catalog**: one folder per Lab/Maker
-  example (code files + `metadata.json`). Feeds Lab bubbles +
-  searchable list, Home gallery, Learn, and llms.txt. See
+  example (code files + `metadata.json`). Feeds the Lab picker,
+  its searchable list, Home gallery, Learn, and llms.txt. See
   `examples/README.md` to add/expand examples.
 - `src/wireless/rf.ts` — antenna/bands/noise/QAM teaching maths
   (exact wavelength/resonance; labelled simplified models for
@@ -55,11 +56,9 @@ deployable to GitHub Pages via `.github/workflows/deploy.yml`
   GitHub Pages note: no custom cache headers are possible on Pages;
   content-hashed `/_astro/*` asset names make its default caching safe.
 
-## Lab phases
+## Lab status
 
-0. Preview bench: UI shell + demo logic behind the SimEngine interface.
-1. Lab v1: Icarus Verilog WASM in a Web Worker; DE1/Zybo cores, VGA,
-   UART, LCD, waveform + VCD export.
-2. SystemVerilog hardening; VHDL via GHDL-WASM; SPI/QSPI/I2C/I2S
-   partners with decode; matrix; camera; inline tutorial embeds.
-3. ASIC stages: synthesis, visual place-and-route, GDSII layout showcase (visualization, not fabrication output).
+Works today: Verilog, SystemVerilog and a VHDL subset on virtual boards;
+switches, buttons, LEDs, seven-segment digits, UART terminal, VGA frames
+and an exact waveform. Not built: SPI, I2C and I2S partners, character
+LCD, LED matrix, external memories, and synthesis to layout.

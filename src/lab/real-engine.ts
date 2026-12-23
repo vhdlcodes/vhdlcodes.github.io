@@ -12,6 +12,8 @@
 import type { BoardPins } from './harness';
 import type { HumanDiagnostic } from './diagnostics';
 import type { VcdSignal } from './vcd';
+import type { VgaResult } from './vga';
+import { append } from './trace';
 
 export interface BuildOutcome {
   ok: boolean;
@@ -41,8 +43,9 @@ const BUILD_TIMEOUT_MS = 30_000;
 const SLICE_TIMEOUT_MS = 8_000;
 /** Restart the epoch after this much simulated time (re-run cost bound). */
 export const EPOCH_CAP_NS = 12_000_000; // 12 ms of sim time = 120k bench cycles
-/** Waveform dump window kept per slice. */
-export const WAVE_WINDOW_NS = 6_000_000;
+/** A frame of a design that divides a fast clock down can take this long. */
+const FRAME_CAP_NS = 450_000_000;
+const FRAME_TIMEOUT_MS = 60_000;
 
 export class RealEngine {
   private worker: Worker | null = null;
@@ -55,6 +58,7 @@ export class RealEngine {
 
   built = false;
   hasUart = false;
+  hasVga = false;
   simTimeNs = 0;
   epoch = 1;
   /** Adaptive slice size in sim ns. */
@@ -128,6 +132,7 @@ export class RealEngine {
     }, BUILD_TIMEOUT_MS);
     this.built = result.ok;
     this.hasUart = result.hasUart;
+    this.hasVga = result.hasVga;
     this.resetEpoch(this.curSw, this.curKey);
     return result;
   }
@@ -155,7 +160,6 @@ export class RealEngine {
     if (key !== this.curKey) this.events.push({ tNs: t, code: 2, value: key });
     this.curSw = sw;
     this.curKey = key;
-    this.waveSignals.clear();
   }
 
   queueUart(bytes: Uint8Array) {
@@ -201,7 +205,6 @@ export class RealEngine {
       uart: this.uartQueue,
     }, SLICE_TIMEOUT_MS);
 
-    const prevTime = this.simTimeNs;
     this.simTimeNs = endNs;
     this.lastWallMs = result.wallMs;
 
@@ -220,25 +223,12 @@ export class RealEngine {
         ? `interactive · ${Math.round(cyclesPerSec / 1000)}k cycles/s`
         : `heavy design · ${Math.max(1, Math.round(cyclesPerSec / 1000))}k cycles/s`;
 
-    // Accumulate waveform transitions across slices (VCD dumps only
-    // the new slice window, keeping each run's file bounded).
+    // Each slice records only its own stretch of time; join them up.
+    const limit = Math.max(20_000, Math.floor(6_000_000 / Math.max(1, result.signals.length)));
     for (const sig of result.signals) {
       const existing = this.waveSignals.get(sig.path);
-      if (!existing) {
-        this.waveSignals.set(sig.path, sig);
-      } else {
-        for (const tr of sig.transitions) {
-          const last = existing.transitions[existing.transitions.length - 1];
-          // Each slice starts by repeating the current values; that is no change.
-          if (!last || (tr.timeNs >= last.timeNs && tr.value !== last.value)) {
-            existing.transitions.push(tr);
-          }
-        }
-        if (existing.transitions.length > 4000) {
-          const stride = Math.ceil(existing.transitions.length / 4000);
-          existing.transitions = existing.transitions.filter((_, i) => i % stride === 0);
-        }
-      }
+      if (existing) append(existing.trace, sig.trace, limit);
+      else this.waveSignals.set(sig.path, sig);
     }
     result.signals = [...this.waveSignals.values()];
 
@@ -246,8 +236,13 @@ export class RealEngine {
     this.emittedTxCount = result.uartTx.length;
     const newDisplayLines = result.displayLines.slice(this.emittedDisplayLines);
     this.emittedDisplayLines = result.displayLines.length;
-    void prevTime;
     return { ...result, newUartTx, newDisplayLines, epochRestarted };
+  }
+
+  /** Run the design from power-on until it has drawn frame `index` (0 = the first). */
+  async frame(sw: number, key: number, index = 0, frameNs = 100_000_000): Promise<VgaResult> {
+    if (!this.built) throw new Error('not built');
+    return this.call<VgaResult>({ type: 'frame', sw, key, index, endNs: FRAME_CAP_NS + index * frameNs }, FRAME_TIMEOUT_MS);
   }
 
   dispose() {

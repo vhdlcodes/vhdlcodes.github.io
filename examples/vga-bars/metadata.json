@@ -1,7 +1,7 @@
 {
   "id": "vga-bars",
   "title": "VGA colour bars",
-  "label": "VGA colour bars · real sim",
+  "label": "VGA colour bars",
   "surface": "lab",
   "language": "systemverilog",
   "board": "Zybo / DE1",
@@ -12,7 +12,7 @@
     "video"
   ],
   "protocol": "VGA",
-  "description": "640x480@60 VGA timing generator in SystemVerilog with colour-bar output.",
+  "description": "Sync signals and eight colour bars at 640 × 480, one clock per pixel. The monitor shows the frame your pins make.",
   "expectedOutput": "hcount sawtooth in waveform; colour bars on the monitor output view.",
   "engine": "real",
   "topModule": "vga_bars",

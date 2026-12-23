@@ -40,9 +40,8 @@ for (const e of catalog.filter((x) => x.surface === 'lab' && x.files.length)) {
   check(`lab ${e.id}: code file has top ${e.topModule}`,
     code.includes(e.topModule) && code.length > 200);
 }
-check('lab roadmap examples labelled demo', catalog
-  .filter((e) => ['audio-tone', 'camera-edge', 'pong'].includes(e.id))
-  .every((e) => e.engine === 'demo'));
+check('every lab example has a design that runs', catalog
+  .filter((e) => e.surface === 'lab').every((e) => e.engine === 'real' && e.files.length > 0));
 
 // Maker drift guard: TS examples <-> catalog folders, sketch exact.
 const maker = buildExamples();

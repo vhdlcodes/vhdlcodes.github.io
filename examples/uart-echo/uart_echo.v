@@ -1,5 +1,5 @@
-// UART echo — real simulation.
-// Build + Run, click the terminal, and type. Every byte you send
+// UART echo.
+// Press Build, click the terminal, and type. Every byte you send
 // over the bench UART link is echoed back by this design, and the
 // LEDs show the low nibble of the last byte received.
 // Bench link: 1 Mbaud (10 MHz bench clock / 10 clocks per bit).

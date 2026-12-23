@@ -13,7 +13,8 @@
  * Engine identity/provenance lives in /engine/manifest.json and the
  * Advanced/Credits UI — never in primary UI strings from here.
  */
-import { buildHarness, type BoardPins } from './harness';
+import { buildHarness, CLOCK_PERIOD_NS, type BoardPins } from './harness';
+import { decodeVga, type VgaResult } from './vga';
 import { humanizeDiagnostics, type HumanDiagnostic } from './diagnostics';
 import { parseVcd, type VcdSignal } from './vcd';
 
@@ -43,7 +44,8 @@ export interface UartByte { tNs: number; byte: number }
 
 type Request =
   | { type: 'build'; id: number; files: { name: string; text: string }[]; topModule: string; board: BoardPins; engineBase: string }
-  | { type: 'slice'; id: number; endNs: number; dumpStartNs: number; events: StimEvent[]; uart: UartByte[] };
+  | { type: 'slice'; id: number; endNs: number; dumpStartNs: number; events: StimEvent[]; uart: UartByte[] }
+  | { type: 'frame'; id: number; sw: number; key: number; index: number; endNs: number };
 
 const ctx = self as unknown as {
   postMessage(msg: unknown): void;
@@ -262,6 +264,24 @@ async function slice(req: Extract<Request, { type: 'slice' }>) {
   };
 }
 
+/** Run from power-on until one whole video frame has been drawn. */
+async function frame(req: Extract<Request, { type: 'frame' }>): Promise<VgaResult> {
+  if (!program) throw new Error('frame before build');
+  const run = await runStage('vvp', {
+    '/.engine/program.vvp': program,
+    '/work/stim.txt': `0 1 ${req.sw}\n0 2 ${req.key}\n`,
+    '/work/uart.txt': '\n',
+  }, ['/.engine/program.vvp', `+END_NS=${req.endNs}`, `+DUMP_NS=${req.endNs}`, `+FRAME=${req.index}`]);
+  const status = run.stdout.match(/@@VGA (\w+)/)?.[1];
+  if (status !== 'done') {
+    return { ok: false, reason: status === 'unknown'
+      ? 'The sync pins are undefined (x). Give the counters a start value, for example: logic [9:0] hcount = 0;'
+      : status === 'still' ? 'vga_hs never changes, so there is no picture to draw.'
+        : 'No complete frame was drawn. Check that vga_vs pulses once per frame.' };
+  }
+  return decodeVga(new TextDecoder().decode(run.runtime.FS.readFile('/work/vga.txt')), CLOCK_PERIOD_NS);
+}
+
 ctx.onmessage = async (e) => {
   const req = e.data;
   try {
@@ -269,6 +289,8 @@ ctx.onmessage = async (e) => {
       ctx.postMessage({ type: 'built', id: req.id, result: await build(req) });
     } else if (req.type === 'slice') {
       ctx.postMessage({ type: 'sliced', id: req.id, result: await slice(req) });
+    } else if (req.type === 'frame') {
+      ctx.postMessage({ type: 'framed', id: req.id, result: await frame(req) });
     }
   } catch (err) {
     ctx.postMessage({

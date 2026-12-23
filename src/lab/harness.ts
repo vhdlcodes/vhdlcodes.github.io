@@ -16,7 +16,8 @@
  *   HEX0..HEX5 / seg              -> 7-segment digits (active-low)
  *   uart_rx / rx                  -> terminal typing
  *   uart_tx / tx                  -> terminal + VGA tee
- *   vga_hs/vs/r/g/b               -> monitor signals (waveform)
+ *   vga_hs/vs/r/g/b               -> monitor (one frame recorded on request)
+ *   rgb                           -> RGB LEDs, { b, g, r } per LED from bit 0
  *   digit                         -> SW[3:0] (7-seg example)
  *   rst / reset_n ...             -> power-on reset pulse
  * Anything else: inputs tied to 0, outputs observed in the waveform.
@@ -381,6 +382,40 @@ ${dummyWires.map((w) => '  ' + w).join('\n')}
         #${UART_BIT_NS};
         $display("@@TX %0d %0d", $time, tx_byte);
       end
+    end
+  end
+
+  // Monitor: with +FRAME=n, record the VGA pins from one falling edge of
+  // vsync to the next, then stop.
+  integer vfd, vwant, vcount_f;
+  reg vrec;
+  wire [13:0] vga_bus = {vga_hs_w, vga_vs_w, vga_rgb_w};
+  integer hs_edges;
+  initial begin
+    vrec = 1'b0; vcount_f = -1; hs_edges = 0;
+    if ($value$plusargs("FRAME=%d", vwant)) begin
+      vfd = $fopen("vga.txt", "w");
+      fork
+        forever @(negedge vga_vs_w) if ($time > 0) begin
+          vcount_f = vcount_f + 1;
+          if (vcount_f == vwant) begin
+            vrec = 1'b1;
+            #0 $fwrite(vfd, "%0d %b\\n", $time, vga_bus);
+          end else if (vcount_f == vwant + 1) begin
+            $fwrite(vfd, "end %0d\\n", $time);
+            $fclose(vfd);
+            $display("@@VGA done");
+            $finish;
+          end
+        end
+        forever @(vga_bus) if (vrec) $fwrite(vfd, "%0d %b\\n", $time, vga_bus);
+        forever @(vga_hs_w) hs_edges = hs_edges + 1;
+        #4000000 if (hs_edges < 3) begin
+          if (vga_hs_w === 1'bx || vga_vs_w === 1'bx) $display("@@VGA unknown");
+          else $display("@@VGA still");
+          $finish;
+        end
+      join
     end
   end
 

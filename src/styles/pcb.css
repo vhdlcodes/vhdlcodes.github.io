@@ -1,83 +1,35 @@
-/* Virtual board = dark realistic PCB artwork (src/lab/pcb.ts) on a glass bench.
-   Material system: OLED-black base, liquid-glass panels, dark neumorphic
-   controls, emissive glow only on truly active elements (lit LEDs,
-   connected ports, running chip). The PCB art itself is never glassified. */
-.board-wrap{padding:18px;background:
-  radial-gradient(120% 90% at 50% 0%,rgba(45,212,191,.08),transparent 60%),
-  linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,0) 42%),
-  #050607}
-.pcb-svg{width:100%;height:auto;display:block;filter:drop-shadow(0 34px 54px rgba(0,0,0,.75))}
-.pcb-title{font-family:var(--mono);font-size:32px;font-weight:800;letter-spacing:.06em}
-.pcb-subtitle{font-family:var(--mono);font-size:12.5px;letter-spacing:.22em}
-.pcb-silk-sm{font-family:var(--mono);font-size:11px;letter-spacing:.13em}
-.pcb-chip-name{font-family:var(--mono);font-size:24px;font-weight:800;fill:#e8e6df;letter-spacing:.04em}
-.pcb-chip-sub{font-family:var(--mono);font-size:12px;letter-spacing:.2em;fill:#9aa0a8}
-.pcb-running{filter:drop-shadow(0 0 6px currentColor)}
-.pcb-mem-name{font-family:var(--mono);font-size:15px;font-weight:700;fill:#e8e6df;letter-spacing:.08em}
-.pcb-mem-sub{font-family:var(--mono);font-size:10.5px;letter-spacing:.15em}
-.pcb-hex-digit{font-family:var(--mono);font-size:52px;font-weight:800;fill:#ff5a5a;filter:drop-shadow(0 0 8px rgba(255,60,60,.95)) drop-shadow(0 0 22px rgba(255,60,60,.55))}
-.pcb-hex-digit.off{fill:rgba(255,90,90,.13);filter:none}
+/* Virtual board artwork (src/lab/pcb.ts). Only what the design drives lights up. */
+.board-wrap{padding:16px;background:#0e1215}
+.pcb-svg{width:100%;height:auto;display:block}
+.pcb-svg text{font-family:var(--sans)}
+.pcb-title{font-size:31px;font-weight:600;letter-spacing:-.01em}
+.pcb-subtitle{font-size:14px;letter-spacing:.04em}
+.pcb-silk-sm{font-size:13px;letter-spacing:.02em}
+.pcb-chip-name{font-size:25px;font-weight:600;fill:#e8e6df}
+.pcb-chip-sub{font-size:13px;letter-spacing:.04em;fill:#9aa0a8}
+.pcb-chip-state{font-size:15px;font-weight:500;fill:#84929a}
+.pcb-chip-state[data-state="running"]{fill:#2de0c4}
+.pcb-chip-state[data-state="failed"]{fill:#ff8a76}
+.pcb-mem-name{font-size:16px;font-weight:600;fill:#e8e6df}
+.pcb-mem-sub{font-size:12px;letter-spacing:.02em}
+.pcb-digit path{fill:rgba(255,90,90,.09)}
+.pcb-digit path.on{fill:#ff5247}
 
-/* LEDs: emissive only when lit */
-.pcb-led .led-lens{fill:#1a201c;stroke:rgba(233,231,223,.3);stroke-width:1.4;transition:fill .15s,filter .15s}
-.pcb-led.on .led-lens{fill:var(--led,#4ade80);filter:drop-shadow(0 0 7px var(--led,#4ade80)) drop-shadow(0 0 18px var(--led,#4ade80)) drop-shadow(0 0 34px var(--led,#4ade80))}
-.pcb-rgb .rgb-lens{filter:drop-shadow(0 0 10px rgba(244,114,182,.8));animation:pcb-rgb-pulse 2.6s ease-in-out infinite alternate}
-@keyframes pcb-rgb-pulse{from{opacity:.75}to{opacity:1}}
+.pcb-led .led-lens{fill:#1d2421;stroke:rgba(233,231,223,.3);stroke-width:1.4}
+.pcb-led.on .led-lens{fill:var(--led,#4ade80);stroke:none;filter:drop-shadow(0 0 5px var(--led,#4ade80))}
+.pcb-rgb .rgb-lens{fill:#d9d6cb}
+.pcb-rgb.on .rgb-lens{fill:var(--rgb);filter:drop-shadow(0 0 6px var(--rgb))}
 
-/* Neumorphic slide switches: soft extruded actuator, inset track */
-.pcb-sw{cursor:pointer;outline:none}
-.pcb-sw .sw-body{transition:stroke .15s}
-.pcb-sw .sw-act{fill:#aeb4bc;filter:drop-shadow(2px 3px 3px rgba(0,0,0,.65)) drop-shadow(-1px -1px 1px rgba(255,255,255,.28));transition:transform .18s ease,fill .18s ease,filter .18s ease}
-.pcb-sw:hover .sw-body{stroke:#9aa0a8}
-.pcb-sw.on .sw-act{transform:translateY(-24px);fill:#2dd4bf;filter:drop-shadow(0 0 7px rgba(45,212,191,.9)) drop-shadow(0 0 18px rgba(45,212,191,.55))}
-.pcb-sw:focus-visible .sw-body,.pcb-key:focus-visible .key-body,.pcb-port:focus-visible .port-ring{stroke:#5eead4;stroke-width:2.6}
-
-/* Momentary push buttons: extruded cap, pressed = inset + glow ring */
-.pcb-key{cursor:pointer;outline:none}
-.pcb-key .key-cap{transform-box:fill-box;transform-origin:center;filter:drop-shadow(2px 3px 3px rgba(0,0,0,.65)) drop-shadow(-1px -1px 1px rgba(255,255,255,.22));transition:transform .07s ease,filter .07s ease}
-.pcb-key .key-glint{transition:opacity .07s ease}
-.pcb-key:hover .key-body{stroke:#9aa0a8}
-.pcb-key.pressed .key-cap{transform:translateY(3px) scale(.93);filter:drop-shadow(0 0 8px rgba(45,212,191,.85)) drop-shadow(0 0 20px rgba(45,212,191,.5))}
-.pcb-key.pressed .key-glint{opacity:.15}
-
-/* Connectable ports: muted when unplugged, OLED glow ring + LINK dot when connected */
-.pcb-port{cursor:pointer;outline:none}
-.pcb-port .port-ring{fill:transparent;stroke:transparent;stroke-width:2.4;transition:stroke .18s ease,filter .18s ease}
-.pcb-port:hover .port-ring{stroke:rgba(94,234,212,.45)}
-.pcb-port .port-dot{fill:#2b2f36;stroke:rgba(233,231,223,.35);stroke-width:1.2;transition:fill .18s ease,filter .18s ease}
-.pcb-port .port-label{transition:fill .18s ease}
-.pcb-port.connected .port-ring{stroke:#2dd4bf;filter:drop-shadow(0 0 6px rgba(45,212,191,.95)) drop-shadow(0 0 18px rgba(45,212,191,.6)) drop-shadow(0 0 38px rgba(45,212,191,.35))}
-.pcb-port.connected .port-dot{fill:#2dd4bf;filter:drop-shadow(0 0 6px rgba(45,212,191,1)) drop-shadow(0 0 14px rgba(45,212,191,.7))}
-.pcb-port.connected .port-label{fill:#5eead4}
-.pcb-port.connected .eth-led{fill:#4ade80;filter:drop-shadow(0 0 6px rgba(74,222,128,.95))}
-.pcb-port.connected .eth-led.amber{fill:#fbbf24;filter:drop-shadow(0 0 6px rgba(251,191,36,.95))}
-
-/* Port status + instrument chips under the board (liquid glass + neumorphism) */
-.port-status{margin-top:14px;font-family:var(--mono);font-size:12.5px;line-height:1.7;color:#9fb3c0;
-  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));
-  border:1px solid rgba(255,255,255,.09);border-top-color:rgba(255,255,255,.22);
-  border-radius:14px;padding:11px 15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 34px rgba(0,0,0,.5)}
-.port-status b{color:#5eead4;text-shadow:0 0 10px rgba(45,212,191,.65)}
-.ports{display:flex;gap:9px;flex-wrap:wrap;position:relative;margin-top:12px}
-.port-chip{font-family:var(--mono);font-size:11.5px;color:#9fb3c0;cursor:pointer;
-  border:1px solid rgba(255,255,255,.08);border-top-color:rgba(255,255,255,.2);
-  background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.012));
-  padding:8px 12px;border-radius:999px;
-  box-shadow:4px 5px 12px rgba(0,0,0,.55),-2px -2px 7px rgba(255,255,255,.045),inset 0 1px 0 rgba(255,255,255,.07);
-  transition:color .18s,box-shadow .18s,transform .12s}
-.port-chip:hover{color:#dbe7ee;transform:translateY(-1px)}
-.port-chip:active{transform:translateY(0);box-shadow:inset 3px 4px 9px rgba(0,0,0,.6),inset -2px -2px 6px rgba(255,255,255,.04)}
-.port-chip.on{color:#5eead4;border-color:rgba(45,212,191,.55);
-  box-shadow:inset 3px 4px 9px rgba(0,0,0,.55),inset -2px -2px 6px rgba(255,255,255,.04),0 0 14px rgba(45,212,191,.35)}
-.port-chip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#39424c;margin-right:7px;vertical-align:1px}
-.port-chip.on .dot{background:#2dd4bf;box-shadow:0 0 8px rgba(45,212,191,1),0 0 16px rgba(45,212,191,.6)}
-
-/* Active instrument panel glow */
-.panel.instrument-live{border-color:rgba(45,212,191,.5)!important;
-  box-shadow:0 0 0 1px rgba(45,212,191,.22),0 0 26px rgba(45,212,191,.18),0 24px 60px rgba(0,0,0,.55)!important}
-.media.instrument-live h4{color:#5eead4;text-shadow:0 0 10px rgba(45,212,191,.6)}
-
-@media (prefers-reduced-motion:reduce){
-  .pcb-rgb .rgb-lens{animation:none}
-  .pcb-sw .sw-act,.pcb-key .key-cap,.port-chip{transition:none}
-}
+.pcb-sw,.pcb-key,.pcb-port[role]{cursor:pointer;outline:none}
+.pcb-sw .sw-act{fill:#b9bfc6;transition:transform .14s ease,fill .14s ease}
+.pcb-sw:hover .sw-body,.pcb-key:hover .key-body{stroke:#9aa0a8}
+.pcb-sw.on .sw-act{transform:translateY(-24px);fill:#2de0c4}
+.pcb-key .key-cap{transform-box:fill-box;transform-origin:center;transition:transform .07s ease}
+.pcb-key.pressed .key-cap{transform:scale(.88);fill:#2de0c4}
+.pcb-key.pressed .key-glint{opacity:0}
+.pcb-sw:focus-visible .sw-body,.pcb-key:focus-visible .key-body,.pcb-port:focus-visible .port-ring{stroke:#5cebd4;stroke-width:2.6}
+.pcb-port .port-ring{fill:transparent;stroke:transparent;stroke-width:2}
+.pcb-port[role]:hover .port-ring{stroke:rgba(255,255,255,.3)}
+.pcb-port.connected .port-ring{stroke:#2de0c4}
+.pcb-port.connected .port-label{fill:#5cebd4}
+@media (prefers-reduced-motion:reduce){.pcb-sw .sw-act,.pcb-key .key-cap{transition:none}}

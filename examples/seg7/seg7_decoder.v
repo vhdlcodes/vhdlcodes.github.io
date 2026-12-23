@@ -1,6 +1,6 @@
 // 7-segment decoder: hex digit in, segments out.
-// SW[3:0] selects the digit; HEX0 shows it. Real simulation —
-// flip the switches after Build + Run (best on DE1 / DE1-SoC).
+// SW[3:0] selects the digit; HEX0 shows it.
+// Choose the DE1 board, press Build, and flip the switches.
 module seg7_decoder (
   input  wire [3:0] digit,
   output reg  [6:0] seg        // g f e d c b a, active-low

@@ -1,7 +1,7 @@
 {
   "id": "seg7",
   "title": "7-segment decoder (Verilog)",
-  "label": "7-seg decoder · real sim",
+  "label": "7-seg decoder",
   "surface": "lab",
   "language": "verilog",
   "board": "DE1",

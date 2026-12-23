@@ -1,7 +1,7 @@
 {
   "id": "uart-echo",
   "title": "UART echo",
-  "label": "UART echo · real sim",
+  "label": "UART echo",
   "surface": "lab",
   "language": "verilog",
   "board": "Zybo / DE1",

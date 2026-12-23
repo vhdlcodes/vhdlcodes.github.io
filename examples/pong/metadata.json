@@ -1,7 +1,7 @@
 {
   "id": "pong",
-  "title": "Pong on VGA",
-  "label": "Pong on VGA",
+  "title": "Pong, frame by frame",
+  "label": "Pong, frame by frame",
   "surface": "lab",
   "language": "verilog",
   "board": "DE1 / Zybo",
@@ -12,11 +12,13 @@
     "video"
   ],
   "protocol": "VGA",
-  "description": "Roadmap example: a playable Pong rendered by RTL. Demo placeholder, labelled.",
-  "expectedOutput": "Planned — demo logic only today.",
-  "engine": "demo",
+  "description": "The classic game drawn by logic at one pixel per clock. Set your paddle with the switches and step through the frames.",
+  "expectedOutput": "SW = 6 returns the ball; SW = 0 misses it and the court turns red.",
+  "engine": "real",
   "topModule": "pong",
-  "files": [],
+  "files": [
+    "pong.v"
+  ],
   "href": "/lab/?example=pong",
   "order": 9
 }

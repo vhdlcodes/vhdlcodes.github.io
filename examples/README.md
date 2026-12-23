@@ -21,7 +21,7 @@ examples/
 | Field | Meaning |
 |---|---|
 | `id` | Must equal the folder name. Used in URLs: `/lab/?example=<id>`, `/maker/#example=<id>` |
-| `title` / `label` | Short title; label is what the Lab picker/bubbles show (include the honest engine suffix, e.g. `· real sim`) |
+| `title` / `label` | Short title; label is what the Lab picker shows |
 | `surface` | `lab` or `maker` |
 | `language` | `verilog`, `systemverilog`, `vhdl`, or `arduino` |
 | `board` | Board it targets, e.g. `Zybo / DE1`, `uno`, `esp32`, `giga` |

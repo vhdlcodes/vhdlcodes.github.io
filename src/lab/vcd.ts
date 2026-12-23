@@ -1,22 +1,20 @@
 /**
  * Minimal VCD reader for the Lab waveform viewer.
  *
- * Produces the exact shape waveform.ts consumes: hierarchical path,
- * width, and transitions { timeNs, value } with value a packed number
- * or 'x' / 'z'. Transitions per signal are capped (stride downsample,
- * first/last kept) so a chatty clock or counter cannot flood the UI;
- * the viewer is a scope, not an archive.
+ * Every change is kept as the simulator wrote it (see trace.ts). A signal
+ * that changes too often to keep whole loses its oldest changes, never
+ * some of them in between.
  */
+import { newTrace, push, X, Z, type Trace } from './trace.js';
 
 export interface VcdSignal {
   path: string;
   name: string;
   group: string;
   width: number;
-  transitions: { timeNs: number; value: number | 'x' | 'z' }[];
+  trace: Trace;
 }
 
-const MAX_TRANSITIONS = 3000;
 const MAX_SIGNALS = 160;
 
 export function parseVcd(text: string): VcdSignal[] {
@@ -80,7 +78,7 @@ export function parseVcd(text: string): VcdSignal[] {
           name,
           group,
           width,
-          transitions: [],
+          trace: newTrace(),
         };
         byCode.set(code, sig);
         order.push(sig);
@@ -101,7 +99,7 @@ export function parseVcd(text: string): VcdSignal[] {
 
     // Scalar: 0!  1"  x#  z$
     // Vector: b1010 !   bx !   bz !
-    let value: number | 'x' | 'z';
+    let value: number;
     let code: string;
     if (line[0] === 'b' || line[0] === 'B') {
       const sp = line.indexOf(' ');
@@ -109,30 +107,18 @@ export function parseVcd(text: string): VcdSignal[] {
       const bits = line.slice(1, sp).toLowerCase();
       code = line.slice(sp + 1).trim();
       if (/^[01]+$/.test(bits)) value = parseInt(bits, 2);
-      else if (bits.includes('z') && !bits.includes('x')) value = 'z';
-      else value = 'x';
+      else if (bits.includes('z') && !bits.includes('x')) value = Z;
+      else value = X;
     } else if (/^[01xXzZ]/.test(line)) {
       const c = line[0].toLowerCase();
       code = line.slice(1).trim();
-      value = c === 'x' || c === 'z' ? c : parseInt(c, 10);
+      value = c === 'x' ? X : c === 'z' ? Z : parseInt(c, 10);
     } else {
       continue;
     }
     const sig = byCode.get(code);
     if (!sig) continue;
-    const tr = sig.transitions;
-    if (tr.length && tr[tr.length - 1].value === value) continue;
-    tr.push({ timeNs: time, value });
+    push(sig.trace, time, value);
   }
-
-  for (const sig of order) {
-    const tr = sig.transitions;
-    if (tr.length > MAX_TRANSITIONS) {
-      const stride = Math.ceil(tr.length / MAX_TRANSITIONS);
-      const kept = tr.filter((_, i) => i % stride === 0);
-      if (kept[kept.length - 1] !== tr[tr.length - 1]) kept.push(tr[tr.length - 1]);
-      sig.transitions = kept;
-    }
-  }
-  return order.filter((s) => s.transitions.length > 0);
+  return order.filter((s) => s.trace.n > 0);
 }

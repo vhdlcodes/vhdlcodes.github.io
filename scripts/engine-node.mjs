@@ -15,11 +15,12 @@ async function stage(name, files, args){
   return{code,out:out.join('\n'),err:err.join('\n'),rt};
 }
 const conf=(top)=>['basedir:/work','module:system.vpi','module:v2005_math.vpi','module:v2009.vpi','-t:dll','flag:DLL=vvp.tgt','generation:2012','generation:no-specify','out:/.engine/program.vvp','iwidth:32','widthcap:65536','functor:cprop','functor:nodangle','root:'+top,''].join('\n');
-export async function simulate(src, top){
+export async function simulate(src, top, files={}, args=[]){
   const pp=await stage('ivlpp',{'/work/a.v':src,'/.engine/flags':'D:__ICARUS__=1\n'},['-F','/.engine/flags','-L','-o','/.engine/p.v','/work/a.v']);
   if(pp.code) return {ok:false,log:pp.err+pp.out};
   const cc=await stage('ivl',{'/.engine/p.v':new Uint8Array(pp.rt.FS.readFile('/.engine/p.v')),'/.engine/engine.conf':conf(top)},['-C/.engine/engine.conf','--','/.engine/p.v']);
   if(cc.code||!cc.rt.FS.analyzePath('/.engine/program.vvp').exists) return {ok:false,log:cc.err+cc.out};
-  const r=await stage('vvp',{'/.engine/program.vvp':new Uint8Array(cc.rt.FS.readFile('/.engine/program.vvp'))},['/.engine/program.vvp']);
-  return{ok:r.code===0,out:r.out,log:cc.err+r.err};
+  const r=await stage('vvp',{...files,'/.engine/program.vvp':new Uint8Array(cc.rt.FS.readFile('/.engine/program.vvp'))},['/.engine/program.vvp',...args]);
+  const read=(p)=>r.rt.FS.analyzePath(p).exists?new TextDecoder().decode(r.rt.FS.readFile(p)):null;
+  return{ok:r.code===0,out:r.out,log:cc.err+r.err,read};
 }
