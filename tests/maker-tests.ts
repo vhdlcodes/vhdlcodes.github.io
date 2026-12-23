@@ -19,7 +19,7 @@ import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART, THUMBNAIL_TYPES } f
 import {
   snapE, stepE, formatEng, parseEng, DIAL_SPECS, valueToAngle, angleToValue,
   dialStep, dialFromAngle, DIODE_TYPES, diodeType, diodeCurrent, ivCurve,
-  WaveBuffer, autoscale, cursorDelta,
+  WaveBuffer, autoscale, STANDARD_VALUES, cursorDelta,
 } from '../src/maker/dials.js';
 
 let passed = 0;
@@ -592,6 +592,24 @@ async function controllerTests(): Promise<void> {
   const pwm = new WaveBuffer();
   for (let k = 0; k < 40; k++) pwm.push(k * 0.001, k % 4 < 2 ? 1 : 0);
   check('pwm trace digital levels', pwm.samples.every((x) => x.v === 0 || x.v === 1));
+}
+
+/* ---- pop-up knob standard values (build17) ---- */
+{
+  for (const [type, values] of Object.entries(STANDARD_VALUES)) {
+    const spec = DIAL_SPECS[type];
+    check(`standard values exist for ${type}`, !!spec && values.length >= 5);
+    check(`standard values within dial range for ${type}`,
+      values.every((v) => v >= spec.min && v <= spec.max));
+    check(`standard values sorted for ${type}`,
+      values.every((v, k) => k === 0 || v > values[k - 1]));
+  }
+  check('resistor chips include 220 and 10k',
+    STANDARD_VALUES.resistor.includes(220) && STANDARD_VALUES.resistor.includes(10000));
+  check('capacitor chips include 25pF tank and 100uF bulk',
+    STANDARD_VALUES.capacitor.includes(25e-12) && STANDARD_VALUES.capacitor.includes(100e-6));
+  check('battery chips include 3.3/5/9V',
+    [3.3, 5, 9].every((v) => STANDARD_VALUES.battery.includes(v)));
 }
 
 async function main(): Promise<void> {

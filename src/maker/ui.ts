@@ -23,7 +23,7 @@ import {
 import { ConsoleBus } from '../lab/console-bus';
 import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART } from './art';
 import {
-  DIAL_SPECS, SUPPLY_V_SPEC, SUPPLY_I_SPEC, ANTENNA_LEN_SPEC, CRYSTAL_FREQ_SPEC,
+  DIAL_SPECS, STANDARD_VALUES, SUPPLY_V_SPEC, SUPPLY_I_SPEC, ANTENNA_LEN_SPEC, CRYSTAL_FREQ_SPEC,
   ZENER_SPEC, DIODE_TYPES, diodeType, ivCurve, formatEng, parseEng, snapE,
   clampDial, valueToAngle, dialFromAngle, dialStep, WaveBuffer, autoscale,
   cursorDelta, WAVE_COLORS, type DialSpec,
@@ -1344,6 +1344,7 @@ function makeDial(opts: DialOpts): HTMLElement {
       <input class="dial-entry" type="text" inputmode="decimal" aria-label="Type a value, e.g. 4k7"
         placeholder="4k7" value="${formatEng(value, opts.spec.unit)}" />
     </div>`;
+  wrap.dataset.dialLabel = opts.label;
   const knob = wrap.querySelector('.dial-knob') as HTMLElement;
   const pointer = wrap.querySelector('.dial-pointer') as HTMLElement;
   const readout = wrap.querySelector('.dial-readout') as HTMLElement;
@@ -1363,8 +1364,15 @@ function makeDial(opts: DialOpts): HTMLElement {
     paint();
     if (click) clickSound();
     opts.onChange(value);
+    // Keep twin dials (inspector dock + pop-up knob) in sync.
+    document.querySelectorAll<HTMLElement>('.dial-wrap').forEach((w) => {
+      if (w !== wrap && w.dataset.dialLabel === opts.label) {
+        (w as unknown as { __setValue?: (v: number) => void }).__setValue?.(value);
+      }
+    });
   };
   paint();
+  (wrap as unknown as { __setValue: (v: number) => void }).__setValue = (v: number) => { value = clampDial(opts.spec, v); paint(); };
 
   knob.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -1445,12 +1453,161 @@ function relabelValue(c: UiComp, spec: DialSpec): void {
   c.label = suffix && !/^\d/.test(suffix) ? `${base} ${suffix}` : base;
 }
 
+
+/* ---------------- pop-up knob card ----------------
+ * Selecting a component pops a floating knob card anchored near it on
+ * the canvas: the same tactile dial as the inspector (synced both
+ * ways) plus one-tap standard-value chips. Esc / outside click /
+ * close button dismisses; on small screens it becomes a bottom sheet.
+ */
+
+function hideKnobPopup(): void {
+  document.getElementById('knob-popup')?.remove();
+}
+
+function renderKnobPopup(c: UiComp): void {
+  hideKnobPopup();
+  const spec = DIAL_SPECS[c.type];
+  const isDiode = c.type === 'diode' || c.type === 'led';
+  if (!spec && !isDiode) return;
+  const shell = document.querySelector('.canvas-shell') as HTMLElement | null;
+  const canvas = $('bench-canvas') as HTMLCanvasElement;
+  if (!shell || !canvas) return;
+  const card = document.createElement('div');
+  card.id = 'knob-popup';
+  card.className = 'knob-popup';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', `${c.label} value pop-up`);
+  // Anchor near the component, clamped inside the shell so it never
+  // covers the part itself: prefer above, flip below near the top.
+  const rect = canvas.getBoundingClientRect();
+  const cx = (px(c.x) / canvas.width) * rect.width;
+  const cy = (py(c.y) / canvas.height) * rect.height;
+  const cardW = 300;
+  const left = Math.max(8, Math.min(rect.width - cardW - 8, cx - cardW / 2));
+  card.style.left = `${left}px`;
+  if (cy > 330) { card.style.bottom = `${rect.height - cy + 26}px`; }
+  else { card.style.top = `${cy + 30}px`; }
+
+  const head = document.createElement('div');
+  head.className = 'knob-popup-head';
+  head.innerHTML = `<span class="insp-thumb" id="popup-thumb">${partThumbnail(c.type, { ...(c.params ?? {}), value: c.value }, c.color)}</span>
+    <b id="popup-title">${escapeHtml(c.label)}</b>
+    <button type="button" class="chip-btn knob-popup-close" aria-label="Close value pop-up">✕</button>`;
+  card.append(head);
+  head.querySelector('.knob-popup-close')!.addEventListener('click', () => {
+    hideKnobPopup();
+    canvas.focus?.();
+  });
+
+  const refreshPopupThumb = () => {
+    const t = document.getElementById('popup-thumb');
+    if (t) t.innerHTML = partThumbnail(c.type, { ...(c.params ?? {}), value: c.value }, c.color);
+    const title = document.getElementById('popup-title');
+    if (title) title.textContent = c.label;
+    const it = document.getElementById('insp-thumb');
+    if (it) it.innerHTML = partThumbnail(c.type, { ...(c.params ?? {}), value: c.value }, c.color);
+    const ititle = document.getElementById('insp-title');
+    if (ititle) ititle.textContent = c.label;
+  };
+
+  if (spec) {
+    card.append(makeDial({
+      label: `${c.type} value`, spec, value: c.value,
+      onChange: (v) => {
+        c.value = v;
+        relabelValue(c, spec);
+        refreshPopupThumb();
+        solverUpdate(c.id, { value: v });
+        markActiveChip();
+      },
+    }));
+    const chips = document.createElement('div');
+    chips.className = 'knob-chips';
+    chips.setAttribute('aria-label', 'Standard values');
+    const markActiveChip = () => {
+      chips.querySelectorAll<HTMLButtonElement>('.knob-chip').forEach((b) => {
+        const v = Number(b.dataset.value);
+        b.classList.toggle('active', Math.abs(v - c.value) / Math.max(v, 1e-12) < 0.01);
+        b.setAttribute('aria-pressed', String(Math.abs(v - c.value) / Math.max(v, 1e-12) < 0.01));
+      });
+    };
+    for (const v of STANDARD_VALUES[c.type] ?? []) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-btn knob-chip';
+      b.dataset.value = String(v);
+      b.textContent = formatEng(v, spec.unit);
+      b.addEventListener('click', () => {
+        c.value = v;
+        relabelValue(c, spec);
+        refreshPopupThumb();
+        solverUpdate(c.id, { value: v });
+        // Sync both dials' knobs/readouts without rebuilding (keeps focus).
+        document.querySelectorAll<HTMLElement>('.dial-wrap').forEach((w) => {
+          if (w.dataset.dialLabel === `${c.type} value`) {
+            (w as unknown as { __setValue?: (x: number) => void }).__setValue?.(v);
+          }
+        });
+        markActiveChip();
+      });
+      chips.append(b);
+    }
+    if (chips.childElementCount) card.append(chips);
+    markActiveChip();
+  }
+
+  if (isDiode) {
+    const chips = document.createElement('div');
+    chips.className = 'knob-chips';
+    chips.setAttribute('aria-label', 'Diode types');
+    const currentId = String(c.params?.diodeType ?? (c.type === 'led' ? 'led-red' : 'silicon'));
+    for (const d of DIODE_TYPES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-btn knob-chip' + (d.id === currentId ? ' active' : '');
+      b.textContent = `${d.name} · ${d.vf.toFixed(2)} V`;
+      b.setAttribute('aria-pressed', String(d.id === currentId));
+      b.addEventListener('click', () => {
+        c.params = {
+          ...(c.params ?? {}), diodeType: d.id, vf: d.vf, n: d.n, rs: d.rs,
+          ...(d.vz ? { vz: Number(c.params?.vz) > 0 ? Number(c.params?.vz) : d.vz } : { vz: 0 }),
+        };
+        if (d.color) c.color = d.color;
+        c.label = d.name;
+        solverUpdate(c.id, { params: { vf: d.vf, n: d.n, rs: d.rs, vz: Number(c.params.vz ?? 0) } });
+        renderInspector(); // rebuilds inspector + this pop-up, synced
+      });
+      chips.append(b);
+    }
+    card.append(chips);
+    const note = document.createElement('span');
+    note.className = 'note';
+    note.textContent = 'I-V curve + Zener dial in the inspector below.';
+    card.append(note);
+  }
+
+  shell.append(card);
+}
+
+// Dismiss pop-up on outside click / Esc (selection itself is kept).
+document.addEventListener('pointerdown', (e) => {
+  const card = document.getElementById('knob-popup');
+  if (!card) return;
+  const t = e.target as HTMLElement;
+  if (!card.contains(t) && t.id !== 'bench-canvas') hideKnobPopup();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') hideKnobPopup();
+});
+
 function renderInspector(): void {
   const el = $('inspector');
   const c = state.comps.find((x) => x.id === state.selectedId);
   el.innerHTML = '';
   if (!c) {
-    el.innerHTML = '<span class="note">Click a component to dial its value live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper. Bench supply decade dials live in Instruments.</span>';
+    hideKnobPopup();
+    el.innerHTML = '<span class="note">Click a component — a pop-up knob appears so you can dial its value live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper. Bench supply decade dials live in Instruments.</span>';
     return;
   }
   const burnt = state.burntIds.has(c.id);
@@ -1654,6 +1811,7 @@ function renderInspector(): void {
     loadSolver(); renderControlStrip(); renderInspector(); refreshWaveOptions();
   });
   actions.querySelector('#insp-repair')?.addEventListener('click', () => repairComp(c.id));
+  renderKnobPopup(c);
 }
 
 let inspIvRedraw: (() => void) | null = null;

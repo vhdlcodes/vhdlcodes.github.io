@@ -306,3 +306,15 @@ export function cursorDelta(
 export const WAVE_COLORS = [
   '#2dd4bf', '#fbbf24', '#38bdf8', '#f472b6', '#a3e635', '#c4b5fd', '#fb923c', '#f8fafc',
 ];
+
+/** One-tap standard values shown as chips in the pop-up knob card. */
+export const STANDARD_VALUES: Record<string, number[]> = {
+  resistor: [10, 47, 100, 220, 330, 470, 1000, 4700, 10000, 47000, 100000, 1000000],
+  pot: [1000, 5000, 10000, 50000, 100000, 500000],
+  capacitor: [25e-12, 100e-12, 1e-9, 10e-9, 100e-9, 1e-6, 10e-6, 100e-6, 470e-6, 1000e-6],
+  inductor: [100e-9, 1e-6, 10e-6, 100e-6, 1e-3, 10e-3, 100e-3],
+  stepper: [1e-3, 2.2e-3, 4.7e-3, 10e-3, 22e-3, 47e-3],
+  battery: [1.5, 3.3, 3.7, 5, 9, 12, 24],
+  supply: [3.3, 5, 9, 12, 15, 24],
+  speaker: [4, 8, 16, 32, 64],
+};
