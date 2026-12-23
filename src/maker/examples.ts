@@ -630,7 +630,7 @@ void loop() { delay(1000); }`,
     comps: [
       c('rf-module', 5, 11, 0, 'RF feed module', ['rail', 'gnd', 'nfeed'], { params: { drawA: 0.05 } }),
       ...[0, 1, 2, 3, 4, 5].map((k) => c('array-element', 7 + k * 3, 6, 0, `element ${k + 1}`, [`nfeed${k}`, 'gnd'], { params: { radiationR: 50, phaseDeg: k * 30 } })),
-      ...[0, 1, 2, 3, 4, 5].map((k) => wire(5, 11, 7 + k * 3, 8, 'nfeed', `nfeed${k}`, '#38bdf8')),
+      ...[0, 1, 2, 3, 4, 5].map((k) => wire(6.1, 10.5, 5.9 + k * 3, 6, 'nfeed', `nfeed${k}`, '#38bdf8')), // pin to pin
     ],
   });
 

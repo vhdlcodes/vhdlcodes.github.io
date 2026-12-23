@@ -848,27 +848,24 @@ function drawWire(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number): void 
   const [x2, y2] = pinPos(c, 1);
   const v1 = nodeVoltage(c.pins[0]);
   const v2 = nodeVoltage(c.pins[1]);
-  const midX = (x1 + x2) / 2;
-  const bend = Math.min(46, Math.abs(x2 - x1) * 0.22 + 14);
-  const ctrlY = Math.min(y1, y2) - bend;
+  // Along the grid: across first, then up or down, with a small rounded corner.
+  const across = Math.abs(x2 - x1), down = Math.abs(y2 - y1), r = Math.min(8, across, down);
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.arcTo(x2, y1, x2, y2, r);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
   const grad = ctx.createLinearGradient(x1, y1, x2, y2);
   grad.addColorStop(0, rgbCss(voltageColor(v1, vmax)));
   grad.addColorStop(1, rgbCss(voltageColor(v2, vmax)));
   ctx.save();
-  ctx.strokeStyle = 'rgba(0,0,0,.45)';
-  ctx.lineWidth = 7;
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x1, y1 + 3);
-  ctx.quadraticCurveTo(midX, ctrlY + 3, x2, y2 + 3);
-  ctx.stroke();
   ctx.strokeStyle = state.running ? grad : (c.color ?? '#f59e0b');
-  ctx.lineWidth = 4.5;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.quadraticCurveTo(midX, ctrlY, x2, y2);
-  ctx.stroke();
-  // Current dots along the quadratic curve.
+  ctx.lineWidth = 3;
+  path();
+  // Current dots along the wire.
   const i = state.result?.currents[c.id] ?? 0;
   const dot = currentDot(i);
   if (state.running && dot.visible && !reducedMotion) {
@@ -876,9 +873,9 @@ function drawWire(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number): void 
     for (let k = 0; k < n; k++) {
       let t = ((dotPhase * dot.speed * dot.direction) / 260 + k / n) % 1;
       if (t < 0) t += 1;
-      const mt = 1 - t;
-      const x = mt * mt * x1 + 2 * mt * t * midX + t * t * x2;
-      const y = mt * mt * y1 + 2 * mt * t * ctrlY + t * t * y2;
+      const d = t * (across + down);
+      const x = d < across ? x1 + Math.sign(x2 - x1) * d : x2;
+      const y = d < across ? y1 : y1 + Math.sign(y2 - y1) * (d - across);
       ctx.fillStyle = '#fff7d6';
       ctx.shadowColor = '#fbbf24';
       ctx.shadowBlur = 8;
@@ -1563,7 +1560,7 @@ function probeTargetAt(x: number, y: number): TapProbe | null {
     if (c.type === 'wire') {
       const [x1, y1] = pinPos(c, 0);
       const [x2, y2] = pinPos(c, 1);
-      const mx = (x1 + x2) / 2; const my = Math.min(y1, y2) - Math.min(46, Math.abs(x2 - x1) * 0.22 + 14);
+      const [mx, my] = state.mode === 'breadboard' ? centre(c) : [x2, y1]; // the middle of a jumper, the corner of a grid wire
       const d = Math.hypot(mx - x, my - y);
       if (d < bestD) {
         bestD = d;
@@ -1670,7 +1667,8 @@ function compAt(x: number, y: number): UiComp | null {
     if (c.type === 'wire') {
       const [x1, y1] = pinPos(c, 0);
       const [x2, y2] = pinPos(c, 1);
-      const dm = Math.hypot((x1 + x2) / 2 - x, (y1 + y2) / 2 - y);
+      const [mx, my] = state.mode === 'breadboard' ? [(x1 + x2) / 2, (y1 + y2) / 2] : [x2, y1];
+      const dm = Math.hypot(mx - x, my - y);
       if (dm < bestD) { bestD = dm; best = c; }
     }
   }
