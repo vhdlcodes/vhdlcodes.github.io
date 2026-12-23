@@ -111,7 +111,7 @@ const groups = [
           lanes.forEach((lane, li) => {
             const y0 = 24 + li * laneH, amp = laneH * 0.52;
             const x0 = 84, cw = (W - x0 - 24) / lane.cells.length;
-            ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = 'bold 14px ui-monospace, monospace';
+            ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = 'bold 14px "IBM Plex Mono", monospace';
             ctx.fillText(lane.name, 18, y0 + amp / 2 + 5);
             ctx.strokeStyle = lane.color; ctx.lineWidth = 2.6;
             ctx.shadowColor = lane.color; ctx.shadowBlur = 7;
@@ -134,7 +134,7 @@ const groups = [
               }
             });
             ctx.stroke(); ctx.shadowBlur = 0;
-            ctx.fillStyle = 'rgba(207,234,240,.75)'; ctx.font = '11px ui-monospace, monospace';
+            ctx.fillStyle = 'rgba(207,234,240,.75)'; ctx.font = '11px "IBM Plex Mono", monospace';
             lane.cells.forEach((cell, i) => {
               if (typeof cell === 'number') ctx.fillText(String(cell), x0 + i * cw + cw / 2 - 3, y0 + amp + 16);
             });
@@ -179,7 +179,7 @@ const groups = [
     })}
     </div>
     <style>
-      .q-tag{font-family:ui-monospace,monospace;font-size:11.5px;letter-spacing:.1em;
+      .q-tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;
         text-transform:uppercase;color:var(--amber);margin-top:8px}
     </style>
     <div style="height:84px"></div>

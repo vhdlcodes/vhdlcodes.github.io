@@ -606,7 +606,7 @@ const antennaKinds = Object.values(ANTENNAS);
     .jcontrols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 22px;align-items:start}
     .jcontrols label{display:grid;gap:6px;color:var(--faint);font-size:14px}
     .jcontrols input[type=range]{width:100%;accent-color:#a78bfa}
-    .jcontrols input[type=text]{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:ui-monospace,monospace;letter-spacing:.14em}
+    .jcontrols input[type=text]{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:var(--mono);letter-spacing:.14em}
     .jcontrols select{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}
     .jout{grid-column:1/-1;color:#c4b5fd;font-size:14.5px;line-height:1.65;margin:0}
     .journey-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:20px;flex-wrap:wrap}
@@ -622,7 +622,7 @@ const antennaKinds = Object.values(ANTENNAS);
     .wl-controls{flex:1;min-width:250px;display:grid;gap:14px;align-content:start}
     .wl-controls label{display:grid;gap:6px;color:var(--faint);font-size:14px}
     .wl-controls input[type=range]{width:100%;accent-color:#a78bfa}
-    .wl-controls input[type=text]{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:ui-monospace,monospace;letter-spacing:.14em}
+    .wl-controls input[type=text]{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:var(--mono);letter-spacing:.14em}
     .wl-controls select{background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}
     .wl-controls .note,.wl-canvases .note,.note{color:var(--faint);font-size:13.5px}
     #beam-out,#ant-out,#noise-out,#qam-out,#link-out,#fdm-out{color:#c4b5fd;font-size:14.5px;line-height:1.65}
@@ -641,7 +641,7 @@ const antennaKinds = Object.values(ANTENNAS);
     .band-card p{color:var(--faint);font-size:13.5px;margin:0}
     .band-bar{display:block;height:10px;border-radius:5px;background:rgba(148,197,216,.14);overflow:hidden}
     .band-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#2dd4bf,#a78bfa);min-width:3px}
-    .band-meta{font-family:ui-monospace,monospace;font-size:12.5px;color:#5eead4}
+    .band-meta{font-family:var(--mono);font-size:12.5px;color:#5eead4}
     .card .meta a{color:#2dd4bf;text-decoration:none}
     .preset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:6px}
     .preset-card{display:grid;gap:5px;justify-items:start;text-align:left;padding:14px;border-radius:16px;cursor:pointer;
@@ -688,7 +688,7 @@ const antennaKinds = Object.values(ANTENNAS);
       for (let gy = 40; gy < H; gy += 40) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
     }
     function jLabel(x: CanvasRenderingContext2D, text: string, px: number, py: number, color = '#c4b5fd', size = 13) {
-      x.fillStyle = color; x.font = `bold ${size}px ui-monospace, monospace`; x.fillText(text, px, py);
+      x.fillStyle = color; x.font = `bold ${size}px "IBM Plex Mono", monospace`; x.fillText(text, px, py);
     }
     function jState() {
       $('journey-state').textContent = `carried forward: carrier ${fmtFreq(journey.carrierMHz)} · ${ANTENNAS[journey.kind].label} TX ${journey.txPct}% RX ${journey.rxPct}% · message “${journey.message}”`;
@@ -919,7 +919,7 @@ const antennaKinds = Object.values(ANTENNAS);
         x.fillStyle = i === 4 ? 'rgba(251,191,36,.16)' : 'rgba(167,139,250,.14)';
         x.strokeStyle = i === 4 ? 'rgba(251,191,36,.7)' : 'rgba(167,139,250,.6)';
         x.beginPath(); x.roundRect(bx + 3, 26, bw2 - 6, 44, 10); x.fill(); x.stroke();
-        x.fillStyle = '#e2f3f7'; x.font = 'bold 11px ui-monospace, monospace';
+        x.fillStyle = '#e2f3f7'; x.font = 'bold 11px "IBM Plex Mono", monospace';
         x.fillText(b, bx + bw2 / 2 - x.measureText(b).width / 2, 53);
         if (i < blocks.length - 1) { x.fillStyle = '#5eead4'; x.fillText('›', bx + bw2 - 4, 54); }
       });
@@ -954,7 +954,7 @@ const antennaKinds = Object.values(ANTENNAS);
         const bad = b !== bits[i];
         x.fillStyle = bad ? 'rgba(248,113,113,.9)' : 'rgba(45,212,191,.85)';
         x.beginPath(); x.roundRect(gx + i * symW + 2, 418, symW - 4, 26, 6); x.fill();
-        x.fillStyle = '#04120c'; x.font = 'bold 13px ui-monospace, monospace';
+        x.fillStyle = '#04120c'; x.font = 'bold 13px "IBM Plex Mono", monospace';
         x.fillText(String(b), gx + i * symW + symW / 2 - 4, 436);
       });
       jState();
@@ -1273,7 +1273,7 @@ const antennaKinds = Object.values(ANTENNAS);
       ctx.fillStyle = '#04120c'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = 'rgba(45,212,191,.25)'; ctx.lineWidth = 2;
       ctx.strokeRect(14, 14, W - 28, H - 28);
-      ctx.fillStyle = 'rgba(207,234,240,.55)'; ctx.font = '12px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(207,234,240,.55)'; ctx.font = '12px "IBM Plex Mono", monospace';
       ctx.fillText('ANT1 · keep-out: no ground under antenna', 24, 38);
       // Ground pour region (left 55%).
       ctx.fillStyle = 'rgba(20,83,45,.55)'; ctx.fillRect(14, 48, W * 0.52, H - 76);
@@ -1350,7 +1350,7 @@ const antennaKinds = Object.values(ANTENNAS);
       const keepPx = Math.max(4, (p.keepoutMm ?? 6) * pxPerMm);
       ctx.strokeRect(x0 - keepPx, y0 - 62, lenPx + keepPx * 2, 124);
       ctx.setLineDash([]);
-      ctx.fillStyle = '#f9a8d4'; ctx.font = '11px ui-monospace, monospace';
+      ctx.fillStyle = '#f9a8d4'; ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText(`keepout ${p.keepoutMm} mm`, x0 - keepPx, y0 - 68);
       if (par) {
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
@@ -1390,7 +1390,7 @@ const antennaKinds = Object.values(ANTENNAS);
       const y = (db: number) => 12 + ((0 - Math.max(db, -35)) / 35) * (H - 44);
       ctx.strokeStyle = 'rgba(244,114,182,.65)'; ctx.setLineDash([5, 4]);
       ctx.beginPath(); ctx.moveTo(pad, y(-10)); ctx.lineTo(W - 8, y(-10)); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = '#f9a8d4'; ctx.font = '11px ui-monospace, monospace';
+      ctx.fillStyle = '#f9a8d4'; ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText('−10 dB bar', pad + 4, y(-10) - 5);
       ctx.beginPath();
       curve.forEach((pt, i) => i === 0 ? ctx.moveTo(x(pt.freqMHz), y(pt.s11Db)) : ctx.lineTo(x(pt.freqMHz), y(pt.s11Db)));
@@ -1422,7 +1422,7 @@ const antennaKinds = Object.values(ANTENNAS);
       ctx.closePath();
       ctx.fillStyle = 'rgba(167,139,250,.22)'; ctx.fill();
       ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2.2; ctx.stroke();
-      ctx.fillStyle = 'rgba(207,234,240,.85)'; ctx.font = '11px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(207,234,240,.85)'; ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText('pattern', 6, 16); ctx.fillText('up = broadside', cx - 38, 16);
     }
 
@@ -1553,7 +1553,7 @@ const antennaKinds = Object.values(ANTENNAS);
         ctx.quadraticCurveTo(cx, top - 30, cx + 44, H - 40);
         ctx.closePath();
         ctx.fillStyle = color; ctx.fill();
-        ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = '12px ui-monospace, monospace';
+        ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = '12px "IBM Plex Mono", monospace';
         ctx.fillText(label, cx - 30, Math.max(16, top - 36));
       };
       peak(W * 0.36, 18, 'rgba(45,212,191,.55)', 'your signal');
@@ -1600,7 +1600,7 @@ const antennaKinds = Object.values(ANTENNAS);
       ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = 'rgba(148,197,216,.25)';
       ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, H - 10); ctx.moveTo(10, cy); ctx.lineTo(W - 10, cy); ctx.stroke();
-      ctx.fillStyle = 'rgba(207,234,240,.8)'; ctx.font = '12px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(207,234,240,.8)'; ctx.font = '12px "IBM Plex Mono", monospace';
       ctx.fillText('I →', W - 42, cy - 8); ctx.fillText('Q ↑', cx + 8, 22);
       const sigma = Math.sqrt(1 / Math.pow(10, snr / 10)) / Math.SQRT2;
       const rand = mulberry(1234 + qamOrder);
@@ -1631,7 +1631,7 @@ const antennaKinds = Object.values(ANTENNAS);
         octx.fillStyle = fade < 0.45 ? 'rgba(244,114,182,.75)' : 'rgba(167,139,250,.8)';
         octx.fillRect(20 + i * bw, oc.height - 26 - h, Math.max(1.5, bw - 1.5), h);
       }
-      octx.fillStyle = 'rgba(207,234,240,.85)'; octx.font = '12px ui-monospace, monospace';
+      octx.fillStyle = 'rgba(207,234,240,.85)'; octx.font = '12px "IBM Plex Mono", monospace';
       octx.fillText(`OFDM subcarriers in ${width} MHz (pink = faded, coded around)`, 20, 18);
     }
     document.querySelectorAll('.qam-order').forEach((b) => b.addEventListener('click', () => {
@@ -1684,14 +1684,14 @@ const antennaKinds = Object.values(ANTENNAS);
         ctx.beginPath(); ctx.moveTo(txX, topY + 30); ctx.lineTo(W / 2, 26); ctx.lineTo(rxX, topY + 30); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(txX, baseY - 10); ctx.lineTo(W / 2, H - 18); ctx.lineTo(rxX, baseY - 10); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = '#c4b5fd'; ctx.font = '12px ui-monospace, monospace';
+        ctx.fillStyle = '#c4b5fd'; ctx.font = '12px "IBM Plex Mono", monospace';
         ctx.fillText('reflections arrive late → multipath fade', W / 2 - 130, 20);
       }
       if (p.obstacle) {
         ctx.fillStyle = 'rgba(120,80,40,.85)';
         ctx.fillRect(W / 2 - 9, 44, 18, H - 108);
         ctx.strokeStyle = 'rgba(245,158,11,.7)'; ctx.strokeRect(W / 2 - 9, 44, 18, H - 108);
-        ctx.fillStyle = '#fcd34d'; ctx.font = '12px ui-monospace, monospace';
+        ctx.fillStyle = '#fcd34d'; ctx.font = '12px "IBM Plex Mono", monospace';
         ctx.fillText('wall −12 dB', W / 2 - 34, 38);
       }
       const antenna = (x: number, label: string, color: string) => {
@@ -1701,12 +1701,12 @@ const antennaKinds = Object.values(ANTENNAS);
         ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, topY, 4.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#111827'; ctx.fillRect(x - 30, baseY, 60, 30);
         ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.4; ctx.strokeRect(x - 30, baseY, 60, 30);
-        ctx.fillStyle = 'rgba(207,234,240,.92)'; ctx.font = 'bold 13px ui-monospace, monospace';
+        ctx.fillStyle = 'rgba(207,234,240,.92)'; ctx.font = 'bold 13px "IBM Plex Mono", monospace';
         ctx.fillText(label, x - 26, baseY + 20);
       };
       antenna(txX, 'TX →', '#2dd4bf');
       antenna(rxX, '→ RX', '#a78bfa');
-      ctx.fillStyle = 'rgba(207,234,240,.85)'; ctx.font = '12.5px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(207,234,240,.85)'; ctx.font = '12.5px "IBM Plex Mono", monospace';
       ctx.fillText(`${p.distanceM} m · ${fmtFreq(p.freqMHz)} · SNR ${sim.snrDb.toFixed(0)} dB`, W / 2 - 86, H - 14);
     }
 
@@ -1724,7 +1724,7 @@ const antennaKinds = Object.values(ANTENNAS);
       const rand = seededRng(7);
       rows.forEach(([label, color], r) => {
         const mid = rowH * r + rowH / 2;
-        ctx.fillStyle = 'rgba(207,234,240,.8)'; ctx.font = '12px ui-monospace, monospace';
+        ctx.fillStyle = 'rgba(207,234,240,.8)'; ctx.font = '12px "IBM Plex Mono", monospace';
         ctx.fillText(label, 8, mid + 4);
         ctx.strokeStyle = 'rgba(148,197,216,.16)';
         ctx.beginPath(); ctx.moveTo(100, mid); ctx.lineTo(W - 10, mid); ctx.stroke();
@@ -1837,7 +1837,7 @@ const antennaKinds = Object.values(ANTENNAS);
       ctx.strokeStyle = 'rgba(45,212,191,.8)'; ctx.setLineDash([5, 4]);
       ctx.strokeRect(x(sel.centerMHz - bw / 2), 26, x(sel.centerMHz + bw / 2) - x(sel.centerMHz - bw / 2), H - 70);
       ctx.setLineDash([]);
-      ctx.fillStyle = '#5eead4'; ctx.font = '12px ui-monospace, monospace';
+      ctx.fillStyle = '#5eead4'; ctx.font = '12px "IBM Plex Mono", monospace';
       ctx.fillText(`RX filter → ${fdmSelected.toUpperCase()}`, x(sel.centerMHz) - 44, 20);
       const colors: Record<string, string> = { a: '#38bdf8', b: '#2dd4bf', c: '#a78bfa' };
       for (const c of channels) {
@@ -1904,7 +1904,7 @@ const antennaKinds = Object.values(ANTENNAS);
         ctx.fillStyle = '#2dd4bf'; ctx.beginPath(); ctx.arc(x, cy, 5, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = 'rgba(45,212,191,.6)'; ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x, cy - 20); ctx.stroke();
       }
-      ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = '13px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = '13px "IBM Plex Mono", monospace';
       ctx.fillText('-90°', cx - R - 6, cy + 22); ctx.fillText('0°', cx - 8, cy - R - 10); ctx.fillText('+90°', cx + R - 26, cy + 22);
       ctx.fillStyle = '#fbbf24';
       ctx.fillText(`beam → ${peak.toFixed(0)}°`, cx + R * Math.sin(peak * Math.PI / 180) - 34, cy - R * Math.cos(peak * Math.PI / 180) - 14);

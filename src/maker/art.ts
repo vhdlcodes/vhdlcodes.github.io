@@ -276,11 +276,11 @@ export function boardSvg(kind: BoardKind): string {
     const x0 = 136;
     const step = Math.min(34, (W - x0 - 26) / Math.max(1, pins.length - 1));
     return `<rect x="${x0 - 14}" y="${y - 13}" width="${step * (pins.length - 1) + 28}" height="26" rx="5" fill="#0a0f14" stroke="#33465a"/>
-      <text x="${x0 - 20}" y="${y + 4}" text-anchor="end" font-size="10" fill="#8fa6b4" font-family="ui-monospace,monospace">${label}</text>` +
+      <text x="${x0 - 20}" y="${y + 4}" text-anchor="end" font-size="10" fill="#8fa6b4" font-family="IBM Plex Mono,monospace">${label}</text>` +
       pins.map((pin, k) => `<g class="hdr-pin" data-pin="${pin}" tabindex="0" role="button" aria-label="Wire ${pin} to a node">
         <circle cx="${x0 + k * step}" cy="${y}" r="6.5" fill="#101a24" stroke="#d9a441" stroke-width="1.6"/>
         <circle class="hdr-glow" cx="${x0 + k * step}" cy="${y}" r="3" fill="#243140"/>
-        <text x="${x0 + k * step}" y="${y < H / 2 ? y - 19 : y + 27}" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="ui-monospace,monospace">${pin.replace('GPIO', '')}</text></g>`).join('');
+        <text x="${x0 + k * step}" y="${y < H / 2 ? y - 19 : y + 27}" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">${pin.replace('GPIO', '')}</text></g>`).join('');
   };
   const traces = Array.from({ length: 9 }, (_, k) => {
     const y = 44 + k * 15;
@@ -298,23 +298,23 @@ export function boardSvg(kind: BoardKind): string {
     ${header(analog, H - 46, 'ANALOG')}
     <rect x="18" y="74" width="52" height="40" rx="6" fill="#c7d2dc" stroke="#7d97a6"/>
     <rect x="26" y="82" width="36" height="24" rx="3" fill="#8fa6b4"/>
-    <text x="44" y="130" text-anchor="middle" font-size="10" fill="#cfe0ea" font-family="ui-monospace,monospace">USB</text>
+    <text x="44" y="130" text-anchor="middle" font-size="10" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">USB</text>
     <rect x="18" y="140" width="52" height="30" rx="6" fill="#141a21" stroke="#5b7183"/>
-    <text x="44" y="159" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="ui-monospace,monospace">PWR</text>
+    <text x="44" y="159" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">PWR</text>
     <rect x="${W / 2 - 62}" y="72" width="124" height="66" rx="7" fill="#11161d" stroke="#5b7183"/>
     ${Array.from({ length: 10 }, (_, k) => `<path d="M${W / 2 - 52 + k * 11.5} 72v-8M${W / 2 - 52 + k * 11.5} 138v8" stroke="#c8d6de" stroke-width="2"/>`).join('')}
     <text x="${W / 2}" y="102" text-anchor="middle" font-size="13" font-weight="bold" fill="#e8f6f8">${a.short}</text>
     <text x="${W / 2}" y="121" text-anchor="middle" font-size="10.5" fill="#9fb3c0">${a.chip}</text>
     ${a.radio !== 'no radio' ? `<g><rect x="${W - 118}" y="66" width="86" height="58" rx="6" fill="#0d2b26" stroke="${a.accent}"/>
       <path d="M${W - 106} 80h62M${W - 106} 92h62M${W - 106} 104h62" stroke="${a.accent}" stroke-width="3" stroke-linecap="round"/>
-      <text x="${W - 75}" y="140" text-anchor="middle" font-size="10" fill="#cfe0ea" font-family="ui-monospace,monospace">antenna · ${a.radio}</text></g>`
-      : `<text x="${W - 75}" y="100" text-anchor="middle" font-size="10.5" fill="#7d97a6" font-family="ui-monospace,monospace">${a.radio}</text>`}
+      <text x="${W - 75}" y="140" text-anchor="middle" font-size="10" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">antenna · ${a.radio}</text></g>`
+      : `<text x="${W - 75}" y="100" text-anchor="middle" font-size="10.5" fill="#7d97a6" font-family="IBM Plex Mono,monospace">${a.radio}</text>`}
     <circle id="board-power-led" cx="96" cy="88" r="6" fill="#1d3a2e" stroke="#34d399"/>
-    <text x="96" y="110" text-anchor="middle" font-size="9.5" fill="#9fb3c0" font-family="ui-monospace,monospace">POWER</text>
+    <text x="96" y="110" text-anchor="middle" font-size="9.5" fill="#9fb3c0" font-family="IBM Plex Mono,monospace">POWER</text>
     <circle id="board-user-led" cx="96" cy="128" r="6" fill="#3a2c14" stroke="#f59e0b"/>
-    <text x="96" y="150" text-anchor="middle" font-size="9.5" fill="#9fb3c0" font-family="ui-monospace,monospace">USER</text>
+    <text x="96" y="150" text-anchor="middle" font-size="9.5" fill="#9fb3c0" font-family="IBM Plex Mono,monospace">USER</text>
     <g id="board-reset" tabindex="0" role="button" aria-label="Reset board">
       <rect x="${W - 104}" y="148" width="52" height="26" rx="6" fill="#1b2430" stroke="#8fa6b4"/>
-      <circle cx="${W - 78}" cy="161" r="7" fill="#ef4444"/><text x="${W - 78}" y="190" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="ui-monospace,monospace">RESET</text></g>
+      <circle cx="${W - 78}" cy="161" r="7" fill="#ef4444"/><text x="${W - 78}" y="190" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">RESET</text></g>
   </svg>`;
 }

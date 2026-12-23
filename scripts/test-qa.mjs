@@ -592,7 +592,7 @@ check('wireless', 'no console errors', consoleErrors.length === 0, consoleErrors
 await goto('/fpga/', 1800);
 check('fpga', 'fabric + examples + nav tab', await evaluate(
   `!!document.getElementById('fp-canvas') && document.querySelectorAll('.fp-example').length === 4 &&
-   [...document.querySelectorAll('nav a')].some(a => a.textContent.trim() === 'FPGA')`));
+   [...document.querySelectorAll('nav a')].some(a => a.getAttribute('href') === '/fpga/')`));
 check('fpga', 'no heavy pack on fpga page (lazy per-route JS only)', await evaluate(
   `!performance.getEntriesByType('resource').some(r => /\\/(engine|riscv|pagefind)\\//.test(r.name))`));
 await evaluate(`document.getElementById('fabric').scrollIntoView()`);

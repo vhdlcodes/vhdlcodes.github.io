@@ -127,13 +127,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     .pcb-shell canvas{display:block;width:100%;height:auto;touch-action:none;background:#06231c}
     #pcb-status{color:#5eead4;margin:12px 2px;font-size:14px}
     .pcb-nets{display:flex;flex-wrap:wrap;gap:8px}
-    .pcb-nets span{font-family:ui-monospace,monospace;font-size:12.5px;padding:5px 11px;border-radius:999px;
+    .pcb-nets span{font-family:var(--mono);font-size:12.5px;padding:5px 11px;border-radius:999px;
       border:1px solid rgba(148,197,216,.3);color:#cfeaf0}
     .pcb-nets span.done{border-color:rgba(45,212,191,.8);color:#5eead4}
     .pcb-panel{display:flex;gap:26px;flex-wrap:wrap;padding:22px;border-radius:18px;
       border:1px solid rgba(245,158,11,.3);background:linear-gradient(160deg,rgba(36,28,12,.55),rgba(8,14,24,.88))}
     .pcb-stack{flex:1;min-width:260px;display:grid;gap:3px;align-content:start}
-    .pcb-stack .layer{padding:9px 14px;border-radius:6px;font-family:ui-monospace,monospace;font-size:13px}
+    .pcb-stack .layer{padding:9px 14px;border-radius:6px;font-family:var(--mono);font-size:13px}
     .pcb-stack .cu{background:linear-gradient(90deg,#b45309,#f59e0b);color:#1c1005;font-weight:700}
     .pcb-stack .cu.gnd{background:linear-gradient(90deg,#0f766e,#2dd4bf)}
     .pcb-stack .cu.pwr{background:linear-gradient(90deg,#7c3aed,#a78bfa)}
@@ -191,7 +191,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         c.fillRect(24, 24, W - 48, H - 48);
         c.strokeStyle = 'rgba(45,212,191,.35)'; c.setLineDash([6, 5]);
         c.strokeRect(24, 24, W - 48, H - 48); c.setLineDash([]);
-        c.fillStyle = 'rgba(94,234,212,.65)'; c.font = '12px ui-monospace, monospace';
+        c.fillStyle = 'rgba(94,234,212,.65)'; c.font = '12px "IBM Plex Mono", monospace';
         c.fillText('GND POUR', 34, 44);
       }
       c.strokeStyle = 'rgba(94,234,212,.5)'; c.lineWidth = 2; c.strokeRect(16, 16, W - 32, H - 32);
@@ -223,9 +223,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         if (silk && (mode === 'main' || mode === 'silk')) {
           c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4;
           c.strokeRect(part.x - part.w / 2 - 5, part.y - part.h / 2 - 5, part.w + 10, part.h + 10);
-          c.fillStyle = '#fff'; c.font = 'bold 15px ui-monospace, monospace';
+          c.fillStyle = '#fff'; c.font = 'bold 15px "IBM Plex Mono", monospace';
           c.fillText(part.ref, part.x - part.w / 2, part.y - part.h / 2 - 12);
-          c.font = '12px ui-monospace, monospace'; c.fillText(part.label, part.x - 30, part.y + 4);
+          c.font = '12px "IBM Plex Mono", monospace'; c.fillText(part.label, part.x - 30, part.y + 4);
           c.beginPath(); c.arc(part.x - part.w / 2 + 12, part.y - part.h / 2 + 12, 4, 0, Math.PI * 2); c.fill();
         }
         for (const pad of part.pads) {
@@ -235,7 +235,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           c.beginPath(); c.arc(x, y, 10, 0, Math.PI * 2); c.fill();
           c.fillStyle = '#06231c'; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
           if (mode === 'main') {
-            c.fillStyle = 'rgba(207,234,240,.92)'; c.font = '11px ui-monospace, monospace';
+            c.fillStyle = 'rgba(207,234,240,.92)'; c.font = '11px "IBM Plex Mono", monospace';
             c.fillText(pad.net, x - 12, y - 16);
           }
         }

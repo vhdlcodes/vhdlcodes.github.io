@@ -124,7 +124,7 @@ export function initRiscvLinux(root: HTMLElement): void {
     const rows = 25;
     const cw = W / cols;
     const ch = H / rows;
-    ctx.font = `${Math.floor(ch * 0.72)}px ui-monospace, Menlo, Consolas, monospace`;
+    ctx.font = `${Math.floor(ch * 0.72)}px "IBM Plex Mono", monospace`;
     ctx.textBaseline = 'middle';
     const colors: Record<string, string> = {
       '31': '#ff6b6b', '32': '#5eeaa0', '33': '#ffb02e', '34': '#4fc3ff',

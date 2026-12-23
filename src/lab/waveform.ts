@@ -954,7 +954,7 @@ export class WaveformViewer {
 
     // Time ruler with nice ticks.
     const tickNs = niceStep(this.viewSpan / 8);
-    g.font = '10.5px ui-monospace, monospace';
+    g.font = '10.5px "IBM Plex Mono", monospace';
     g.textBaseline = 'middle';
     for (let t = Math.ceil(t0 / tickNs) * tickNs; t <= t1; t += tickNs) {
       const px = x(t);
@@ -984,7 +984,7 @@ export class WaveformViewer {
     }
     if (!this.rows.length) {
       g.fillStyle = '#5b7484';
-      g.font = '13px ui-monospace, monospace';
+      g.font = '13px "IBM Plex Mono", monospace';
       g.fillText('no signals selected — use the signal browser', 16, RULER_H + 26);
     }
 
@@ -1001,7 +1001,7 @@ export class WaveformViewer {
       g.fillStyle = color;
       g.beginPath();
       g.moveTo(px - 6, 0); g.lineTo(px + 6, 0); g.lineTo(px, 9); g.closePath(); g.fill();
-      g.font = 'bold 10px ui-monospace, monospace';
+      g.font = 'bold 10px "IBM Plex Mono", monospace';
       g.fillText(label, px + 8, 12);
       g.lineWidth = 1;
     };
@@ -1045,7 +1045,7 @@ export class WaveformViewer {
     const bot = y + row.height - 10;
     const mid = (top + bot) / 2;
     const transitions = materializeTransitions(def, t0, t1, ctx);
-    g.font = '11px ui-monospace, monospace';
+    g.font = '11px "IBM Plex Mono", monospace';
     for (let i = 0; i < transitions.length; i++) {
       const segStart = Math.max(t0, transitions[i].timeNs);
       const segEnd = i + 1 < transitions.length ? transitions[i + 1].timeNs : t1;
@@ -1109,7 +1109,7 @@ export class WaveformViewer {
         ? v - (1 << def.width) : v;
     };
     // Value gridlines + axis labels (min / mid / max)
-    g.font = '10px ui-monospace, monospace';
+    g.font = '10px "IBM Plex Mono", monospace';
     for (const frac of [0, 0.5, 1]) {
       const val = min + frac * (max - min);
       const yy = yOf(val);

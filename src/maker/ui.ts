@@ -719,7 +719,7 @@ function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): vo
   ctx.fillStyle = 'rgba(40,90,200,.75)';
   ctx.fillRect(bx + 30, railRows[1] + 6, bw - 60, 3);
   ctx.fillRect(bx + 30, railRows[2] + 6, bw - 60, 3);
-  ctx.font = 'bold 13px ui-monospace, monospace';
+  ctx.font = 'bold 13px "IBM Plex Mono", monospace';
   ctx.fillStyle = '#c0392b';
   ctx.fillText('+', bx + 12, railRows[0] + 4);
   ctx.fillText('+', bx + 12, railRows[3] + 4);
@@ -740,7 +740,7 @@ function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): vo
     const x = bx + 42 + col * colW;
     if (col % 5 === 0) {
       ctx.fillStyle = '#7d97a6';
-      ctx.font = '9px ui-monospace, monospace';
+      ctx.font = '9px "IBM Plex Mono", monospace';
       ctx.fillText(String(col + 1), x - 4, by + 18);
       ctx.fillText(String(col + 1), x - 4, by + bh - 8);
     }
@@ -758,7 +758,7 @@ function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): vo
   ctx.strokeRect(bx + 24, chanY - 9, bw - 48, 18);
   // Row letters a–j.
   ctx.fillStyle = '#7d97a6';
-  ctx.font = '10px ui-monospace, monospace';
+  ctx.font = '10px "IBM Plex Mono", monospace';
   const letters = 'abcdefghij';
   const topY = by + 92;
   const rowH = (bh - 184) / 11;
@@ -781,7 +781,7 @@ function drawGrid(ctx: CanvasRenderingContext2D, W: number, H: number): void {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
   }
   ctx.fillStyle = 'rgba(159,179,192,.55)';
-  ctx.font = '11px ui-monospace, monospace';
+  ctx.font = '11px "IBM Plex Mono", monospace';
   ctx.fillText('free grid — place anywhere, wire pin to pin', 18, 24);
   ctx.restore();
 }
@@ -842,7 +842,7 @@ function drawWire(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number): void 
     }
   }
   // Endpoint voltage labels.
-  ctx.font = '10px ui-monospace, monospace';
+  ctx.font = '10px "IBM Plex Mono", monospace';
   ctx.fillStyle = 'rgba(215,227,234,.85)';
   if (state.running) {
     ctx.fillText(`${v1.toFixed(1)}V`, x1 - 8, y1 - 8);
@@ -1352,7 +1352,7 @@ function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: n
   ctx.restore();
   // Label + live readout under the part.
   ctx.save();
-  ctx.font = '10.5px ui-monospace, monospace';
+  ctx.font = '10.5px "IBM Plex Mono", monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(207,224,234,.92)';
   ctx.fillText(c.label, x, y + 34);
@@ -1408,7 +1408,7 @@ function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = 'rgba(167,243,234,.95)';
-    ctx.font = '11px ui-monospace, monospace';
+    ctx.font = '11px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillText(`beam → ${steer.toFixed(0)}° (${sorted.length} elements, phase step ${step.toFixed(0)}°)`, cx, cy - R - 8);
   }
@@ -1418,7 +1418,7 @@ function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
   if (tankL && tankC) {
     const f = lcResonanceHz(tankL.value, tankC.value);
     ctx.fillStyle = 'rgba(251,191,36,.95)';
-    ctx.font = '12px ui-monospace, monospace';
+    ctx.font = '12px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
     const label = f >= 1e6 ? `${(f / 1e6).toFixed(1)} MHz` : `${(f / 1e3).toFixed(1)} kHz`;
     ctx.fillText(`tank f = ${label}`, px((tankL.x + tankC.x) / 2), py(Math.min(tankL.y, tankC.y)) - 34);
@@ -1487,7 +1487,7 @@ function drawProbeMarkers(ctx: CanvasRenderingContext2D): void {
     ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(key, probe.x + 13, probe.y - 9);
     const label = `${probe.node} ${fmtVolts(nodeVoltage(probe.node))}`;
-    ctx.font = '11px ui-monospace, monospace';
+    ctx.font = '11px "IBM Plex Mono", monospace';
     const w = ctx.measureText(label).width + 12;
     const lx = Math.max(4, Math.min(980 - w - 4, probe.x - w / 2));
     const ly = probe.y > 70 ? probe.y - 44 : probe.y + 20;
@@ -2338,7 +2338,7 @@ function renderInspector(): void {
       ctx.fillStyle = '#fbbf24';
       ctx.beginPath(); ctx.arc(xOf(vd), yOf(id), 4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(207,234,240,.9)';
-      ctx.font = '11px ui-monospace, monospace';
+      ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText('I-V · dot = live operating point', 38, 16);
       ctx.fillText(`${vMin.toFixed(0)}V`, 34, H - 8);
       ctx.fillText(`${vMax.toFixed(1)}V`, W - 44, H - 8);
@@ -2866,7 +2866,7 @@ function drawWaveViewer(): void {
   const t0 = tEnd - waveView.windowS;
   const xOf = (t: number) => gutter + ((t - t0) / waveView.windowS) * (W - gutter - 12);
   // Time grid + axis.
-  ctx.font = '11px ui-monospace, monospace';
+  ctx.font = '11px "IBM Plex Mono", monospace';
   for (let k = 0; k <= 10; k++) {
     const t = t0 + (waveView.windowS * k) / 10;
     const x = xOf(t);
@@ -2881,13 +2881,13 @@ function drawWaveViewer(): void {
     ctx.strokeStyle = 'rgba(148,197,216,.18)';
     ctx.beginPath(); ctx.moveTo(0, yBot + 4); ctx.lineTo(W, yBot + 4); ctx.stroke();
     ctx.fillStyle = sig.color;
-    ctx.font = 'bold 12px ui-monospace, monospace';
+    ctx.font = 'bold 12px "IBM Plex Mono", monospace';
     const name = sig.label.length > 24 ? sig.label.slice(0, 23) + '…' : sig.label;
     ctx.fillText(name, 10, yTop + 20);
     const range = sig.digital ? { lo: -0.15, hi: 1.15 } : autoscale(
       sig.buf.range(t0, tEnd)?.min ?? -1, sig.buf.range(t0, tEnd)?.max ?? 1);
     ctx.fillStyle = 'rgba(148,197,216,.8)';
-    ctx.font = '10.5px ui-monospace, monospace';
+    ctx.font = '10.5px "IBM Plex Mono", monospace';
     ctx.fillText(formatEng(range.hi, sig.unit), 10, yTop + 36);
     ctx.fillText(formatEng(range.lo, sig.unit), 10, yBot);
     const yOf = (v: number) => yBot - ((v - range.lo) / (range.hi - range.lo)) * (yBot - yTop - 6);
@@ -2913,7 +2913,7 @@ function drawWaveViewer(): void {
       ctx.shadowBlur = 0;
     } else {
       ctx.fillStyle = 'rgba(148,197,216,.6)';
-      ctx.font = '11px ui-monospace, monospace';
+      ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText(state.running ? 'sampling…' : 'press Run to sample', gutter + 12, yTop + 40);
     }
     const nowEl = document.querySelector(`[data-wave-now="${CSS.escape(sig.key)}"]`);
@@ -2931,7 +2931,7 @@ function drawWaveViewer(): void {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H - axisH); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = color;
-    ctx.font = 'bold 12px ui-monospace, monospace';
+    ctx.font = 'bold 12px "IBM Plex Mono", monospace';
     ctx.fillText(label, x + 4, 14);
   };
   drawCursor(waveView.cursorA, 'A', '#fbbf24');
@@ -3056,7 +3056,7 @@ function drawScope(): void {
     ctx.shadowBlur = 0;
   }
   ctx.fillStyle = 'rgba(167,243,234,.9)';
-  ctx.font = '12px ui-monospace, monospace';
+  ctx.font = '12px "IBM Plex Mono", monospace';
   ctx.fillText(`CH1 ${state.probeNode}  ${fmtVolts(nodeVoltage(state.probeNode))}`, 12, 20);
   // Frequency estimate from zero crossings of the mean.
   if (scopeHistory.length > 30) {
@@ -3306,7 +3306,7 @@ function renderRadio(body: HTMLElement): void {
     }
     wctx.strokeStyle = '#fbbf24'; wctx.lineWidth = 3;
     wctx.beginPath(); wctx.moveTo(56, wave.height / 2 + 44); wctx.lineTo(56, wave.height / 2 - 44); wctx.stroke();
-    wctx.fillStyle = '#fbbf24'; wctx.font = '11px ui-monospace, monospace';
+    wctx.fillStyle = '#fbbf24'; wctx.font = '11px "IBM Plex Mono", monospace';
     wctx.fillText('antenna', 24, wave.height - 12);
     // Signal trace.
     wctx.strokeStyle = '#2dd4bf'; wctx.lineWidth = 2;
@@ -3341,7 +3341,7 @@ function renderRadio(body: HTMLElement): void {
     }
     const peak = peakBin(db);
     const peakHz = (peak * 48000) / (db.length);
-    sctx.fillStyle = '#fbbf24'; sctx.font = '12px ui-monospace, monospace';
+    sctx.fillStyle = '#fbbf24'; sctx.font = '12px "IBM Plex Mono", monospace';
     sctx.fillText(`spectrum peak ≈ ${peakHz.toFixed(0)} Hz (scaled carrier)`, 12, 18);
   };
   ['rf-l', 'rf-c', 'rf-d', 'rf-kind'].forEach((id) => $(id).addEventListener('input', update));
@@ -3517,7 +3517,7 @@ function renderBeam(body: HTMLElement): void {
       ctx.lineTo(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R);
       ctx.stroke();
       ctx.fillStyle = 'rgba(159,179,192,.8)';
-      ctx.font = '11px ui-monospace, monospace';
+      ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText(`${a}°`, cx + Math.cos(rad) * (R + 6) - 12, cy + Math.sin(rad) * (R + 6));
     }
     // Filled beam.
@@ -3545,7 +3545,7 @@ function renderBeam(body: HTMLElement): void {
       ctx.beginPath(); ctx.arc(startX + k * spacingPx, cy + 16, 5, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = 'rgba(251,191,36,.9)';
-    ctx.font = '11px ui-monospace, monospace';
+    ctx.font = '11px "IBM Plex Mono", monospace';
     ctx.fillText(`${cfg.elements} elements · phase-steered`, 14, canvas.height - 10);
   };
   ['beam-n', 'beam-d', 'beam-a', 'beam-taper'].forEach((id) => $(id).addEventListener('input', update));
@@ -3609,7 +3609,7 @@ function renderProtocol(body: HTMLElement): void {
     ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     const mods: Modulation[] = ['ASK', 'FSK', 'PSK', 'QAM16'];
     const colors: Record<string, string> = { ASK: '#f59e0b', FSK: '#38bdf8', PSK: '#2dd4bf', QAM16: '#a78bfa' };
-    ctx.font = '11px ui-monospace, monospace';
+    ctx.font = '11px "IBM Plex Mono", monospace';
     for (const mod of mods) {
       ctx.strokeStyle = colors[mod];
       ctx.lineWidth = mod === c.modulation ? 3 : 1.4;

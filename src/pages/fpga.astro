@@ -148,7 +148,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
     .fp-spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:10px;margin-top:14px}.fp-spec :global(div){border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(20,36,50,.55);font-size:12.5px;line-height:1.55;color:var(--faint)}.fp-spec :global(b){display:block;color:#5eead4;font-size:15px;margin-bottom:4px;line-height:1.35}.fp-side h3{font-size:16px;margin:16px 0 8px;color:var(--bright)}
     .fp-side h3:first-child{margin-top:0}
     .fp-code{background:#01030a;border:1px solid var(--line);border-radius:12px;padding:14px;
-      font-family:ui-monospace,monospace;font-size:13px;color:#5eead4;overflow:auto}
+      font-family:var(--mono);font-size:13px;color:#5eead4;overflow:auto}
     .chip-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     :global(.fp-chip){border:1px solid rgba(45,212,191,.45);background:rgba(45,212,191,.07);color:var(--text);
       border-radius:999px;padding:8px 14px;font-size:13.5px;cursor:pointer}
@@ -160,11 +160,11 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
     .note{color:var(--faint);font-size:13.5px}
     .fp-truth{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
     .fp-truth :global(button){border:1px solid var(--line);border-radius:10px;padding:8px 4px;cursor:pointer;
-      background:#0b1220;color:var(--faint);font-family:ui-monospace,monospace;font-size:12px}
+      background:#0b1220;color:var(--faint);font-family:var(--mono);font-size:12px}
     .fp-truth :global(button.on){background:rgba(45,212,191,.85);color:#04211c;font-weight:700}
     .fp-bram{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
     .fp-bram :global(span){border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center;
-      font-family:ui-monospace,monospace;font-size:13px;color:var(--text);background:rgba(167,139,250,.07)}
+      font-family:var(--mono);font-size:13px;color:var(--text);background:rgba(167,139,250,.07)}
     .fp-bram :global(span.hot){border-color:#a78bfa;box-shadow:0 0 14px rgba(167,139,250,.5)}
     .fp-side input[type=number]{width:74px;background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px}
   </style>
@@ -210,7 +210,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       const fx = 104, fy = 84, fw = W - 208, fh = H - 168;
       const cw = fw / FABRIC_COLS, ch = fh / FABRIC_ROWS;
       const cellXY = (col: number, row: number) => ({ x: fx + col * cw, y: fy + row * ch });
-      ctx.font = 'bold 12px ui-monospace, monospace'; ctx.fillStyle = '#fcd34d';
+      ctx.font = 'bold 12px "IBM Plex Mono", monospace'; ctx.fillStyle = '#fcd34d';
       ctx.fillText('Bank 0 (N)', fx + 150, 38);
       ctx.fillText('Bank 2 (S)', fx, H - 24);
       ctx.save(); ctx.translate(38, H / 2 + 52); ctx.rotate(-Math.PI / 2); ctx.fillText('Bank 3 (W)', 0, 0); ctx.restore();
@@ -219,8 +219,8 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       const hard = (x:number,y:number,w:number,label:string,sub:string,color:string)=>{
         ctx.fillStyle='rgba(10,18,30,.95)'; ctx.strokeStyle=color; ctx.lineWidth=1.6;
         ctx.fillRect(x,y,w,42); ctx.strokeRect(x,y,w,42);
-        ctx.fillStyle=color; ctx.font='bold 12px ui-monospace, monospace'; ctx.fillText(label,x+8,y+17);
-        ctx.fillStyle='rgba(207,234,240,.75)'; ctx.font='10px ui-monospace, monospace'; ctx.fillText(sub,x+8,y+33);
+        ctx.fillStyle=color; ctx.font='bold 12px "IBM Plex Mono", monospace'; ctx.fillText(label,x+8,y+17);
+        ctx.fillStyle='rgba(207,234,240,.75)'; ctx.font='10px "IBM Plex Mono", monospace'; ctx.fillText(sub,x+8,y+33);
       };
       hard(24, 24, 132, 'PLL / MMCM', 'clock synthesis', '#38bdf8');
       hard(W - 172, 24, 148, 'CONFIG / JTAG', 'frame controller', '#f472b6');
@@ -245,7 +245,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         ctx.stroke();
         ctx.fillStyle = pad.kind === 'power' ? '#64748b' : val ? '#2dd4bf' : '#f59e0b';
         ctx.fillRect(x - 7, y - 7, 14, 14);
-        ctx.fillStyle = '#e2f3f7'; ctx.font = 'bold 10.5px ui-monospace, monospace';
+        ctx.fillStyle = '#e2f3f7'; ctx.font = 'bold 10.5px "IBM Plex Mono", monospace';
         const tw = ctx.measureText(pad.name).width;
         ctx.fillText(pad.name, Math.max(22, Math.min(W - 22 - tw, x - tw / 2)), pad.side === 'S' ? y + 24 : pad.side === 'N' ? y - 12 : y - 12);
       });
@@ -256,7 +256,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         ctx.fillStyle = 'rgba(148,197,216,.55)';
         for (const [dx, dy] of [[-3,-3],[3,-3],[-3,3],[3,3]] as const) { ctx.beginPath(); ctx.arc(x+dx, y+dy, 1.4, 0, Math.PI*2); ctx.fill(); }
       }
-      ctx.fillStyle = 'rgba(207,234,240,.7)'; ctx.font = '10.5px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(207,234,240,.7)'; ctx.font = '10.5px "IBM Plex Mono", monospace';
       // Cells with visible internal structure
       const lutByCell = new Map(sim.example.luts.map((l) => [`${l.col},${l.row}`, l]));
       const frames = configFrameOrder();
@@ -279,26 +279,26 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
             const lx = x + 8, ly = y + 9 + k * (ch / 2 - 4);
             ctx.fillStyle = lut && k === 0 ? '#5eead4' : 'rgba(94,234,212,.35)';
             ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 20, ly + 5); ctx.lineTo(lx + 20, ly + ch/2 - 15); ctx.lineTo(lx, ly + ch/2 - 10); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#04211c'; ctx.font = 'bold 8.5px ui-monospace, monospace'; ctx.fillText('LUT6', lx + 2, ly + 13);
+            ctx.fillStyle = '#04211c'; ctx.font = 'bold 8.5px "IBM Plex Mono", monospace'; ctx.fillText('LUT6', lx + 2, ly + 13);
             ctx.strokeStyle = 'rgba(207,234,240,.7)'; ctx.lineWidth = 1;
             ctx.strokeRect(x + cw - 24, ly + 2, 15, 15);
-            ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = 'bold 8px ui-monospace, monospace'; ctx.fillText('FF', x + cw - 21, ly + 13);
+            ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = 'bold 8px "IBM Plex Mono", monospace'; ctx.fillText('FF', x + cw - 21, ly + 13);
           }
           ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.8;
           ctx.beginPath(); ctx.moveTo(x + cw / 2, y + 5); ctx.lineTo(x + cw / 2, y + ch - 5); ctx.stroke();
-          if (row === 0) { ctx.fillStyle = 'rgba(207,234,240,.85)'; ctx.font = 'bold 9.5px ui-monospace, monospace'; ctx.fillText('CLB', x + 8, y + ch - 6); }
-          if (lut && stage >= 2) { ctx.fillStyle = '#fef9c3'; ctx.font = 'bold 9.5px ui-monospace, monospace'; ctx.fillText(lut.label.split(' ')[0], x + 6, y + ch - 6); }
+          if (row === 0) { ctx.fillStyle = 'rgba(207,234,240,.85)'; ctx.font = 'bold 9.5px "IBM Plex Mono", monospace'; ctx.fillText('CLB', x + 8, y + ch - 6); }
+          if (lut && stage >= 2) { ctx.fillStyle = '#fef9c3'; ctx.font = 'bold 9.5px "IBM Plex Mono", monospace'; ctx.fillText(lut.label.split(' ')[0], x + 6, y + ch - 6); }
         } else {
           ctx.fillStyle = kind === 'bram' ? '#ddd6fe' : '#fde68a';
-          ctx.font = 'bold 10px ui-monospace, monospace';
+          ctx.font = 'bold 10px "IBM Plex Mono", monospace';
           ctx.fillText(kind === 'bram' ? 'BRAM' : 'DSP', x + 7, y + 20);
-          ctx.font = '9.5px ui-monospace, monospace';
+          ctx.font = '9.5px "IBM Plex Mono", monospace';
           ctx.fillText(kind === 'bram' ? '36 Kb' : 'MAC', x + 7, y + 34);
           ctx.fillText(kind === 'bram' ? 'dual-port' : '25×18', x + 7, y + 47);
         }
       }
       // Column headers
-      ctx.font = 'bold 10.5px ui-monospace, monospace';
+      ctx.font = 'bold 10.5px "IBM Plex Mono", monospace';
       for (let col = 0; col < FABRIC_COLS; col++) {
         const kind = cellKind(col);
         ctx.fillStyle = kind === 'bram' ? '#c4b5fd' : kind === 'dsp' ? '#fcd34d' : 'rgba(207,234,240,.65)';
@@ -314,7 +314,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           ctx.beginPath(); ctx.moveTo(fx, y); ctx.lineTo(fx + fw, y); ctx.stroke();
         }
         ctx.fillStyle = '#0b2239'; ctx.fillRect(W / 2 + 6, fy + 4, 92, 18);
-        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 11px ui-monospace, monospace';
+        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 11px "IBM Plex Mono", monospace';
         ctx.fillText('CLK spine', W / 2 + 12, fy + 17);
       }
       // Routes through channels (offset lanes) + PIP highlights
@@ -339,7 +339,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           ctx.fillStyle = critical ? '#f472b6' : '#5eead4';
           for (const cell of route.path) { ctx.beginPath(); ctx.arc(fx + cell.col*cw + cw/2 + lane, fy + cell.row*ch + ch/2 + lane, 3, 0, Math.PI*2); ctx.fill(); }
           const mid = route.path[Math.floor(route.path.length / 2)];
-          ctx.fillStyle = '#04211c'; ctx.font = 'bold 9.5px ui-monospace, monospace';
+          ctx.fillStyle = '#04211c'; ctx.font = 'bold 9.5px "IBM Plex Mono", monospace';
           const label = route.net; const tw = ctx.measureText(label).width;
           ctx.fillStyle = 'rgba(94,234,212,.92)'; ctx.fillRect(fx + mid.col*cw + cw/2 - tw/2 - 3, fy + mid.row*ch + 2, tw + 6, 14);
           ctx.fillStyle = '#04211c'; ctx.fillText(label, fx + mid.col*cw + cw/2 - tw/2, fy + mid.row*ch + 13);
@@ -347,16 +347,16 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       }
       if (stage === 4) {
         ctx.fillStyle = 'rgba(3,7,13,.88)'; ctx.fillRect(18, H - 108, W - 36, 36);
-        ctx.fillStyle = '#5eead4'; ctx.font = '13px ui-monospace, monospace';
+        ctx.fillStyle = '#5eead4'; ctx.font = '13px "IBM Plex Mono", monospace';
         const done = Math.floor(programProgress * frames.length);
         ctx.fillText(`config frames ${done}/${frames.length} · column ${Math.min(FABRIC_COLS, programmedCols)}/${FABRIC_COLS} · programming ${(programProgress*100).toFixed(0)}%`, 30, H - 85);
       }
       // Legend (inside bottom IO band, no clipping)
-      ctx.font = '11px ui-monospace, monospace'; ctx.fillStyle = 'rgba(207,234,240,.9)';
+      ctx.font = '11px "IBM Plex Mono", monospace'; ctx.fillStyle = 'rgba(207,234,240,.9)';
       ctx.fillText('▸ LUT6 trapezoid · FF square · pink = carry chain · dots = switch-matrix PIPs · amber pads = IO', fx + 106, H - 22);
       if (zoom !== 'chip') {
         ctx.fillStyle = 'rgba(3,7,13,.88)'; ctx.fillRect(fx, 72, 560, 26);
-        ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 13px ui-monospace, monospace';
+        ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 13px "IBM Plex Mono", monospace';
         ctx.fillText(zoom === 'clb' ? `CLB zoom: ${selectedLut.label} — slice diagram below` : `LUT zoom: ${selectedLut.label} — truth table below`, fx + 10, 90);
       }
     }
@@ -374,7 +374,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
     function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
-      color = '#e2f3f7', font = '11.5px ui-monospace, monospace', align: CanvasTextAlign = 'left') {
+      color = '#e2f3f7', font = '11.5px "IBM Plex Mono", monospace', align: CanvasTextAlign = 'left') {
       ctx.fillStyle = color; ctx.font = font; ctx.textAlign = align; ctx.fillText(text, x, y); ctx.textAlign = 'left';
     }
 
@@ -390,8 +390,8 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       const TEAL = '#2dd4bf', DIM = 'rgba(148,197,216,.42)', AMBER = '#fbbf24', PINK = '#f472b6', BLUE = '#38bdf8';
       ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = 'rgba(45,212,191,.5)'; ctx.lineWidth = 2; ctx.strokeRect(16, 16, W - 32, H - 32);
-      label(ctx, `CLB slice — ${lut.label} @ (${lut.col},${lut.row}) · 2× LUT6 · F7/F8 · 2× FF`, 30, 40, '#5eead4', 'bold 15px ui-monospace, monospace');
-      label(ctx, 'amber = selected path', W - 30, 40, AMBER, '11.5px ui-monospace, monospace', 'right');
+      label(ctx, `CLB slice — ${lut.label} @ (${lut.col},${lut.row}) · 2× LUT6 · F7/F8 · 2× FF`, 30, 40, '#5eead4', 'bold 15px "IBM Plex Mono", monospace');
+      label(ctx, 'amber = selected path', W - 30, 40, AMBER, '11.5px "IBM Plex Mono", monospace', 'right');
 
       // Geometry (aligned grid): inputs | LUT | carry spine | F7 | FF | Q out
       const lutX = 230, lutW = 120, lutH = 130;
@@ -406,20 +406,20 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       // Carry chain: CIN (bottom) -> carry blocks -> COUT (top), vertical spine.
       wire(ctx, [[carryX, 418], [carryX, 48]], PINK, 3.4);
       junction(ctx, carryX, 48, PINK); junction(ctx, carryX, 418, PINK);
-      label(ctx, 'COUT ↑', carryX - 10, 58, '#f9a8d4', 'bold 12px ui-monospace, monospace', 'right');
-      label(ctx, 'CIN ↑', carryX + 10, 422, '#f9a8d4', 'bold 12px ui-monospace, monospace');
+      label(ctx, 'COUT ↑', carryX - 10, 58, '#f9a8d4', 'bold 12px "IBM Plex Mono", monospace', 'right');
+      label(ctx, 'CIN ↑', carryX + 10, 422, '#f9a8d4', 'bold 12px "IBM Plex Mono", monospace');
       for (const by of [150, 330]) {
         ctx.fillStyle = 'rgba(80,20,50,.92)'; ctx.strokeStyle = PINK; ctx.lineWidth = 1.6;
         ctx.fillRect(carryX - 20, by, 40, 52); ctx.strokeRect(carryX - 20, by, 40, 52);
         ctx.save(); ctx.translate(carryX + 4, by + 46); ctx.rotate(-Math.PI / 2);
-        label(ctx, 'carry', 0, 0, '#f9a8d4', 'bold 11px ui-monospace, monospace'); ctx.restore();
+        label(ctx, 'carry', 0, 0, '#f9a8d4', 'bold 11px "IBM Plex Mono", monospace'); ctx.restore();
       }
       // Carry tap: horizontal from spine, junction, vertical stubs into both LUTs.
       wire(ctx, [[carryX, 222], [270, 222]], PINK, 2);
       wire(ctx, [[270, 222], [270, 184]], PINK, 2);
       wire(ctx, [[270, 222], [270, 260]], PINK, 2);
       junction(ctx, carryX, 222, PINK); junction(ctx, 270, 222, PINK);
-      label(ctx, 'carry tap', 282, 214, '#f9a8d4', '11px ui-monospace, monospace');
+      label(ctx, 'carry tap', 282, 214, '#f9a8d4', '11px "IBM Plex Mono", monospace');
 
       const drawLutBox = (top: number, name: string, active: boolean) => {
         ctx.fillStyle = active ? 'rgba(20,120,105,.88)' : 'rgba(20,36,50,.95)';
@@ -428,9 +428,9 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         ctx.moveTo(lutX, top); ctx.lineTo(lutX + lutW, top + 30);
         ctx.lineTo(lutX + lutW, top + lutH - 30); ctx.lineTo(lutX, top + lutH);
         ctx.closePath(); ctx.fill(); ctx.stroke();
-        label(ctx, name, lutX + lutW / 2, top + 56, '#e2f3f7', 'bold 14px ui-monospace, monospace', 'center');
-        label(ctx, '64 SRAM bits', lutX + lutW / 2, top + 76, 'rgba(207,234,240,.85)', '11px ui-monospace, monospace', 'center');
-        label(ctx, active ? `O6=${out}` : 'idle', lutX + lutW / 2, top + 96, active ? AMBER : 'rgba(207,234,240,.6)', 'bold 12px ui-monospace, monospace', 'center');
+        label(ctx, name, lutX + lutW / 2, top + 56, '#e2f3f7', 'bold 14px "IBM Plex Mono", monospace', 'center');
+        label(ctx, '64 SRAM bits', lutX + lutW / 2, top + 76, 'rgba(207,234,240,.85)', '11px "IBM Plex Mono", monospace', 'center');
+        label(ctx, active ? `O6=${out}` : 'idle', lutX + lutW / 2, top + 96, active ? AMBER : 'rgba(207,234,240,.6)', 'bold 12px "IBM Plex Mono", monospace', 'center');
       };
       const drawInputs = (top: number, prime: boolean, active: boolean) => {
         pinYs(top).forEach((y, i) => {
@@ -441,7 +441,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           wire(ctx, [[198, y], [lutX, y]], active && used ? col : DIM, active && used && val ? 2.8 : 1.6);
           junction(ctx, 198, y, col, 3);
           label(ctx, `I${i}${prime ? "'" : ''} ${name}=${val}`, 190, y + 4,
-            used ? '#e2f3f7' : 'rgba(148,197,216,.55)', '11.5px ui-monospace, monospace', 'right');
+            used ? '#e2f3f7' : 'rgba(148,197,216,.55)', '11.5px "IBM Plex Mono", monospace', 'right');
         });
       };
       drawInputs(lutAY, false, true);
@@ -457,64 +457,64 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         ctx.moveTo(x, top); ctx.lineTo(x + w, top + h / 4);
         ctx.lineTo(x + w, top + (3 * h) / 4); ctx.lineTo(x, top + h);
         ctx.closePath(); ctx.fill(); ctx.stroke();
-        label(ctx, name, x + w / 2, cy + 4, '#fde68a', 'bold 12.5px ui-monospace, monospace', 'center');
+        label(ctx, name, x + w / 2, cy + 4, '#fde68a', 'bold 12.5px "IBM Plex Mono", monospace', 'center');
         return cy;
       };
       // LUT A: O6 row 102, O5 row 132 -> F7 A pins; F7 centre/D row 128.
       wire(ctx, [[lutX + lutW, 102], [f7X, 102]], AMBER, 3);
       wire(ctx, [[lutX + lutW, 132], [f7X, 132]], DIM, 1.6);
-      label(ctx, 'O6', 400, 94, AMBER, 'bold 11.5px ui-monospace, monospace');
-      label(ctx, 'O5', 400, 124, 'rgba(207,234,240,.75)', '11.5px ui-monospace, monospace');
+      label(ctx, 'O6', 400, 94, AMBER, 'bold 11.5px "IBM Plex Mono", monospace');
+      label(ctx, 'O5', 400, 124, 'rgba(207,234,240,.75)', '11.5px "IBM Plex Mono", monospace');
       // LUT B: O6' row 292, O5' row 322 -> F7 B pins; centre 318.
       wire(ctx, [[lutX + lutW, 292], [f7X, 292]], DIM, 1.6);
       wire(ctx, [[lutX + lutW, 322], [f7X, 322]], DIM, 1.6);
-      label(ctx, "O6'", 396, 284, 'rgba(207,234,240,.75)', '11.5px ui-monospace, monospace');
-      label(ctx, "O5'", 396, 314, 'rgba(207,234,240,.75)', '11.5px ui-monospace, monospace');
+      label(ctx, "O6'", 396, 284, 'rgba(207,234,240,.75)', '11.5px "IBM Plex Mono", monospace');
+      label(ctx, "O5'", 396, 314, 'rgba(207,234,240,.75)', '11.5px "IBM Plex Mono", monospace');
       drawMux(f7X, f7AY, f7W, f7H, 'F7 MUX', true);
       drawMux(f7X, f7BY, f7W, f7H, 'F7 MUX', false);
       // F7 select stubs (vertical, labelled): sel I6=0 picks the O6 input.
       for (const top of [f7AY, f7BY]) {
         const cx = f7X + f7W / 2;
         wire(ctx, [[cx, top + (7 * f7H) / 8], [cx, top + f7H + 14]], BLUE, 2);
-        label(ctx, 'sel I6=0', cx, top + f7H + 30, '#7dd3fc', '11.5px ui-monospace, monospace', 'center');
+        label(ctx, 'sel I6=0', cx, top + f7H + 30, '#7dd3fc', '11.5px "IBM Plex Mono", monospace', 'center');
       }
       // F7 out -> FF D, straight horizontal; junction dot where F8 branch leaves.
       wire(ctx, [[f7X + f7W, 128], [ffX, 128]], AMBER, 3);
       wire(ctx, [[f7X + f7W, 318], [ffX, 318]], DIM, 1.8);
       junction(ctx, 518, 128, AMBER); junction(ctx, 518, 318, DIM);
-      label(ctx, 'D', 624, 120, AMBER, 'bold 11.5px ui-monospace, monospace', 'right');
-      label(ctx, 'D', 624, 310, 'rgba(207,234,240,.75)', '11.5px ui-monospace, monospace', 'right');
+      label(ctx, 'D', 624, 120, AMBER, 'bold 11.5px "IBM Plex Mono", monospace', 'right');
+      label(ctx, 'D', 624, 310, 'rgba(207,234,240,.75)', '11.5px "IBM Plex Mono", monospace', 'right');
       // F8 mux combines both F7 outputs (LUT7/8): elbow branches, Manhattan.
       wire(ctx, [[518, 128], [518, 232], [530, 232]], 'rgba(251,191,36,.55)', 1.8);
       wire(ctx, [[518, 318], [518, 252], [530, 252]], DIM, 1.8);
       drawMux(530, 212, 70, 60, 'F8 MUX', false);
       wire(ctx, [[600, 242], [624, 242]], DIM, 1.8);
       junction(ctx, 624, 242, DIM);
-      label(ctx, 'F8 out', 604, 232, 'rgba(207,234,240,.75)', '11px ui-monospace, monospace');
+      label(ctx, 'F8 out', 604, 232, 'rgba(207,234,240,.75)', '11px "IBM Plex Mono", monospace');
 
       const drawFf = (top: number, name: string, qName: string, qVal: number, active: boolean) => {
         const cy = top + 55;
         ctx.fillStyle = 'rgba(30,27,75,.95)'; ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = active ? 2.4 : 1.8;
         ctx.fillRect(ffX, top, ffW, ffH); ctx.strokeRect(ffX, top, ffW, ffH);
-        label(ctx, name, ffX + ffW / 2, top + 26, '#ddd6fe', 'bold 14px ui-monospace, monospace', 'center');
-        label(ctx, 'D', ffX + 12, cy + 4, '#e2f3f7', '12px ui-monospace, monospace');
-        label(ctx, `Q=${qVal}`, ffX + ffW - 12, cy + 4, active ? AMBER : '#e2f3f7', 'bold 12px ui-monospace, monospace', 'right');
+        label(ctx, name, ffX + ffW / 2, top + 26, '#ddd6fe', 'bold 14px "IBM Plex Mono", monospace', 'center');
+        label(ctx, 'D', ffX + 12, cy + 4, '#e2f3f7', '12px "IBM Plex Mono", monospace');
+        label(ctx, `Q=${qVal}`, ffX + ffW - 12, cy + 4, active ? AMBER : '#e2f3f7', 'bold 12px "IBM Plex Mono", monospace', 'right');
         // SR top stub, CLK/CE bottom stubs (all vertical, labelled).
         wire(ctx, [[ffX + 60, top], [ffX + 60, top - 16]], BLUE, 2);
-        label(ctx, 'SR=0', ffX + 60, top - 22, '#7dd3fc', '11px ui-monospace, monospace', 'center');
+        label(ctx, 'SR=0', ffX + 60, top - 22, '#7dd3fc', '11px "IBM Plex Mono", monospace', 'center');
         wire(ctx, [[ffX + 32, top + ffH], [ffX + 32, top + ffH + 16]], BLUE, 2);
-        label(ctx, 'CLK', ffX + 32, top + ffH + 32, '#7dd3fc', '11px ui-monospace, monospace', 'center');
+        label(ctx, 'CLK', ffX + 32, top + ffH + 32, '#7dd3fc', '11px "IBM Plex Mono", monospace', 'center');
         wire(ctx, [[ffX + 82, top + ffH], [ffX + 82, top + ffH + 16]], BLUE, 2);
-        label(ctx, 'CE=1', ffX + 82, top + ffH + 32, '#7dd3fc', '11px ui-monospace, monospace', 'center');
+        label(ctx, 'CE=1', ffX + 82, top + ffH + 32, '#7dd3fc', '11px "IBM Plex Mono", monospace', 'center');
         // Q horizontal out to the slice edge.
         wire(ctx, [[ffX + ffW, cy], [828, cy]], active ? AMBER : DIM, active ? 3 : 1.8);
         junction(ctx, 828, cy, active ? AMBER : DIM);
-        label(ctx, `${qName}=${qVal}`, ffX + ffW + 8, cy - 10, active ? AMBER : '#e2f3f7', 'bold 12px ui-monospace, monospace');
+        label(ctx, `${qName}=${qVal}`, ffX + ffW + 8, cy - 10, active ? AMBER : '#e2f3f7', 'bold 12px "IBM Plex Mono", monospace');
       };
       drawFf(ffAY, 'FF A', 'AQ', qA, true);
       drawFf(ffBY, 'FF B', 'BQ', 0, false);
       label(ctx, "B half idle here — I0'–I5' shown shared with A. F8 combines the two F7 outputs for a wider (LUT7/8) function.",
-        30, H - 26, 'rgba(207,234,240,.72)', '11.5px ui-monospace, monospace');
+        30, H - 26, 'rgba(207,234,240,.72)', '11.5px "IBM Plex Mono", monospace');
     }
 
     function drawLut() {
@@ -531,8 +531,8 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       const TEAL = '#2dd4bf', DIM = 'rgba(148,197,216,.38)', AMBER = '#fbbf24', BLUE = '#38bdf8';
       ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = 'rgba(45,212,191,.5)'; ctx.lineWidth = 2; ctx.strokeRect(16, 16, W - 32, H - 32);
-      label(ctx, `Inside ${lut.label}: LUT${n} = ${rows} SRAM bits + ${n} mux stage${n === 1 ? '' : 's'}`, 30, 42, '#5eead4', 'bold 15px ui-monospace, monospace');
-      label(ctx, 'amber = selected path · blue = select', W - 30, 42, 'rgba(207,234,240,.8)', '11.5px ui-monospace, monospace', 'right');
+      label(ctx, `Inside ${lut.label}: LUT${n} = ${rows} SRAM bits + ${n} mux stage${n === 1 ? '' : 's'}`, 30, 42, '#5eead4', 'bold 15px "IBM Plex Mono", monospace');
+      label(ctx, 'amber = selected path · blue = select', W - 30, 42, 'rgba(207,234,240,.8)', '11.5px "IBM Plex Mono", monospace', 'right');
 
       // Config SRAM column: aligned rows, address -> bit.
       const cfgX = 30, cfgW = 118, cfgRight = cfgX + cfgW;
@@ -540,8 +540,8 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       const rowH = Math.min(36, (rowsBottom - rowsTop) / rows);
       const rowsY0 = rowsTop + ((rowsBottom - rowsTop) - rowH * rows) / 2;
       const rowCy = (r: number) => rowsY0 + (r + 0.5) * rowH;
-      label(ctx, 'config SRAM', cfgX, 60, 'rgba(207,234,240,.85)', 'bold 11.5px ui-monospace, monospace');
-      label(ctx, 'addr → bit', cfgRight, 60, 'rgba(207,234,240,.6)', '11px ui-monospace, monospace', 'right');
+      label(ctx, 'config SRAM', cfgX, 60, 'rgba(207,234,240,.85)', 'bold 11.5px "IBM Plex Mono", monospace');
+      label(ctx, 'addr → bit', cfgRight, 60, 'rgba(207,234,240,.6)', '11px "IBM Plex Mono", monospace', 'right');
 
       // Mux tree geometry: stage columns, centres = midpoint of their config rows.
       const muxW = 54;
@@ -601,9 +601,9 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           junction(ctx, busX, stubY, BLUE, 2.8);
         }
         wire(ctx, [[busX, Math.min(...stubYs)], [busX, H - 58]], BLUE, 2.2);
-        label(ctx, `sel I${level}`, busX, H - 42, '#7dd3fc', '11px ui-monospace, monospace', 'center');
-        label(ctx, `${lut.inputs[level]}=${ins[level]}`, busX, H - 26, '#7dd3fc', 'bold 12px ui-monospace, monospace', 'center');
-        label(ctx, `stage ${level + 1}`, cx, 60, 'rgba(207,234,240,.7)', '11px ui-monospace, monospace', 'center');
+        label(ctx, `sel I${level}`, busX, H - 42, '#7dd3fc', '11px "IBM Plex Mono", monospace', 'center');
+        label(ctx, `${lut.inputs[level]}=${ins[level]}`, busX, H - 26, '#7dd3fc', 'bold 12px "IBM Plex Mono", monospace', 'center');
+        label(ctx, `stage ${level + 1}`, cx, 60, 'rgba(207,234,240,.7)', '11px "IBM Plex Mono", monospace', 'center');
       }
 
       // Config rows (over wire starts).
@@ -614,7 +614,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         ctx.strokeStyle = active ? AMBER : 'rgba(148,197,216,.4)'; ctx.lineWidth = active ? 2.2 : 1;
         ctx.fillRect(cfgX, y + 1.5, cfgW, rowH - 3); ctx.strokeRect(cfgX, y + 1.5, cfgW, rowH - 3);
         label(ctx, `${row.toString(2).padStart(n, '0')} → ${bit}${active ? ' ◂' : ''}`, cfgX + 12, y + rowH / 2 + 4,
-          active ? '#04211c' : 'rgba(207,234,240,.92)', `${active ? 'bold ' : ''}12px ui-monospace, monospace`);
+          active ? '#04211c' : 'rgba(207,234,240,.92)', `${active ? 'bold ' : ''}12px "IBM Plex Mono", monospace`);
       });
 
       // Mux boxes (trapezoid shapes; pins on left edge, out right, select bottom).
@@ -630,7 +630,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           ctx.lineTo(x + muxW, cy + h / 4); ctx.lineTo(x, cy + h / 2);
           ctx.closePath(); ctx.fill(); ctx.stroke();
           label(ctx, '2:1', x + muxW / 2, cy + 4, active ? '#fde68a' : 'rgba(207,234,240,.85)',
-            'bold 11px ui-monospace, monospace', 'center');
+            'bold 11px "IBM Plex Mono", monospace', 'center');
           junction(ctx, x, pinY(level, i, 0), active && ins[level] === 0 ? AMBER : DIM, 2.4);
           junction(ctx, x, pinY(level, i, 1), active && ins[level] === 1 ? AMBER : DIM, 2.4);
         }
@@ -640,11 +640,11 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       ctx.fillStyle = out ? TEAL : 'rgba(20,36,50,.95)';
       ctx.strokeStyle = AMBER; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.arc(outX, outCy, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      label(ctx, String(out), outX, outCy + 7, out ? '#04211c' : '#e2f3f7', 'bold 19px ui-monospace, monospace', 'center');
-      label(ctx, `O=${out}`, outX, outCy + 46, AMBER, 'bold 12.5px ui-monospace, monospace', 'center');
-      label(ctx, lut.registered ? '→ FF D' : '→ output mux', outX, outCy + 64, 'rgba(207,234,240,.85)', '11.5px ui-monospace, monospace', 'center');
+      label(ctx, String(out), outX, outCy + 7, out ? '#04211c' : '#e2f3f7', 'bold 19px "IBM Plex Mono", monospace', 'center');
+      label(ctx, `O=${out}`, outX, outCy + 46, AMBER, 'bold 12.5px "IBM Plex Mono", monospace', 'center');
+      label(ctx, lut.registered ? '→ FF D' : '→ output mux', outX, outCy + 64, 'rgba(207,234,240,.85)', '11.5px "IBM Plex Mono", monospace', 'center');
       label(ctx, `addr ${activeRow.toString(2).padStart(n, '0')} selects bit ${out}`, cfgX, H - 26,
-        AMBER, 'bold 11.5px ui-monospace, monospace');
+        AMBER, 'bold 11.5px "IBM Plex Mono", monospace');
 
       $('fp-lut-title').textContent = `${lut.label} — LUT${lut.inputs.length} truth table (${lut.config.length} config bits)`;
       $('fp-lut-out').textContent =

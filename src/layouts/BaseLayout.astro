@@ -1,5 +1,9 @@
 ---
+import '@fontsource-variable/ibm-plex-sans/wght.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 import '../styles/global.css';
+import '../styles/system.css';
 
 interface Props {
   title: string;
@@ -7,34 +11,38 @@ interface Props {
   /** Path used for canonical/OG URL; defaults to current pathname. */
   canonicalPath?: string;
   wide?: boolean;
+  /** Full-screen tool page: compact header, no footer. */
+  app?: boolean;
 }
 
 const {
   title,
   description = 'vhdlcodes — a teaching platform for circuits, PCB design, embedded/IoT, wireless, and HDL chip design. Everything simulates in your browser.',
   canonicalPath,
-  wide = false,
+  app = false,
 } = Astro.props;
 
 const site = Astro.site ?? new URL('https://vhdlcodes.com');
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, site);
 const ogImage = new URL('/og.svg', site);
 const path = Astro.url.pathname;
-const nav = [
-  { href: '/', label: 'Home' },
-  { href: '/lab/', label: 'Lab' },
-  { href: '/fpga/', label: 'FPGA' },
-  { href: '/maker/', label: 'Maker' },
-  { href: '/learn/', label: 'Learn' },
-  { href: '/blog/', label: 'Read' },
-  { href: '/pcb/', label: 'PCB Studio' },
-  { href: '/wireless/', label: 'Wireless' },
-  { href: '/projects/', label: 'Projects' },
-  { href: '/ips/', label: 'IPs & Protocols' },
-  { href: '/processors/', label: 'Processors' },
-  { href: '/about/', label: 'About' },
-  { href: '/search/', label: 'Search' },
+const menus = [
+  { label: 'Benches', items: [
+    { href: '/circuits/', label: 'Circuit grid', text: 'Draw a circuit and watch it run' },
+    { href: '/maker/', label: 'Breadboard', text: 'Arduino, ESP32, sensors and robots' },
+    { href: '/lab/', label: 'HDL lab', text: 'Write and simulate VHDL or Verilog' },
+    { href: '/fpga/', label: 'FPGA', text: 'See inside the chip your code becomes' },
+    { href: '/pcb/', label: 'PCB studio', text: 'Place parts, route tracks, check rules' },
+    { href: '/wireless/', label: 'Wireless', text: 'Antennas, radio links and protocols' },
+  ] },
+  { label: 'Library', items: [
+    { href: '/projects/', label: 'Projects', text: 'Complete builds to follow and change' },
+    { href: '/ips/', label: 'IPs and protocols', text: 'Reusable blocks, explained' },
+    { href: '/processors/', label: 'Processors', text: 'How a CPU works, step by step' },
+    { href: '/blog/', label: 'Writing', text: 'Articles and notes' },
+  ] },
 ];
+const here = (href: string) => (path.startsWith(href) ? 'page' : undefined);
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -104,33 +112,30 @@ const jsonLd = {
     </script>
     <slot name="head" />
   </head>
-  <body>
+  <body class={app ? 'app' : undefined}>
     <div class="grid-bg" aria-hidden="true"></div>
     <header class="site">
       <div class="nav">
         <a class="logo" href="/">vhdl<b>codes</b><span>.com</span></a>
         <nav aria-label="Primary">
-          {nav.map((item) => (
-            <a
-              href={item.href}
-              aria-current={
-                (item.href === '/' ? path === '/' : path.startsWith(item.href)) ? 'page' : undefined
-              }
-            >
-              {item.label}
-            </a>
+          <a href="/learn/" aria-current={here('/learn/')}>Learn</a>
+          {menus.map((m) => (
+            <details name="site-menu" class="menu">
+              <summary class:list={{ on: m.items.some((i) => here(i.href)) }}>{m.label}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" /></svg></summary>
+              <div class="menu-body">
+                {m.items.map((i) => <a href={i.href} aria-current={here(i.href)}><b>{i.label}</b><span>{i.text}</span></a>)}
+              </div>
+            </details>
           ))}
-          <a href="https://github.com/prasadp4009" rel="noopener">GitHub ↗</a>
+          <a href="/about/" aria-current={here('/about/')}>About</a>
         </nav>
         <div class="nav-actions">
-          <span class="status"><i></i>SIM RUNNING</span>
-          <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle colour theme" data-info="Switches between the dark OLED theme and a light theme. Dark is the design default; your choice is remembered on this device.">
-            ◐ theme
-          </button>
+          <a class="icon-btn" href="/search/" aria-label="Search" title="Search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg></a>
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch between dark and light" title="Dark or light"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" /></svg></button>
         </div>
       </div>
     </header>
-    <main class={wide ? undefined : undefined}>
+    <main>
       <slot />
     </main>
     <footer class="site">
@@ -149,6 +154,13 @@ const jsonLd = {
       </div>
     </footer>
     <script>
+      document.addEventListener('pointerdown', (e) => {
+        document.querySelectorAll<HTMLDetailsElement>('header.site details[open]').forEach((d) => { if (!d.contains(e.target as Node)) d.open = false; });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll<HTMLDetailsElement>('header.site details[open]').forEach((d) => { d.open = false; d.querySelector('summary')?.focus(); });
+      });
       const btn = document.getElementById('theme-toggle');
       btn?.addEventListener('click', () => {
         const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -222,7 +234,7 @@ const jsonLd = {
           }
           return (el.textContent ?? '').replace(/\s+/g, ' ').trim() || el.id || 'this control';
         };
-        const place = (tip: HTMLButtonElement) => {
+        const place = (tip: HTMLElement) => {
           if (innerWidth <= 640) return; // CSS bottom sheet
           const r = tip.getBoundingClientRect();
           pop.style.left = '0px'; pop.style.top = '0px';
@@ -232,7 +244,7 @@ const jsonLd = {
           const y = below + ph < innerHeight - 12 ? below : Math.max(12, r.top - ph - 10);
           pop.style.left = `${x}px`; pop.style.top = `${y}px`;
         };
-        const show = (tip: HTMLButtonElement, el: HTMLElement) => {
+        const show = (tip: HTMLButtonElement, el: HTMLElement, near: HTMLElement = tip) => {
           if (openTip && openTip !== tip) openTip.setAttribute('aria-expanded', 'false');
           openTip = tip;
           tip.setAttribute('aria-expanded', 'true');
@@ -242,7 +254,7 @@ const jsonLd = {
           title.textContent = nameFor(el);
           pop.append(title, document.createTextNode(el.dataset.info ?? ''));
           pop.hidden = false;
-          place(tip);
+          place(near);
         };
         const hide = () => {
           pop.hidden = true; pinned = false;
@@ -252,7 +264,7 @@ const jsonLd = {
         const attach = (el: HTMLElement) => {
           // Maker has its own ⓘ system inside .maker-wrap (build22
           // maker commit) — never double up dots there.
-          if (el.closest('.maker-wrap') || location.pathname.startsWith('/maker')) return;
+          if (el.closest('.maker-wrap,.ckt') || location.pathname.startsWith('/maker')) return;
           if (el.dataset.infoDone) return;
           el.dataset.infoDone = '1';
           const tip = document.createElement('button');
@@ -262,6 +274,11 @@ const jsonLd = {
           tip.setAttribute('aria-label', `What does “${nameFor(el)}” do?`);
           tip.setAttribute('aria-expanded', 'false');
           el.after(tip);
+          // With a mouse, resting on the control is enough; the button is for touch and keyboard.
+          let wait = 0;
+          el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !pinned && !e.buttons) wait = window.setTimeout(() => show(tip, el, el), 650); });
+          const leave = () => { clearTimeout(wait); if (!pinned && openTip === tip) hide(); };
+          el.addEventListener('pointerleave', leave); el.addEventListener('pointerdown', leave);
           tip.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !pinned) show(tip, el); });
           tip.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pinned) hide(); });
           tip.addEventListener('focus', () => { if (!pinned && !suppressFocusShow) show(tip, el); suppressFocusShow = false; });
@@ -273,7 +290,7 @@ const jsonLd = {
           });
         };
         const scan = (root: ParentNode) => {
-          if (root instanceof HTMLElement && root.closest('.maker-wrap')) return;
+          if (root instanceof HTMLElement && root.closest('.maker-wrap,.ckt')) return;
           root.querySelectorAll<HTMLElement>('[data-info]').forEach(attach);
           if (!location.pathname.startsWith('/maker')) {
             root.querySelectorAll<HTMLElement>(

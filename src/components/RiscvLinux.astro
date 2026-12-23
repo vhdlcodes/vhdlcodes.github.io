@@ -97,21 +97,21 @@ const { compact = false } = Astro.props;
   .rv-linux{background:linear-gradient(180deg,rgba(13,22,31,.96),rgba(7,13,19,.97));border:1px solid rgba(94,234,212,.22);border-radius:18px;padding:18px;color:#d7e3ea;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 24px 60px rgba(0,0,0,.45)}
   .rv-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
   .rv-controls{display:flex;gap:9px;flex-wrap:wrap}
-  .rv-btn{font-family:ui-monospace,Menlo,monospace;font-size:13px;padding:9px 15px;border-radius:11px;border:1px solid rgba(148,197,216,.28);background:linear-gradient(180deg,#12202c,#0a151f);color:#a7f3ea;cursor:pointer;box-shadow:3px 3px 8px rgba(0,0,0,.45),-2px -2px 6px rgba(120,200,220,.06);transition:.2s}
+  .rv-btn{font-family:var(--mono);font-size:13px;padding:9px 15px;border-radius:11px;border:1px solid rgba(148,197,216,.28);background:linear-gradient(180deg,#12202c,#0a151f);color:#a7f3ea;cursor:pointer;box-shadow:3px 3px 8px rgba(0,0,0,.45),-2px -2px 6px rgba(120,200,220,.06);transition:.2s}
   .rv-btn:hover:not(:disabled){border-color:rgba(45,212,191,.65);color:#5eead4}
   .rv-btn:disabled{opacity:.38;cursor:default}
   .rv-btn-boot{border-color:rgba(45,212,191,.55);color:#5eead4;font-weight:700}
-  .rv-status{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:#7d97a6}
+  .rv-status{font-family:var(--mono);font-size:12.5px;color:#7d97a6}
   .rv-size{font-size:13px;color:#8aa5b4;margin:10px 0 0}
-  .rv-progress{display:flex;align-items:center;gap:12px;margin-top:12px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#7d97a6}
+  .rv-progress{display:flex;align-items:center;gap:12px;margin-top:12px;font-family:var(--mono);font-size:12px;color:#7d97a6}
   .rv-progress[hidden]{display:none}
   .rv-progress-track{flex:1;height:8px;border-radius:99px;background:#0a151f;box-shadow:inset 2px 2px 5px rgba(0,0,0,.6);overflow:hidden}
   .rv-progress-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(92deg,#0d9488,#38bdf8);transition:width .25s}
   .rv-grid{display:grid;grid-template-columns:1.25fr .95fr;gap:16px;margin-top:16px}
   .rv-pane{min-width:0}
-  .rv-pane-head{display:flex;justify-content:space-between;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#7d97a6;padding:0 2px 8px}
+  .rv-pane-head{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#7d97a6;padding:0 2px 8px}
   .rv-term-wrap{position:relative}
-  .rv-term{background:#010409;border:1px solid rgba(255,255,255,.08);border-top-color:rgba(255,255,255,.16);border-radius:14px;box-shadow:inset 5px 6px 14px rgba(0,0,0,.8);height:380px;overflow-y:auto;overflow-x:hidden;cursor:text;white-space:pre-wrap;word-break:break-all;padding:14px 16px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.65;color:#a7f3ea;outline:none;scrollbar-width:thin;scrollbar-color:rgba(46,230,200,.35) transparent}
+  .rv-term{background:#010409;border:1px solid rgba(255,255,255,.08);border-top-color:rgba(255,255,255,.16);border-radius:14px;box-shadow:inset 5px 6px 14px rgba(0,0,0,.8);height:380px;overflow-y:auto;overflow-x:hidden;cursor:text;white-space:pre-wrap;word-break:break-all;padding:14px 16px;font-family:var(--mono);font-size:12.5px;line-height:1.65;color:#a7f3ea;outline:none;scrollbar-width:thin;scrollbar-color:rgba(46,230,200,.35) transparent}
   .rv-compact .rv-term{height:320px}
   .rv-term.focused{border-color:rgba(46,230,200,.65);box-shadow:inset 5px 6px 14px rgba(0,0,0,.8),0 0 18px rgba(46,230,200,.22)}
   .rv-term-line{min-height:1.65em}
@@ -122,12 +122,12 @@ const { compact = false } = Astro.props;
   .rv-ansi-blue{color:#4fc3ff}.rv-ansi-violet{color:#c792ff}.rv-ansi-cyan{color:#2ee6c8}
   .rv-ansi-dim{color:#8aa5b4}.rv-ansi-bold{font-weight:700}
   .rv-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:11px;font-size:12.5px;color:#7d97a6}
-  .rv-chips button{font-family:ui-monospace,Menlo,monospace;font-size:12px;padding:6px 11px;border-radius:99px;border:1px solid rgba(148,197,216,.25);background:#0a151f;color:#a7f3ea;cursor:pointer}
+  .rv-chips button{font-family:var(--mono);font-size:12px;padding:6px 11px;border-radius:99px;border:1px solid rgba(148,197,216,.25);background:#0a151f;color:#a7f3ea;cursor:pointer}
   .rv-chips button:hover:not(:disabled){border-color:rgba(45,212,191,.6);color:#5eead4}
   .rv-chips button:disabled{opacity:.38;cursor:default}
   .rv-vga{width:100%;height:auto;display:block;background:#02070c;border:1px solid rgba(255,255,255,.08);border-radius:14px;box-shadow:inset 0 0 40px rgba(0,0,0,.7)}
   .rv-facts{margin-top:12px;display:grid;gap:7px;font-size:13px;color:#93aeb8}
-  .rv-facts b{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#2ee6c8;margin-right:8px}
+  .rv-facts b{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#2ee6c8;margin-right:8px}
   .rv-advanced{margin-top:16px}
   .rv-advanced summary{cursor:pointer;color:#7e97a1;font-size:12px;letter-spacing:.06em}
   .rv-advanced-body{margin-top:8px;font-size:12.5px;line-height:1.6;color:#93aeb8;max-width:900px}

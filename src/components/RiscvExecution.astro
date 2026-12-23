@@ -111,7 +111,7 @@ import { RISCV_PROGRAMS, SUPPORTED, PSEUDO } from '../riscv/cpu';
   .rv-stages[hidden]{display:none}
   .rv-note{color:var(--muted);font-size:14px;line-height:1.55}
   .rv-hint{color:var(--muted);font-size:12px;font-weight:400}
-  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .mono{font-family:var(--mono)}
   .rv-edit{margin:10px 0;border:1px solid rgba(148,197,216,.3);border-radius:14px;padding:10px 14px}
   .rv-edit summary{cursor:pointer;color:#5eead4;font-weight:600}
   .rv-edit-label{display:block;margin:10px 0 6px;color:var(--muted);font-size:13px}
@@ -216,9 +216,9 @@ import { RISCV_PROGRAMS, SUPPORTED, PSEUDO } from '../riscv/cpu';
       ctx.strokeStyle = glow ? '#2dd4bf' : 'rgba(148,197,216,.4)';
       ctx.lineWidth = glow ? 2 : 1;
       ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#5eead4'; ctx.font = 'bold 12px ui-monospace,monospace';
+      ctx.fillStyle = '#5eead4'; ctx.font = 'bold 12px "IBM Plex Mono", monospace';
       ctx.fillText(title, x + 12, y + 22);
-      ctx.fillStyle = '#e2e8f0'; ctx.font = '15px ui-monospace,monospace';
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '15px "IBM Plex Mono", monospace';
       body.split('\n').forEach((line, i) => ctx.fillText(line, x + 12, y + 46 + i * 20));
     };
     const wire = (x1: number, y1: number, x2: number, y2: number, label: string, active: boolean) => {
@@ -232,7 +232,7 @@ import { RISCV_PROGRAMS, SUPPORTED, PSEUDO } from '../riscv/cpu';
         const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
         ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fill();
       }
-      ctx.fillStyle = active ? '#fbbf24' : '#64748b'; ctx.font = '11px ui-monospace,monospace';
+      ctx.fillStyle = active ? '#fbbf24' : '#64748b'; ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText(label, (x1 + x2) / 2 - 14, Math.min(y1, y2) - 6);
     };
     const instr = lastInstr || program[s.pc / 4];
@@ -250,7 +250,7 @@ import { RISCV_PROGRAMS, SUPPORTED, PSEUDO } from '../riscv/cpu';
     wire(470, 100, 520, 100, 'A/B', true);
     wire(608, 170, 608, 220, 'addr/data', s.lastMemAddr >= 0);
     wire(520, 268, 470, 290, 'wb', s.lastRd >= 0);
-    ctx.fillStyle = '#94a3b8'; ctx.font = '12px ui-monospace,monospace';
+    ctx.fillStyle = '#94a3b8'; ctx.font = '12px "IBM Plex Mono", monospace';
     ctx.fillText(view === 'single' ? 'single-cycle datapath — one instruction per cycle' : '5-stage pipeline datapath — forwarding + hazards below', 24, H - 14);
   }
 
@@ -265,7 +265,7 @@ import { RISCV_PROGRAMS, SUPPORTED, PSEUDO } from '../riscv/cpu';
     ];
     rows.forEach(([label, fn, color], r) => {
       const y0 = 14 + r * 36;
-      ctx.fillStyle = '#94a3b8'; ctx.font = '11px ui-monospace,monospace';
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText(label, 8, y0 + 14);
       const vals = waveHist.map((h, i) => (label === 'clk' ? i % 2 : fn(h)));
       const max = Math.max(1, ...vals);
