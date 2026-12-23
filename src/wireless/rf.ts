@@ -825,3 +825,61 @@ export const ANTENNA_PRESETS: AntennaPreset[] = [
     extra: 'none',
   },
 ];
+
+/* ---------- Build20: resonance unified lab ---------- */
+/** Tuning-fork / resonator amplitude response vs detune (Lorentzian). */
+export function resonanceResponse(detuneRatio: number, q = 24): number {
+  const x = 2 * q * detuneRatio;
+  return 1 / Math.sqrt(1 + x * x);
+}
+export function forkFreqHz(lengthMm: number): number {
+  // Teaching fork: f ∝ 1/L^2 for a prong; calibrated 120mm -> 440Hz.
+  return 440 * (120 / Math.max(20, lengthMm)) ** 2;
+}
+export function forkResponse(txLenMm: number, rxLenMm: number, q = 28): number {
+  const fTx = forkFreqHz(txLenMm), fRx = forkFreqHz(rxLenMm);
+  return resonanceResponse((fRx - fTx) / fTx, q);
+}
+export interface UnifiedParams {
+  txKind: AntennaKind; rxKind: AntennaKind;
+  txLengthMm: number; rxLengthMm: number;
+  freqMHz: number; modulation: ModulationId;
+  distanceM: number; noiseDb: number;
+  advanced?: 'none'|'array'|'mimo'|'circular'|'yagi'|'patch-array'|'metamaterial';
+}
+export interface UnifiedResult extends LinkBudget {
+  txResMHz: number; rxResMHz: number;
+  txMatch: number; rxMatch: number; // 0..1 amplitude response
+  resonanceLossDb: number; advancedGainDb: number;
+  recoveredText: string; bitErrors: number; measuredBer: number;
+  rxSymbols: { i: number; q: number }[]; txSymbols: { i: number; q: number }[];
+}
+export function advancedGainDb(mode: UnifiedParams['advanced']): number {
+  switch (mode) {
+    case 'array': return 7.8; case 'mimo': return 6; case 'circular': return 0;
+    case 'yagi': return 6.5; case 'patch-array': return 9; case 'metamaterial': return 3;
+    default: return 0;
+  }
+}
+export function unifiedLink(message: string, p: UnifiedParams, seed = 7): UnifiedResult {
+  const txResMHz = resonantFreqMHz(p.txKind, p.txLengthMm);
+  const rxResMHz = resonantFreqMHz(p.rxKind, p.rxLengthMm);
+  const qTx = 100 / Math.max(2, ANTENNAS[p.txKind].bandwidthPct);
+  const qRx = 100 / Math.max(2, ANTENNAS[p.rxKind].bandwidthPct);
+  const txMatch = resonanceResponse((p.freqMHz - txResMHz) / txResMHz, qTx);
+  const rxMatch = resonanceResponse((p.freqMHz - rxResMHz) / rxResMHz, qRx);
+  const resonanceLossDb = -20 * Math.log10(Math.max(1e-4, txMatch * rxMatch));
+  const adv = advancedGainDb(p.advanced);
+  // Reuse link sim by shifting noise: resonance loss raises effective noise.
+  const sim = simulateLink(message, {
+    modulation: p.modulation, distanceM: p.distanceM, freqMHz: p.freqMHz,
+    txPowerDbm: adv, noiseDb: p.noiseDb + resonanceLossDb,
+    interferenceDb: 0, multipath: false, obstacle: false,
+  }, seed);
+  return { ...sim, txResMHz, rxResMHz, txMatch, rxMatch, resonanceLossDb,
+    advancedGainDb: adv };
+}
+/** Standing-wave current amplitude along element, x in 0..1 from feed. */
+export function standingWaveCurrent(x01: number, lengthLambda: number): number {
+  return Math.abs(Math.sin(Math.PI * lengthLambda * (1 - x01)));
+}

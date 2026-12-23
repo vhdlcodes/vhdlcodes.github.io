@@ -4,7 +4,7 @@ import {
   antennaResponse, s11Curve, patternAmplitude, qamPoints, qamMetrics,
   wifiRateMbps, noiseModel, MODULATIONS,
   pathLossDb, linkBudget, simulateLink, fdmModel, textToBits, bitsToText,
-  parasiticModel, patternWithParasitics, polarizationLossDb, dishGainDbi, mimoGainDb, ANTENNA_PRESETS, harmonicSuppressionDb,
+  parasiticModel, patternWithParasitics, polarizationLossDb, dishGainDbi, mimoGainDb, ANTENNA_PRESETS, harmonicSuppressionDb, forkFreqHz, forkResponse, resonanceResponse, unifiedLink, standingWaveCurrent, advancedGainDb,
 } from '../src/wireless/rf.js';
 
 let passed = 0, failed = 0;
@@ -192,6 +192,23 @@ for (const preset of ANTENNA_PRESETS) {
 check('router preset is MIMO dipole', ANTENNA_PRESETS[0].extra === 'mimo' && ANTENNA_PRESETS[0].kind === 'dipole');
 check('yagi preset has directors+reflector',
   ANTENNA_PRESETS.find((x) => x.id === 'tv-yagi')!.parasitics.directors >= 3);
+
+
+// Build20 resonance unified lab
+check('fork 120mm = 440Hz', Math.abs(forkFreqHz(120)-440)<0.01);
+check('shorter fork higher freq', forkFreqHz(80) > forkFreqHz(160));
+check('fork matched response =1', Math.abs(forkResponse(120,120)-1)<1e-9);
+check('fork detuned 150mm response collapses', forkResponse(120,150) < 0.25, String(forkResponse(120,150)));
+check('resonance response peak at zero detune', resonanceResponse(0)===1 && resonanceResponse(0.1)<resonanceResponse(0.01));
+const uniBase = { txKind:'ifa' as const, rxKind:'ifa' as const, freqMHz:2440, modulation:'qam16' as const, distanceM:8, noiseDb:0 };
+const uniMatched = unifiedLink('HELLO', { ...uniBase, txLengthMm: resonantLengthMm('ifa',2440), rxLengthMm: resonantLengthMm('ifa',2440) });
+check('unified matched match~1 loss~0', uniMatched.txMatch>0.99 && uniMatched.resonanceLossDb<0.2);
+check('unified matched recovers HELLO', uniMatched.recoveredText==='HELLO' && uniMatched.bitErrors===0, uniMatched.recoveredText);
+const uniDetuned = unifiedLink('HELLO WORLD HELLO', { ...uniBase, modulation:'qam64', txLengthMm: resonantLengthMm('ifa',2440), rxLengthMm: resonantLengthMm('ifa',2440)*1.5 });
+check('unified detuned RX loss >10dB', uniDetuned.resonanceLossDb>10, String(uniDetuned.resonanceLossDb));
+check('unified detuned BER worse', uniDetuned.ber > uniMatched.ber);
+check('advanced array gain positive', advancedGainDb('array')>0 && advancedGainDb('none')===0);
+check('standing wave node at tip, antinode feed', standingWaveCurrent(1,0.5)<0.01 && standingWaveCurrent(0,0.5)>0.99);
 
 console.log(`rf tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
