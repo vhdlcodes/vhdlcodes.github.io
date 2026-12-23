@@ -24,10 +24,30 @@ export interface UiComp {
   params?: Record<string, number | string | boolean>;
 }
 
+export type ExampleCategory =
+  | 'getting-started' | 'analog' | 'digital' | 'motors' | 'wireless'
+  | 'audio-radio' | 'sensors' | 'robots' | 'power' | 'fun';
+
+export const EXAMPLE_CATEGORIES: { id: ExampleCategory; label: string; blurb: string }[] = [
+  { id: 'getting-started', label: 'Getting started', blurb: 'First circuits, one idea at a time' },
+  { id: 'analog', label: 'Analog & op-amps', blurb: 'Voltages that are not just on/off' },
+  { id: 'digital', label: 'Digital & logic', blurb: 'Gates, memory and displays' },
+  { id: 'motors', label: 'Motors & relays', blurb: 'Small pins moving bigger things' },
+  { id: 'wireless', label: 'Wireless & ESP32', blurb: 'Wi-Fi, Bluetooth and antennas' },
+  { id: 'audio-radio', label: 'Audio & radio', blurb: 'Sound, tuning and demodulation' },
+  { id: 'sensors', label: 'Sensors', blurb: 'Measuring the real world' },
+  { id: 'robots', label: 'Robots', blurb: 'Wheels, line following, ranging' },
+  { id: 'power', label: 'Power', blurb: 'Stored energy and supplies' },
+  { id: 'fun', label: 'Fun — what not to do', blurb: 'Break it here, not on your bench' },
+];
+
 export interface Example {
   id: string;
   title: string;
   board: BoardKind;
+  category: ExampleCategory;
+  /** 1 = first-evening friendly, 2 = some wiring, 3 = multi-part system. */
+  difficulty: 1 | 2 | 3;
   teach: string;
   code: string;
   comps: UiComp[];
@@ -49,7 +69,7 @@ function wire(x: number, y: number, x2: number, y2: number, a: string, b: string
 
 export function buildExamples(): Example[] {
   seq = 0;
-  const examples: Example[] = [];
+  const examples: Omit<Example, 'category' | 'difficulty'>[] = []; // stamped at the end
 
   examples.push({
     id: 'blink', title: 'Blink — your first circuit', board: 'uno',
@@ -724,7 +744,40 @@ void loop() { delay(1000); }`,
     ],
   });
 
-  return examples;
+  const META: Record<string, [ExampleCategory, 1 | 2 | 3]> = {
+  'blink': ['getting-started', 1],
+  'pwm-fade': ['getting-started', 1],
+  'button-debounce': ['getting-started', 1],
+  'divider-adc': ['sensors', 1],
+  'transistor-switch': ['motors', 2],
+  'cap-discharge': ['power', 1],
+  'tone-melody': ['audio-radio', 1],
+  'pwm-volume': ['audio-radio', 2],
+  'transistor-amp': ['audio-radio', 3],
+  'radio-audio': ['audio-radio', 2],
+  'crystal-radio': ['audio-radio', 2],
+  'fm-tank': ['audio-radio', 3],
+  'wifi-web-led': ['wireless', 2],
+  'robot-line': ['robots', 2],
+  'esp32-web-led': ['wireless', 1],
+  'relay-servo': ['motors', 2],
+  'switches': ['digital', 1],
+  'burn-demo': ['fun', 1],
+  'seven-seg': ['digital', 2],
+  'fm-radio-breadboard': ['audio-radio', 3],
+  'wifi-module-breadboard': ['wireless', 2],
+  'ble-beacon-breadboard': ['wireless', 2],
+  'beamforming-grid': ['wireless', 3],
+  'antenna-2g4': ['wireless', 3],
+  'opamp-amp': ['analog', 2],
+  'comparator-thermostat': ['sensors', 2],
+  'timer555-blinker': ['analog', 2],
+  'logic-playground': ['digital', 2],
+  };
+  return examples.map((ex) => {
+    const m = META[ex.id];
+    return { ...ex, category: m ? m[0] : 'getting-started' as ExampleCategory, difficulty: m ? m[1] : 1 as const };
+  });
 }
 
 export interface CatalogEntry {

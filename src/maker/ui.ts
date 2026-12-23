@@ -8,7 +8,7 @@
  */
 import { Circuit, voltageColor, rgbCss, currentDot, resistorBands, BAND_HEX, bounceClosed, probeReading, type Comp, type SolveResult } from './circuit';
 import { Controller, BOARDS, type BoardKind } from './controller';
-import { buildExamples, CATALOG, type Example, type UiComp } from './examples';
+import { buildExamples, CATALOG, EXAMPLE_CATEGORIES, type Example, type UiComp } from './examples';
 import { RobotArena } from './robot';
 import {
   lcResonanceHz, wavelengthM, tankQ, generateRadio, demodulateAm, fftMagnitudesDb, peakBin,
@@ -21,7 +21,7 @@ import {
   type PairMode, type PairTransport,
 } from './bridge';
 import { ConsoleBus } from '../lab/console-bus';
-import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART } from './art';
+import { partThumbnail, boardSvg, BOARD_ART } from './art';
 import {
   DIAL_SPECS, STANDARD_VALUES, SUPPLY_V_SPEC, SUPPLY_I_SPEC, ANTENNA_LEN_SPEC, CRYSTAL_FREQ_SPEC,
   ZENER_SPEC, DIODE_TYPES, diodeType, ivCurve, formatEng, parseEng, snapE,
@@ -372,7 +372,7 @@ function renderPalette(): void {
   if (!shown) pal.innerHTML = '<p class="note">No parts match that search.</p>';
   const note = document.createElement('p');
   note.className = 'note';
-  note.textContent = 'Click a part, then click the board to place it. Full catalog at the bottom.';
+  note.textContent = 'Click a part, then click the board to place it. Full catalog is collapsed under More tools.';
   pal.append(note);
 }
 
@@ -391,9 +391,18 @@ function loadExample(ex: Example): void {
   $('code-editor') && (($('code-editor') as HTMLTextAreaElement).value = ex.code);
   highlightCode();
   $('teach').innerHTML = `<b>Teach me — ${escapeHtml(ex.title)}:</b> ${escapeHtml(ex.teach)}`;
-  document.querySelectorAll('.example-card').forEach((el) => {
-    el.setAttribute('aria-pressed', String((el as HTMLElement).dataset.example === ex.id));
+  const catLabel = EXAMPLE_CATEGORIES.find((c) => c.id === ex.category)?.label ?? '';
+  $('example-current').textContent = ex.title;
+  $('example-current-meta').textContent =
+    `${catLabel} · ${BOARDS[ex.board].vcc} V`;
+  document.querySelectorAll('.ex-item').forEach((el) => {
+    const on = (el as HTMLElement).dataset.example === ex.id;
+    el.setAttribute('aria-current', on ? 'true' : 'false');
+    el.classList.toggle('current', on);
   });
+  // Progressive disclosure: only the panel this example actually uses opens.
+  if (ex.robot) expandPanel('robot');
+  if (ex.wireless) expandPanel('wireless');
   state.supplyV = BOARDS[ex.board].vcc;
   syncBoardButtons();
   renderBoardArt();
@@ -409,19 +418,124 @@ function loadExample(ex: Example): void {
   robot.reset();
 }
 
-function renderExamples(): void {
-  const grid = $('example-grid');
-  grid.innerHTML = '';
-  for (const ex of buildExamples()) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'example-card';
-    btn.dataset.example = ex.id;
-    btn.setAttribute('aria-pressed', 'false');
-    btn.innerHTML = `<b>${escapeHtml(ex.title)}</b><span>${BOARD_ART[ex.board].short} · ${BOARDS[ex.board].vcc} V${ex.robot ? ' · robot arena' : ''}${ex.wireless ? ' · wireless on board' : ''}</span>`;
-    btn.addEventListener('click', () => loadExample(ex));
-    grid.append(btn);
+/* ---------------- examples mega-menu (build22) ----------------
+   Replaces the old card wall: one button in the bench toolbar showing
+   the current example; the menu groups every example into labelled
+   sections with search, board/voltage filter chips and difficulty
+   dots. Keyboard: arrows move, Enter loads, Esc closes. On small
+   screens the menu becomes a bottom sheet (see maker.css). */
+
+let exFilterBoard: string = 'all';
+let exQuery = '';
+
+function difficultyDots(d: number): string {
+  return `<span class="ex-dots" role="img" aria-label="difficulty ${d} of 3" title="difficulty ${d} of 3">${'●'.repeat(d)}${'○'.repeat(3 - d)}</span>`;
+}
+
+function renderExampleList(): void {
+  const list = $('example-list');
+  const examples = buildExamples();
+  const q = exQuery.trim().toLowerCase();
+  const match = (ex: Example) =>
+    (exFilterBoard === 'all' || ex.board === exFilterBoard) &&
+    (!q || ex.title.toLowerCase().includes(q) || ex.id.includes(q) ||
+      (EXAMPLE_CATEGORIES.find((c) => c.id === ex.category)?.label.toLowerCase().includes(q) ?? false) ||
+      BOARD_ART[ex.board].short.toLowerCase().includes(q));
+  let shown = 0;
+  list.innerHTML = '';
+  for (const cat of EXAMPLE_CATEGORIES) {
+    const items = examples.filter((ex) => ex.category === cat.id && match(ex));
+    if (!items.length) continue;
+    shown += items.length;
+    const section = document.createElement('section');
+    section.className = 'ex-section';
+    section.setAttribute('aria-label', cat.label);
+    section.innerHTML = `<h3>${escapeHtml(cat.label)} <span class="ex-section-count">${items.length}</span></h3>
+      <p class="ex-section-blurb">${escapeHtml(cat.blurb)}</p>`;
+    for (const ex of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ex-item' + (state.example?.id === ex.id ? ' current' : '');
+      btn.dataset.example = ex.id;
+      btn.setAttribute('aria-current', String(state.example?.id === ex.id));
+      btn.innerHTML = `<span class="ex-item-title">${escapeHtml(ex.title)}</span>
+        <span class="ex-item-meta">${BOARD_ART[ex.board].short} · ${BOARDS[ex.board].vcc} V${ex.robot ? ' · robot arena' : ''}${ex.wireless ? ' · wireless panel' : ''} ${difficultyDots(ex.difficulty)}</span>`;
+      btn.addEventListener('click', () => { loadExample(ex); closeExampleMenu(true); });
+      section.append(btn);
+    }
+    list.append(section);
   }
+  if (!shown) {
+    list.innerHTML = '<p class="ex-empty">No examples match. Clear the search or pick “All boards”.</p>';
+  }
+  $('example-count').textContent = shown === examples.length
+    ? `${examples.length} examples · ${EXAMPLE_CATEGORIES.length} sections`
+    : `${shown} of ${examples.length} examples`;
+}
+
+function exMenuOpen(): boolean { return !$('example-menu').hidden; }
+
+function openExampleMenu(): void {
+  $('example-menu').hidden = false;
+  $('example-backdrop').hidden = false;
+  $('example-menu-btn').setAttribute('aria-expanded', 'true');
+  renderExampleList();
+  ($('example-search') as HTMLInputElement).focus({ preventScroll: true });
+}
+
+function closeExampleMenu(refocus = false): void {
+  if (!exMenuOpen()) return;
+  $('example-menu').hidden = true;
+  $('example-backdrop').hidden = true;
+  $('example-menu-btn').setAttribute('aria-expanded', 'false');
+  if (refocus) $('example-menu-btn').focus({ preventScroll: true });
+}
+
+function renderExamples(): void {
+  const chips = $('example-chips');
+  const chipDefs: [string, string][] = [
+    ['all', 'All boards'],
+    ['uno', `Uno-class · ${BOARDS.uno.vcc} V`],
+    ['esp32', `ESP32 · ${BOARDS.esp32.vcc} V`],
+    ['giga', `Giga R1-class · ${BOARDS.giga.vcc} V`],
+  ];
+  chips.innerHTML = '';
+  for (const [value, label] of chipDefs) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'ex-chip';
+    chip.textContent = label;
+    chip.setAttribute('aria-pressed', String(exFilterBoard === value));
+    chip.addEventListener('click', () => {
+      exFilterBoard = value;
+      chips.querySelectorAll('.ex-chip').forEach((c) =>
+        c.setAttribute('aria-pressed', String(c === chip)));
+      renderExampleList();
+    });
+    chips.append(chip);
+  }
+  $('example-menu-btn').addEventListener('click', () =>
+    exMenuOpen() ? closeExampleMenu(true) : openExampleMenu());
+  $('example-backdrop').addEventListener('click', () => closeExampleMenu(true));
+  $('example-search').addEventListener('input', () => {
+    exQuery = ($('example-search') as HTMLInputElement).value;
+    renderExampleList();
+  });
+  $('example-menu').addEventListener('keydown', (e) => {
+    const items = [...document.querySelectorAll<HTMLElement>('.ex-item')];
+    const idx = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Escape') { e.preventDefault(); closeExampleMenu(true); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); (items[idx + 1] ?? items[0])?.focus(); }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (idx <= 0) $('example-search').focus(); else items[idx - 1]?.focus();
+    } else if (e.key === 'Home' && idx >= 0) { e.preventDefault(); items[0]?.focus(); }
+    else if (e.key === 'End' && idx >= 0) { e.preventDefault(); items[items.length - 1]?.focus(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && exMenuOpen()) closeExampleMenu(true);
+  });
+  renderExampleList();
 }
 
 /* ---------------- board art / pins ---------------- */
@@ -436,9 +550,13 @@ function renderBoardSelector(): void {
     btn.className = 'board-card';
     btn.dataset.board = kind;
     btn.setAttribute('aria-pressed', String(state.board === kind));
-    btn.innerHTML = `<span class="board-thumb">${boardThumbnail(kind)}</span>
-      <span class="board-card-name">${a.short}</span>
-      <span class="board-card-sub">${a.form} · ${a.radio}</span>`;
+    btn.title = `${a.form} · ${a.radio} · ${a.chip}`;
+    btn.dataset.info = `${a.short}: ${a.form}, ${a.radio}. ${a.chip}. ` +
+      'Swapping the board changes the pin voltages and which pins exist — ' +
+      'watch the legend under the canvas and the board picture below. ' +
+      'A 3.3 V board lights the same LED dimmer than a 5 V board.';
+    btn.innerHTML = `<span class="board-card-name">${a.short}</span>
+      <span class="board-card-sub">${BOARDS[kind].vcc} V · ${a.radio}</span>`;
     btn.addEventListener('click', () => setBoard(kind));
     host.append(btn);
   });
@@ -1471,10 +1589,10 @@ function initProbeBar(): void {
   document.getElementById('probe-arm-a')?.addEventListener('click', () => arm('A'));
   document.getElementById('probe-arm-b')?.addEventListener('click', () => arm('B'));
   document.getElementById('probe-wave-a')?.addEventListener('click', () => {
-    if (tapProbes.A) { addWaveSignal('node', tapProbes.A.node); bus.write(`[probe] A node ${tapProbes.A.node} -> wave viewer\n`); }
+    if (tapProbes.A) { expandPanel('wave'); addWaveSignal('node', tapProbes.A.node); bus.write(`[probe] A node ${tapProbes.A.node} -> wave viewer\n`); }
   });
   document.getElementById('probe-wave-b')?.addEventListener('click', () => {
-    if (tapProbes.B) { addWaveSignal('node', tapProbes.B.node); bus.write(`[probe] B node ${tapProbes.B.node} -> wave viewer\n`); }
+    if (tapProbes.B) { expandPanel('wave'); addWaveSignal('node', tapProbes.B.node); bus.write(`[probe] B node ${tapProbes.B.node} -> wave viewer\n`); }
   });
   document.getElementById('probe-clear')?.addEventListener('click', () => {
     tapProbes.A = null; tapProbes.B = null; arm(null); updateProbeReadout();
@@ -3959,10 +4077,52 @@ function renderSpeaker(body: HTMLElement): void {
 
 /* ---------------- panels: reorder / minimize / maximize ---------------- */
 
+const PANEL_STORE_KEY = 'vhdlcodes-maker-panels-v1';
+
+function panelState(): Record<string, boolean> {
+  try { return JSON.parse(localStorage.getItem(PANEL_STORE_KEY) ?? '{}') as Record<string, boolean>; }
+  catch { return {}; }
+}
+
+function syncPanelButton(panel: HTMLElement): void {
+  const min = panel.querySelector<HTMLButtonElement>('[data-act="min"]');
+  if (!min) return;
+  const collapsed = panel.classList.contains('minimized');
+  const name = panel.querySelector('h2')?.textContent ?? 'panel';
+  min.textContent = collapsed ? '+' : '–';
+  min.setAttribute('aria-expanded', String(!collapsed));
+  min.setAttribute('aria-label', `${collapsed ? 'Expand' : 'Collapse'} ${name} panel`);
+  min.title = collapsed ? `Open ${name}` : `Collapse ${name}`;
+}
+
+function setPanelCollapsed(panel: HTMLElement, collapsed: boolean, remember = true): void {
+  panel.classList.toggle('minimized', collapsed);
+  syncPanelButton(panel);
+  if (remember && panel.dataset.panel) {
+    try {
+      const all = panelState();
+      all[panel.dataset.panel] = collapsed;
+      localStorage.setItem(PANEL_STORE_KEY, JSON.stringify(all));
+    } catch { /* storage unavailable: collapse still works for this visit */ }
+  }
+}
+
+/** Open a panel because the user's current action needs it. */
+function expandPanel(name: string): void {
+  const panel = document.querySelector<HTMLElement>(`[data-panel="${name}"]`);
+  if (panel && panel.classList.contains('minimized')) setPanelCollapsed(panel, false);
+}
+
 function initPanels(): void {
   const grid = $('panel-grid');
+  const remembered = panelState();
   let dragPanel: HTMLElement | null = null;
   grid.querySelectorAll<HTMLElement>('.panel').forEach((panel) => {
+    // Default focus is bench + circuit + code: secondary panels ship
+    // collapsed in the markup; a remembered choice wins over the default.
+    const name = panel.dataset.panel ?? '';
+    if (name in remembered) panel.classList.toggle('minimized', remembered[name]);
+    syncPanelButton(panel);
     const head = panel.querySelector('.panel-head') as HTMLElement;
     head.addEventListener('dragstart', (e) => {
       dragPanel = panel;
@@ -3981,12 +4141,217 @@ function initPanels(): void {
       grid.insertBefore(dragPanel, after ? panel.nextSibling : panel);
     });
     panel.querySelector('[data-act="min"]')?.addEventListener('click', () => {
-      panel.classList.toggle('minimized');
+      setPanelCollapsed(panel, !panel.classList.contains('minimized'));
     });
     panel.querySelector('[data-act="max"]')?.addEventListener('click', () => {
       panel.classList.toggle('maximized');
     });
   });
+}
+
+
+/* ---------------- plain-language info tooltips (build22) ----------------
+   Every slider, knob, dial, select and toggle on the Maker page gets a
+   small ⓘ button: hover, focus or tap it for a plain-words explanation
+   of what the control is, why it exists, what changing it does and what
+   to watch. Text comes from (in order) a data-info attribute, the id
+   registry below, keyword rules on the control's label, or a generic
+   fallback naming the control — so dynamically generated controls
+   (dials, wireless, bridge, control strip) are covered too. A
+   MutationObserver re-scans as panels re-render. */
+
+const INFO_BY_ID: Record<string, string> = {
+  'rf-l': 'Inductance of the radio tank coil (how strongly it resists changes in current). Together with the capacitance it sets the resonant frequency — the one station the tank listens to. Slide it and watch the resonance readout and field meter: they peak when the tank matches the carrier.',
+  'rf-c': 'Capacitance of the radio tank (how much charge it stores). With the coil it sets the resonant frequency, f = 1/(2π√LC). Slide it to tune across stations and watch the field meter peak when you land on the carrier.',
+  'rf-d': 'How far the receiving antenna is from the transmitter, in metres. Radio waves spread out and weaken with distance, so the received signal falls as you slide right. Watch the field-strength meter drop — that is why real radios need amplifiers.',
+  'wifi-d': 'Distance from the Wi-Fi access point (the router), in metres. Further away means a weaker signal (lower RSSI, measured in dBm — closer to zero is stronger). Watch the link budget and packet animation slow or fail as you slide right.',
+  'wifi-w': 'How many walls the Wi-Fi signal must pass through. Each wall absorbs some signal, like distance does. Add walls and watch RSSI fall — this is why the router works better in the same room.',
+  'csma-n': 'How many Wi-Fi devices are sharing the same channel. They must take turns talking (that polite waiting is called CSMA). More stations means more collisions and retries — watch the log and the throughput fall.',
+  'beam-n': 'How many antenna elements are in the array. More elements can focus the radio beam more tightly in one direction, like a bigger torch reflector. Watch the beam pattern narrow as you add elements.',
+  'beam-d': 'Spacing between neighbouring antenna elements, measured in wavelengths. Around half a wavelength works best; too wide and unwanted side beams (grating lobes) appear. Watch the pattern for extra lobes as you slide right.',
+  'beam-a': 'The direction the antenna array aims its beam, in degrees. The array does not physically move — tiny timing delays (phase shifts) per element steer the beam. Watch the main lobe swing as you slide.',
+  'beam-phase': 'Phase is timing offset: how much one antenna\u2019s wave is delayed versus its neighbour. Equal steps across the row aim the beam; random phases scatter it. Watch the beam pattern reshape as you change it.',
+  'beam-taper': 'Tapering makes the edge antennas transmit more weakly than the centre ones. It trades a slightly wider main beam for much weaker side beams. Watch the side lobes shrink as you increase it.',
+  'pr-pre': 'Preamble: a run of known bits sent first so the receiver can lock onto the timing, like saying “ready… ready…” before speaking. Too short and the receiver may miss the start — watch the error rate.',
+  'pr-pay': 'Payload: how many bytes of actual message each packet carries. Bigger payloads are more efficient but lose more when a packet is damaged. Watch the goodput (useful data per second) change.',
+  'pr-rate': 'Data rate: how many bits per second the radio tries to send. Faster needs a cleaner signal; push it too far for the noise level and errors explode. Watch the bit-error readout as you slide.',
+  'pr-snr': 'Signal-to-noise ratio: how much stronger the signal is than the background hiss, in decibels. Higher is cleaner. Lower it and watch errors appear — this is the single number that decides whether a link works.',
+  'mic-level': 'How loud the pretend microphone signal is, in millivolts. A real mic produces a tiny signal that an amplifier must boost. Raise it and watch the speaker waveform grow — too far and it clips (flattens), which sounds distorted.',
+  'pair-latency': 'Simulated delay between the virtual board and the real one, in milliseconds. Real links are never instant; adding latency shows why control loops get sluggish over Bluetooth or Wi-Fi.',
+};
+
+const INFO_RULES: [RegExp, string][] = [
+  [/supply.*(voltage|rail)|rail voltage|vcc/i, 'The voltage of the power rail feeding the circuit — the “pressure” pushing current around. Raise it and LEDs get brighter and motors faster; too high and parts overheat or burn. Watch the supply-draw meter and part temperatures.'],
+  [/current limit|supply.*current/i, 'The most current the pretend bench supply will deliver before it folds back (lowers its voltage to protect itself). Lower it below what the circuit wants and watch voltages sag — real supplies behave exactly like this.'],
+  [/resist|ohm|Ω/i, 'Resistance opposes current flow, like a narrow section of pipe. More resistance means less current: LEDs dim, motors slow, timing stretches. Watch the current readout and brightness as you turn it. The coloured bands on a real resistor encode this value.'],
+  [/capacit|farad/i, 'Capacitance is how much electric charge the part stores, like a small bucket. Bigger buckets take longer to fill and empty, so blinking and fading get slower. Watch the voltage across it curve smoothly instead of jumping.'],
+  [/induct|henry|coil/i, 'Inductance resists changes in current, like a flywheel resists speed changes. Bigger inductance means current ramps more slowly and LC tanks ring at lower frequencies. Watch current lag behind voltage.'],
+  [/frequen|\bhz\b/i, 'Frequency is how many times per second the signal repeats, in hertz. Higher frequency means faster blinking, higher pitch, or a higher radio channel. Watch the waveform squeeze or stretch.'],
+  [/distance|range/i, 'Distance weakens almost every wireless and sensing signal. Slide it and watch the received strength fall — most follow an inverse-square law, so doubling the distance quarters the power.'],
+  [/phase/i, 'Phase is a timing offset between waves. When waves line up they add; when they oppose they cancel. That single idea is behind beamforming, noise cancelling and interference — watch the combined pattern change.'],
+  [/gain|amplif/i, 'Gain is how many times bigger the output is than the input. More gain makes quiet signals usable, until the output hits the supply rails and clips flat. Watch for that flattening — it is distortion.'],
+  [/volume|level|amplitude/i, 'How big the signal is. Bigger means louder or brighter, until something saturates. Watch the waveform peaks: flat tops mean you have run out of headroom.'],
+  [/temperat|therm/i, 'Temperature changes how many parts behave — a thermistor\u2019s resistance falls as it warms, which is how the thermostat example senses heat. Slide it and watch the divider voltage and the comparator trip point.'],
+  [/lux|light|bright/i, 'How much light falls on the sensor. Light-sensitive parts change resistance or produce current in proportion, which is how automatic night-lights work. Watch the sensor voltage follow your slider.'],
+  [/angle|servo|position/i, 'Sets a physical position — a servo arm angle or a knob rotation. The board commands it with pulses or reads it back as a voltage. Watch the part move and the current it draws while moving.'],
+  [/speed|rpm|motor/i, 'How fast things move. For a motor, speed rises with voltage and falls under load, and a spinning motor generates its own opposing voltage (back-EMF). Watch RPM and current trade off.'],
+  [/duty|pwm/i, 'PWM (pulse-width modulation) switches a pin on and off very fast; the duty cycle is the fraction of time it is on. 50% duty looks like half voltage to an LED or motor. Watch brightness or speed follow the duty.'],
+  [/threshold|hysteresis|trip/i, 'The voltage at which a comparator or gate decides “high” versus “low”. Hysteresis adds a small gap between switch-on and switch-off so noise near the threshold cannot make the output chatter. Watch the switching point move.'],
+  [/wavelength|antenna.*(length|len)/i, 'Antennas work best near a quarter or half of the wavelength of the signal. Length, frequency and the board material all interact. Watch the resonance / S11 readout: below −10 dB is the usual “good enough to ship” bar.'],
+  [/bandwidth|\bq\b|quality factor/i, 'Q describes how sharply a tuned circuit selects one frequency and rejects neighbours. High Q is selective but fussy; low Q is forgiving but lets interference in. Watch the response peak narrow or widen.'],
+  [/baud|bit.?rate/i, 'How many bits per second are sent. Both ends must agree on the rate or the received text turns to garbage. Watch the terminal: mismatched baud is a classic real-world bug.'],
+  [/voltage|\bvolt/i, 'Voltage is electrical pressure between two points. Changing it changes how hard current is pushed through the circuit. Watch wire colours, LED brightness and the meters react.'],
+  [/current|\bamp/i, 'Current is how much charge flows per second, in amperes (usually milliamps here). Parts have limits — exceed them and things heat up or burn. Watch the supply-draw meter.'],
+];
+
+function infoLabelFor(el: HTMLElement): string {
+  const wrap = el.closest('.ctl, .dial-wrap');
+  const raw =
+    el.getAttribute('aria-label') ||
+    wrap?.querySelector('label, .dial-label')?.textContent ||
+    el.closest('label')?.textContent ||
+    (el as HTMLInputElement).placeholder ||
+    el.id ||
+    'this control';
+  return raw.replace(/\s+/g, ' ').replace(/[:\u24d8i]\s*$/, '').trim();
+}
+
+function infoTextFor(el: HTMLElement): string {
+  const direct = el.dataset.info;
+  if (direct) return direct;
+  if (el.id && INFO_BY_ID[el.id]) return INFO_BY_ID[el.id];
+  const label = infoLabelFor(el);
+  for (const [re, text] of INFO_RULES) if (re.test(label)) return text;
+  const kind = el.classList.contains('toggle') || el.classList.contains('slide-sw') || el.getAttribute('role') === 'switch'
+    ? 'This is a switch: click it (or press Space when focused) to connect or disconnect that part of the circuit. Watch what lights, moves or stops — and listen for contact bounce in the readings, which real switches also produce.'
+    : el.classList.contains('knob-ctl') || el.classList.contains('dial-knob')
+      ? 'Drag in a circle, use the arrow keys, or type a value to turn this knob. It changes the part\u2019s value live while the circuit runs — watch the wire colours, meters and the Teach-me note react. Nothing can break; turn it back any time.'
+      : el.tagName === 'SELECT'
+        ? 'Choose one option from this list. The change applies immediately — watch the panel below update, and compare the readings before and after to see what the choice actually did.'
+        : `This sets ${label.charAt(0).toLowerCase()}${label.slice(1)}. Change it while the circuit runs and watch the wire colours, the meters and the Teach-me note — the simulation reacts immediately, and nothing can break.`;
+  return kind;
+}
+
+let infoTip: HTMLElement | null = null;
+let infoTipFor: HTMLElement | null = null;
+
+function hideInfoTip(): void {
+  if (infoTip) infoTip.hidden = true;
+  if (infoTipFor) delete infoTipFor.dataset.tipPinned;
+  infoTipFor = null;
+}
+
+function showInfoTip(anchor: HTMLElement, text: string, title: string): void {
+  if (!infoTip) {
+    infoTip = document.createElement('div');
+    infoTip.className = 'info-tip';
+    infoTip.id = 'info-tip';
+    infoTip.setAttribute('role', 'tooltip');
+    document.body.append(infoTip);
+  }
+  infoTip.innerHTML = `<b>${escapeHtml(title)}</b><p>${escapeHtml(text)}</p>`;
+  infoTip.hidden = false;
+  infoTipFor = anchor;
+  const r = anchor.getBoundingClientRect();
+  const w = Math.min(320, window.innerWidth - 24);
+  infoTip.style.width = `${w}px`;
+  const left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 12));
+  infoTip.style.left = `${left}px`;
+  const tipH = infoTip.offsetHeight;
+  const above = r.bottom + tipH + 14 > window.innerHeight && r.top - tipH - 10 > 0;
+  infoTip.style.top = above ? `${r.top - tipH - 10}px` : `${r.bottom + 10}px`;
+  infoTip.classList.toggle('above', above);
+}
+
+function makeInfoDot(el: HTMLElement): HTMLButtonElement {
+  const label = infoLabelFor(el);
+  const dot = document.createElement('button');
+  dot.type = 'button';
+  dot.className = 'info-dot';
+  dot.textContent = 'i';
+  dot.dataset.info = infoTextFor(el);
+  dot.dataset.infoTitle = label;
+  dot.setAttribute('aria-label', `What is ${label}? Plain-language explanation`);
+  dot.setAttribute('aria-describedby', 'info-tip');
+  return dot;
+}
+
+/** Attach ⓘ buttons to every slider/knob/dial/select/toggle lacking one. */
+function attachInfoDots(): void {
+  const root = document.querySelector('.maker-wrap');
+  if (!root) return;
+  // One ⓘ per dial card and per tactile control card (they contain the
+  // actual knob/switch, so the card is the unit a person reads).
+  root.querySelectorAll<HTMLElement>('.dial-wrap:not([data-info-done]), .ctl:not([data-info-done])')
+    .forEach((wrap) => {
+      wrap.dataset.infoDone = 'true';
+      const control = wrap.querySelector<HTMLElement>('.dial-knob, .knob-ctl, [role="switch"], .push-btn, .dip button, input, select') ?? wrap;
+      const dot = makeInfoDot(control);
+      const head = wrap.querySelector('.dial-head, label');
+      if (head) head.append(dot); else wrap.prepend(dot);
+    });
+  root.querySelectorAll<HTMLElement>(
+    'input[type="range"], select, input[type="checkbox"], input[type="search"], [role="switch"], .knob-ctl, .dial-knob')
+    .forEach((el) => {
+      if (el.dataset.infoDone || el.closest('.dial-wrap, .ctl, .ex-menu')) return;
+      el.dataset.infoDone = 'true';
+      const dot = makeInfoDot(el);
+      const label = el.closest('label');
+      if (label && label.parentElement) label.after(dot);
+      else el.after(dot);
+    });
+}
+
+function initInfoTips(): void {
+  attachInfoDots();
+  let queued = false;
+  const observer = new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; attachInfoDots(); });
+  });
+  const root = document.querySelector('.maker-wrap');
+  if (root) observer.observe(root, { childList: true, subtree: true });
+
+  const anchorOf = (t: EventTarget | null): HTMLElement | null => {
+    const el = (t as HTMLElement)?.closest?.('.info-dot, [data-info]') as HTMLElement | null;
+    return el && el.dataset.info ? el : null;
+  };
+  document.addEventListener('mouseover', (e) => {
+    const a = anchorOf(e.target);
+    if (a && a !== infoTipFor) showInfoTip(a, a.dataset.info!, a.dataset.infoTitle || infoLabelFor(a));
+    else if (infoTipFor && !(e.target as HTMLElement).closest?.('.info-tip')) hideInfoTip();
+  });
+  document.addEventListener('focusin', (e) => {
+    const a = anchorOf(e.target);
+    if (a && a !== infoTipFor) {
+      showInfoTip(a, a.dataset.info!, a.dataset.infoTitle || infoLabelFor(a));
+    }
+  });
+  document.addEventListener('focusout', (e) => {
+    if (infoTipFor && e.target === infoTipFor) hideInfoTip();
+  });
+  document.addEventListener('click', (e) => {
+    const dot = (e.target as HTMLElement).closest?.('.info-dot') as HTMLElement | null;
+    if (dot) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (dot.dataset.tipPinned === 'true' && infoTipFor === dot) {
+        delete dot.dataset.tipPinned;
+        hideInfoTip();
+      } else {
+        dot.dataset.tipPinned = 'true';
+        showInfoTip(dot, dot.dataset.info!, dot.dataset.infoTitle || infoLabelFor(dot));
+      }
+    } else if (infoTipFor && !(e.target as HTMLElement).closest?.('.info-tip')) {
+      hideInfoTip();
+    }
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideInfoTip();
+  });
+  window.addEventListener('scroll', hideInfoTip, { passive: true });
+  window.addEventListener('resize', hideInfoTip);
 }
 
 /* ---------------- init ---------------- */
@@ -3998,6 +4363,7 @@ function init(): void {
   renderPalette();
   $('palette-search').addEventListener('input', () => { paletteQuery = ($('palette-search') as HTMLInputElement).value; renderPalette(); });
   renderExamples();
+  initInfoTips();
   renderCapabilities();
   initSerial();
   initCanvas();
@@ -4019,11 +4385,12 @@ function init(): void {
   const hashBoard = hash.get('board') as BoardKind | null;
   if (hashBoard && BOARD_ART[hashBoard]) setBoard(hashBoard);
   if (hash.get('mode') === 'grid') setMode('grid');
-  if (hash.get('tab')) switchWirelessTab(hash.get('tab')!);
+  if (hash.get('tab')) { expandPanel('wireless'); switchWirelessTab(hash.get('tab')!); }
   else renderWireless();
-  if (hash.get('bridge')) switchBridgeTab(hash.get('bridge')!);
+  if (hash.get('bridge')) { expandPanel('bridge'); switchBridgeTab(hash.get('bridge')!); }
   else renderBridge();
   if (hash.get('robot') === '1') {
+    expandPanel('robot');
     state.robotDemo = true;
     $('robot-demo').setAttribute('aria-pressed', 'true');
   }
@@ -4042,7 +4409,9 @@ function init(): void {
     }
   }
   const scrollTo = hash.get('scroll');
-  if (scrollTo) {
+  if (scrollTo === 'examples') openExampleMenu();
+  else if (scrollTo) {
+    expandPanel(scrollTo);
     document.querySelector(`[data-panel="${scrollTo}"]`)?.scrollIntoView();
   }
   // Lazy-pack honesty: report transfer size of this page's assets.
