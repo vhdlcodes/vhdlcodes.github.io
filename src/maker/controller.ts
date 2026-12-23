@@ -205,6 +205,29 @@ export function preprocessSketch(src: string): string {
   return s;
 }
 
+
+/** Turn a raw JS engine error into a human sketch diagnostic. */
+export function humanizeSketchError(e: unknown): string {
+  const err = e as Error;
+  const msg = err?.message ?? String(e);
+  const undef = msg.match(/^([A-Za-z_$][\w$]*) is not defined/);
+  if (undef) {
+    return `Sketch error: "${undef[1]}" is not defined — it is not part of the Arduino API subset ` +
+      `(pinMode, digitalWrite/Read, analogWrite/Read, delay, millis, Serial, WiFi, HTTPClient, Servo, tone) ` +
+      `and you have not declared it. Check the spelling, or declare it first (e.g. int ${undef[1]} = 0;).`;
+  }
+  if (err?.name === 'SyntaxError' || /unexpected|expected/i.test(msg)) {
+    return `Sketch error: syntax problem — ${msg}. Check for a missing semicolon, brace or parenthesis ` +
+      `near that spot. This interpreter runs the Arduino API subset, not full C++ (no classes/pointers/templates).`;
+  }
+  const notFn = msg.match(/^([\w$.]+) is not a function/);
+  if (notFn) {
+    return `Sketch error: "${notFn[1]}" is not a function in the API subset — check the name and that ` +
+      `the object exists on this board (e.g. WiFi only does something on ESP32/Giga-class boards).`;
+  }
+  return `Sketch error: ${msg}`;
+}
+
 export class Controller {
   readonly spec: BoardSpec;
   pins = new Map<string, PinState>();
@@ -289,7 +312,7 @@ export class Controller {
         `"use strict";\n${code}\nreturn { setup: typeof setup !== 'undefined' ? setup : undefined, loop: typeof loop !== 'undefined' ? loop : undefined };`,
       ) as typeof factory;
     } catch (e) {
-      this.error = `Sketch error: ${(e as Error).message}`;
+      this.error = humanizeSketchError(e);
       this.running = false;
       return this.error;
     }
@@ -308,7 +331,7 @@ export class Controller {
       }
     } catch (e) {
       if (gen === this.generation) {
-        this.error = `Sketch error: ${(e as Error).message}`;
+        this.error = humanizeSketchError(e);
         this.hooks.serial(`\n[sketch stopped] ${this.error}\n`);
       }
     }
