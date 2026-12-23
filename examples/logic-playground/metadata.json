@@ -1,0 +1,30 @@
+{
+  "id": "logic-playground",
+  "title": "Logic playground — gates + D flip-flop",
+  "label": "Logic playground — gates + D flip-flop",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "logic",
+    "gates",
+    "flip-flop",
+    "digital"
+  ],
+  "protocol": null,
+  "description": "Flip switches A and B and read the truth tables off the LEDs: AND needs both, OR needs either, XOR needs exactly one. The D flip-flop below copies D (= switch A) to Q only on the rising edge of the clock button — that edge-triggered memory is the atom every register and counter is built from. Simplified CMOS levels, labelled: threshold at half supply.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=logic-playground",
+  "order": 136,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

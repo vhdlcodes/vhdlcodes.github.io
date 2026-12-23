@@ -24,6 +24,17 @@ const groups = [
         board peripherals, memory models, and the road to GDSII. Each entry links into
         the bench where you can run it.
       </p>
+      <nav class="jump-nav" aria-label="IP categories">
+        {groups.map((g) => <a href={`#ips-${g.kind}`}>{g.title}</a>)}
+      </nav>
+      <details class="page-intro" open>
+        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="intro-grid">
+          <div><h3>Looking at</h3><p>A shelf of reusable hardware blocks — protocols, modules, peripherals, memory — each one runnable in the Lab instead of just described.</p></div>
+          <div><h3>Play with</h3><p>Start with the protocol playground below: type a byte and see it travel on the wire. Then open a category and pick a block.</p></div>
+          <div><h3>Notice</h3><p>Status labels are honest: proven in RTL, running in the Lab, or staged. “Run in Lab” entries deep-link straight onto the bench.</p></div>
+        </div>
+      </details>
     </div>
 
     <section class="block reveal" style="padding-top:44px" aria-label="Protocol playground">
@@ -34,15 +45,15 @@ const groups = [
       <div class="proto-panel">
         <div class="proto-controls">
           <label>Protocol
-            <select id="proto-kind" aria-label="Protocol">
+            <select id="proto-kind" data-info="Which serial protocol to draw. UART sends one wire, byte by byte; SPI uses a clock plus data; I2C shares two wires among many chips. Switch and compare the waveforms." aria-label="Protocol">
               <option value="uart">UART 8N1</option>
               <option value="spi">SPI mode 0</option>
               <option value="i2c">I2C write</option>
             </select></label>
           <label>Byte (hex)
-            <input id="proto-byte" type="text" value="A5" maxlength="2" aria-label="Byte in hex" /></label>
+            <input id="proto-byte" data-info="The byte (two hex digits, 00–FF) being sent. Change it and watch which bit cells flip on the wire — LSB-first for UART, MSB-first for SPI/I2C." type="text" value="A5" maxlength="2" aria-label="Byte in hex" /></label>
           <label>Address (I2C, hex)
-            <input id="proto-addr" type="text" value="3C" maxlength="2" aria-label="I2C address in hex" /></label>
+            <input id="proto-addr" data-info="I2C address: which chip on the shared bus should listen. Only the chip with this address answers; the rest ignore the message." type="text" value="3C" maxlength="2" aria-label="I2C address in hex" /></label>
         </div>
         <canvas id="proto-canvas" width="980" height="240" aria-label="Protocol waveform"></canvas>
         <p class="mono" id="proto-out" aria-live="polite"></p>
@@ -128,31 +139,43 @@ const groups = [
         draw();
       </script>
     </section>
-    {groups.map((group) => {
+    <div style="margin-top:28px">
+    {groups.map((group, gi) => {
       const entries = IPS.filter((ip) => ip.kind === group.kind);
       if (entries.length === 0) return null;
       return (
-        <section class="block reveal" style="padding-top:44px">
-          <div class="sec-head">
-            <h2 style="font-size:30px">{group.title}</h2>
-            <p>{group.blurb}</p>
-          </div>
-          <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
-            {entries.map((ip) => (
-              <a class="card" href={`/ips/${ip.id}/`}>
-                <span class="tag">{STATUS_LABEL[ip.status]} · {ip.boards.join(' / ')}</span>
-                <h3 style="font-size:22px">{ip.name}</h3>
-                <p>{ip.summary}</p>
-                <div class="meta">
-                  <span>{ip.languages.join(' · ').toUpperCase()}</span>
-                  <span>{ip.labExample ? 'RUN IN LAB →' : 'DETAILS →'}</span>
-                </div>
-              </a>
-            ))}
-          </div>
+        <section id={`ips-${group.kind}`} style="scroll-margin-top:110px">
+          <details class="disclosure" open={gi === 0}>
+            <summary>
+              <span class="d-title">{group.title}</span>
+              <span class="d-blurb">{group.blurb}</span>
+              <span class="disclosure-count">{entries.length} blocks</span>
+              <span class="d-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="disclosure-body">
+              <div class="quiet-list">
+                {entries.map((ip, i) => (
+                  <a class="quiet-row" href={`/ips/${ip.id}/`}>
+                    <span class="q-no">{String(i + 1).padStart(2, '0')}</span>
+                    <div>
+                      <h3>{ip.name}</h3>
+                      <p>{ip.summary}</p>
+                      <p class="q-tag">{STATUS_LABEL[ip.status]} · {ip.boards.join(' / ')} · {ip.languages.join(' · ').toUpperCase()}</p>
+                    </div>
+                    <span class="q-meta"><b>{ip.labExample ? 'Run in Lab →' : 'Details →'}</b></span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </details>
         </section>
       );
     })}
+    </div>
+    <style>
+      .q-tag{font-family:ui-monospace,monospace;font-size:11.5px;letter-spacing:.1em;
+        text-transform:uppercase;color:var(--amber);margin-top:8px}
+    </style>
     <div style="height:84px"></div>
   </main>
 </BaseLayout>

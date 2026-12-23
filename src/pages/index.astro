@@ -31,9 +31,8 @@ const fmt = (d: Date) =>
         <div class="cta">
           <a class="btn solid" href="/lab/">Open the HDL Lab →</a>
           <a class="btn" href="/maker/">Maker bench</a>
-          <a class="btn" href="/learn/">Learn</a>
-          <a class="btn" href="/ips/">IPs &amp; Protocols</a>
         </div>
+        <p class="hero-quiet">Or start with <a href="/learn/">guided lessons</a> · <a href="/ips/">IPs &amp; protocols</a> · <a href="/wireless/">wireless</a></p>
       </div>
       <div class="scope" aria-label="Live waveform preview">
         <div class="scope-head"><span>CH1–CH3 · <b>LIVE WAVEFORM</b></span><span>10 ns/div</span></div>
@@ -47,7 +46,6 @@ const fmt = (d: Date) =>
       </div>
     </div>
 
-    <div class="ticker" aria-hidden="true"><div id="tick"></div></div>
 
     <section class="block reveal" aria-label="Chip design flow">
       <div class="flow-strip">
@@ -94,12 +92,14 @@ const fmt = (d: Date) =>
         </p>
         <div class="home-pcbs" aria-hidden="true">
           <div set:html={renderBoardPcb(BOARDS.zybo20, { interactive: false })} />
-          <div set:html={renderBoardPcb(BOARDS.de1, { interactive: false })} />
         </div>
         <style>
-          .home-pcbs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0 6px;pointer-events:none}
+          .home-pcbs{max-width:760px;margin:22px auto 6px;pointer-events:none}
           .home-pcbs :global(.pcb-svg){height:auto;margin-top:0}
-          @media(max-width:760px){.home-pcbs{grid-template-columns:1fr}}
+          .hero-quiet{margin-top:18px;color:var(--faint);font-size:14.5px}
+          .hero-quiet a{color:var(--teal2)}
+          .hero-quiet a:hover{text-decoration:underline}
+          main .block{padding-top:58px}
         </style>
         <div class="meta"><span>STATUS: PREVIEW BENCH LIVE</span><span>→</span></div>
       </a>
@@ -159,7 +159,7 @@ const fmt = (d: Date) =>
         <p>Best of everything: very-low-level HDL on one side, embedded/IoT and wireless on the other — everything simulates in your browser.</p>
       </div>
       <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
-        {gallery.map((e) => e && (
+        {gallery.slice(0, 3).map((e) => e && (
           <a class="card" href={e.href}>
             <span class="tag">{e.surface === 'lab' ? 'Lab' : 'Maker'} · {e.language} · {ENGINE_LABEL[e.engine] ?? e.engine}</span>
             <h3 style="font-size:20px">{e.title}</h3>
@@ -168,6 +168,21 @@ const fmt = (d: Date) =>
           </a>
         ))}
       </div>
+      <details class="disclosure more">
+        <summary><span class="d-title">Show 3 more examples</span><span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="disclosure-body">
+          <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
+            {gallery.slice(3).map((e) => e && (
+              <a class="card" href={e.href}>
+                <span class="tag">{e.surface === 'lab' ? 'Lab' : 'Maker'} · {e.language} · {ENGINE_LABEL[e.engine] ?? e.engine}</span>
+                <h3 style="font-size:20px">{e.title}</h3>
+                <p>{e.description}</p>
+                <div class="meta"><span>RUN →</span><span>{e.difficulty}</span></div>
+              </a>
+            ))}
+          </div>
+        </div>
+      </details>
       <p style="margin-top:16px;color:var(--faint)">{EXAMPLE_CATALOG.length} examples in the catalog — <a href="/lab/" style="color:var(--teal)">search them all on the Lab page →</a></p>
     </section>
 
@@ -180,10 +195,17 @@ const fmt = (d: Date) =>
         <a class="card" href="/lab/"><span class="tag">Lab · real engine</span><h3 style="font-size:20px">LED counter + waveform</h3><p>Real Verilog on an emulated board; counters plot as analog steps.</p><div class="meta"><span>RUN →</span></div></a>
         <a class="card" href="/maker/"><span class="tag">Maker · solver</span><h3 style="font-size:20px">FM radio on a breadboard</h3><p>Antenna → LC tank at 100.7 MHz → receiver → speaker, on a virtual Giga-class board.</p><div class="meta"><span>RUN →</span></div></a>
         <a class="card" href="/wireless/"><span class="tag">Wireless · exact maths</span><h3 style="font-size:20px">Steer a phased array</h3><p>Phase the elements, watch the beam swing and grating lobes appear.</p><div class="meta"><span>RUN →</span></div></a>
-        <a class="card" href="/processors/"><span class="tag">Processors · real Linux</span><h3 style="font-size:20px">Boot RISC-V Linux</h3><p>Kernel to BusyBox shell in this tab, terminal teed to a VGA monitor.</p><div class="meta"><span>BOOT →</span></div></a>
-        <a class="card" href="/maker/"><span class="tag">Maker · 🔥</span><h3 style="font-size:20px">Burn a resistor (safely)</h3><p>Dial resistance down live; the magic smoke comes out, with the numbers why.</p><div class="meta"><span>RUN →</span></div></a>
-        <a class="card" href="/pcb/"><span class="tag">PCB · interactive</span><h3 style="font-size:20px">Route the blink board</h3><p>45° routing, ground pour, DRC — clean board or flagged issues.</p><div class="meta"><span>ROUTE →</span></div></a>
       </div>
+      <details class="disclosure more">
+        <summary><span class="d-title">Show 3 more</span><span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="disclosure-body">
+          <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
+            <a class="card" href="/maker/"><span class="tag">Maker · 🔥</span><h3 style="font-size:20px">Burn a resistor (safely)</h3><p>Dial resistance down live; the magic smoke comes out, with the numbers why.</p><div class="meta"><span>RUN →</span></div></a>
+            <a class="card" href="/pcb/"><span class="tag">PCB · interactive</span><h3 style="font-size:20px">Route the blink board</h3><p>45° routing, ground pour, DRC — clean board or flagged issues.</p><div class="meta"><span>ROUTE →</span></div></a>
+            <a class="card" href="/processors/"><span class="tag">Processors · real Linux</span><h3 style="font-size:20px">Boot RISC-V Linux</h3><p>Kernel to BusyBox shell in this tab, terminal teed to a VGA monitor.</p><div class="meta"><span>BOOT →</span></div></a>
+          </div>
+        </div>
+      </details>
     </section>
 
     <section class="block reveal" id="writing">
@@ -192,7 +214,7 @@ const fmt = (d: Date) =>
         <p>Notes from the archive, with new essays on verification and simulation on the way.</p>
       </div>
       <div class="posts">
-        {posts.map((post) => (
+        {posts.slice(0, 4).map((post) => (
           <a class="post" href={`/post/${post.id}/`}>
             <time datetime={post.data.pubDate.toISOString()}>{fmt(post.data.pubDate)}</time>
             <div>
@@ -203,6 +225,25 @@ const fmt = (d: Date) =>
           </a>
         ))}
       </div>
+      {posts.length > 4 && (
+        <details class="disclosure more">
+          <summary><span class="d-title">Show {posts.length - 4} older posts</span><span class="d-chev" aria-hidden="true">▾</span></summary>
+          <div class="disclosure-body">
+            <div class="posts">
+              {posts.slice(4).map((post) => (
+                <a class="post" href={`/post/${post.id}/`}>
+                  <time datetime={post.data.pubDate.toISOString()}>{fmt(post.data.pubDate)}</time>
+                  <div>
+                    <h3>{post.data.title}</h3>
+                    <p>{post.data.description}</p>
+                  </div>
+                  <span class="arrow">→</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </details>
+      )}
     </section>
 
     <section class="block reveal" id="about">
@@ -228,11 +269,6 @@ const fmt = (d: Date) =>
   </main>
 
   <script>
-    const items =
-      'SYSTEMVERILOG ▸ UVM ▸ FPGA EMULATION ▸ SIMULATION ACCELERATION ▸ VHDL ▸ TIMING CLOSURE ▸ WAVEFORMS ▸ PROTOCOLS ▸ ';
-    const tick = document.getElementById('tick');
-    if (tick) tick.textContent = items.repeat(4);
-
     const canvas = document.getElementById('scope') as HTMLCanvasElement | null;
     const tEl = document.getElementById('scope-t');
     if (canvas) {

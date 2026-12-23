@@ -9,20 +9,20 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
 <div class="rv" id="rv-exec">
   <div class="rv-bar" role="group" aria-label="Program">
     {RISCV_PROGRAMS.map((p, i) => (
-      <button type="button" class="rv-prog" data-prog={p.id} aria-pressed={i === 1 ? 'true' : 'false'}>{p.title}</button>
+      <button type="button" class="rv-prog" data-prog={p.id} data-info="Loads this example program into the RISC-V core. Step through it and watch registers and the datapath react instruction by instruction." aria-pressed={i === 1 ? 'true' : 'false'}>{p.title}</button>
     ))}
   </div>
   <div class="rv-bar" role="group" aria-label="View and controls">
-    <button type="button" class="rv-view" data-view="single" aria-pressed="true">Single-cycle</button>
-    <button type="button" class="rv-view" data-view="pipe" aria-pressed="false">5-stage pipeline</button>
+    <button type="button" class="rv-view" data-view="single" data-info="Single-cycle view: each instruction completes in one clock cycle. Easiest to follow — one instruction, one step." aria-pressed="true">Single-cycle</button>
+    <button type="button" class="rv-view" data-view="pipe" data-info="5-stage pipeline view: fetch, decode, execute, memory, write-back overlap like an assembly line. Faster, but hazards appear — watch for stalls." aria-pressed="false">5-stage pipeline</button>
     <span class="rv-sep"></span>
-    <button type="button" id="rv-step">Step ⏭</button>
-    <button type="button" id="rv-back">◀ Reverse</button>
-    <button type="button" id="rv-run" aria-pressed="false">▶ Run</button>
-    <button type="button" id="rv-reset">↺ Reset</button>
-    <label class="rv-speed">speed <input id="rv-speed" type="range" min="1" max="10" value="4" aria-label="Execution speed" /></label>
+    <button type="button" id="rv-step" data-info="Executes one instruction. Watch the highlighted line, the registers and the datapath update together — this is the core thinking, one step at a time.">Step ⏭</button>
+    <button type="button" id="rv-back" data-info="Steps backwards one instruction, undoing it. Real hardware cannot do this; here it is a teaching superpower.">◀ Reverse</button>
+    <button type="button" id="rv-run" data-info="Runs the program continuously at the chosen speed until it finishes or hits a breakpoint." aria-pressed="false">▶ Run</button>
+    <button type="button" id="rv-reset" data-info="Resets the CPU: program counter back to the start, registers cleared.">↺ Reset</button>
+    <label class="rv-speed">speed <input id="rv-speed" data-info="How fast Run executes, in instructions per second. Slow it right down to watch each instruction travel the datapath." type="range" min="1" max="10" value="4" aria-label="Execution speed" /></label>
     <label class="rv-speed">watch
-      <select id="rv-watch" aria-label="Watchpoint register">
+      <select id="rv-watch" data-info="Chooses what to watch: registers, memory or pipeline state. The panel below follows your choice as the program runs." aria-label="Watchpoint register">
         <option value="-1">none</option>
         {Array.from({ length: 32 }, (_, i) => <option value={i}>x{i}</option>)}
       </select>
@@ -34,7 +34,7 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
     <label class="rv-edit-label" for="rv-asm">Assembly source (labels, # comments; subset listed below)</label>
     <textarea id="rv-asm" class="mono" rows="9" spellcheck="false" aria-label="RISC-V assembly source"></textarea>
     <div class="rv-bar">
-      <button type="button" id="rv-assemble">Assemble &amp; load</button>
+      <button type="button" id="rv-assemble" data-info="Assembles the RISC-V assembly you edited and loads it into the core, ready to step. Errors are reported line by line.">Assemble &amp; load</button>
       <span class="rv-hint" id="rv-asm-status" aria-live="polite">Pick a preset above to start from its source, edit, then assemble.</span>
     </div>
   </details>

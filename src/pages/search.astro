@@ -10,7 +10,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <div class="page-head">
       <p class="eyebrow">// search</p>
       <h1>Find a signal.</h1>
-      <p class="lede">Full-text search across the site, indexed at build time by Pagefind.</p>
+      <p class="lede">Search every lesson, example and article on the site. Try a protocol, a board, or a concept.</p>
+      <nav class="jump-nav" aria-label="Suggested searches">
+        <a href="/lab/">UART example</a>
+        <a href="/wireless/#antenna">Antenna design</a>
+        <a href="/learn/#hdl">Clock divider</a>
+        <a href="/processors/">RISC-V Linux</a>
+        <a href="/ips/">Protocols</a>
+      </nav>
     </div>
     <div id="search" style="margin-bottom:84px"></div>
     <noscript><p class="lede">Search needs JavaScript; the <a href="/blog/" style="color:var(--teal)">writing archive</a> lists everything.</p></noscript>

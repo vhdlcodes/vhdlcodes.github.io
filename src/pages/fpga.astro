@@ -24,12 +24,20 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         <a class="btn solid" href="/lab/">Write HDL in the Lab →</a>
         <a class="btn" href="/learn/#hdl">HDL track</a>
       </div>
+      <details class="page-intro" open>
+        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="intro-grid">
+          <div><h3>Looking at</h3><p>The inside of an FPGA chip: a grid of logic blocks (CLBs) full of lookup tables (LUTs), memory and DSP columns, and programmable wiring between them.</p></div>
+          <div><h3>Play with</h3><p>Pick a design, press <b>Play flow</b> to watch it map → place → route → program, then step the clock and click IO pins and nets to probe them.</p></div>
+          <div><h3>Notice</h3><p>A LUT is not gates — it is a tiny stored truth table. Edit its bits below and the logic function changes: that is literally what programming an FPGA writes.</p></div>
+        </div>
+      </details>
     </div>
 
     <section class="block reveal" aria-label="FPGA fabric explorer" id="fabric">
       <div class="chip-row" role="group" aria-label="Example design">
         {FPGA_EXAMPLES.map((e) => (
-          <button type="button" class="fp-chip fp-example" data-example={e.id} aria-pressed={e.id === 'fpga-counter' ? 'true' : 'false'}>{e.title}</button>
+          <button type="button" class="fp-chip fp-example" data-example={e.id} aria-pressed={e.id === 'fpga-counter' ? 'true' : 'false'} data-info="Loads this example design into the fabric explorer, ready to map, place, route and run.">{e.title}</button>
         ))}
       </div>
       <div class="fp-grid">
@@ -37,21 +45,21 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           <canvas id="fp-canvas" width="980" height="620" aria-label="FPGA fabric: CLB grid, BRAM and DSP columns, IO ring, routing"></canvas>
           <div class="fp-spec" id="fp-spec" aria-label="Fabric specification marks"></div>
           <div class="chip-row" style="margin-top:12px" role="group" aria-label="Implementation flow">
-            <button type="button" class="fp-chip fp-stage" data-stage="0">1 Netlist</button>
-            <button type="button" class="fp-chip fp-stage" data-stage="1">2 Map to LUTs</button>
-            <button type="button" class="fp-chip fp-stage" data-stage="2">3 Place</button>
-            <button type="button" class="fp-chip fp-stage" data-stage="3">4 Route</button>
-            <button type="button" class="fp-chip fp-stage" data-stage="4">5 Program</button>
-            <button type="button" class="fp-chip fp-stage" data-stage="5">6 Run</button>
-            <button type="button" class="fp-chip" id="fp-play-flow">▶ Play flow</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="0" data-info="Stage 1, netlist: your HDL becomes a list of logic gates and wires — the recipe before any chip exists.">1 Netlist</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="1" data-info="Stage 2, map: gates are packed into the FPGA’s LUTs (look-up tables, tiny truth-table memories that can be any logic function).">2 Map to LUTs</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="2" data-info="Stage 3, place: each LUT block (CLB) is assigned a physical spot on the chip, near the things it talks to.">3 Place</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="3" data-info="Stage 4, route: wires are threaded through the routing channels between blocks. Congestion here is the classic bottleneck.">4 Route</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="4" data-info="Stage 5, program: the configuration bitstream is loaded, setting every LUT and switch — the chip becomes your circuit.">5 Program</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="5" data-info="Stage 6, run: the clock ticks and your design behaves live on the fabric. Step it or let it run.">6 Run</button>
+            <button type="button" class="fp-chip" id="fp-play-flow" data-info="Plays the whole FPGA flow automatically: netlist → map to LUTs → place → route → program → run. Watch each stage light up in order.">▶ Play flow</button>
           </div>
           <div class="chip-row" style="margin-top:10px" role="group" aria-label="Zoom and overlays">
-            <button type="button" class="fp-chip fp-zoom" data-zoom="chip" aria-pressed="true">Zoom: chip</button>
-            <button type="button" class="fp-chip fp-zoom" data-zoom="clb" aria-pressed="false">Zoom: CLB</button>
-            <button type="button" class="fp-chip fp-zoom" data-zoom="lut" aria-pressed="false">Zoom: inside LUT</button>
-            <label class="fp-switch"><input id="fp-congestion" type="checkbox" /> congestion heat</label>
-            <label class="fp-switch"><input id="fp-critical" type="checkbox" checked /> critical path</label>
-            <label class="fp-switch"><input id="fp-clocktree" type="checkbox" checked /> clock tree</label>
+            <button type="button" class="fp-chip fp-zoom" data-zoom="chip" aria-pressed="true" data-info="Zoom out to the whole chip: thousands of logic blocks and the routing sea between them.">Zoom: chip</button>
+            <button type="button" class="fp-chip fp-zoom" data-zoom="clb" aria-pressed="false" data-info="Zoom into one CLB (configurable logic block): a handful of LUTs plus flip-flops — the FPGA’s building brick.">Zoom: CLB</button>
+            <button type="button" class="fp-chip fp-zoom" data-zoom="lut" aria-pressed="false" data-info="Zoom inside one LUT: a tiny memory holding a truth table. Change a table bit and the logic function changes.">Zoom: inside LUT</button>
+            <label class="fp-switch"><input id="fp-congestion" data-info="Congestion heat map: shows where routing channels are crowded. Hot spots are where the router struggles — a real place-and-route headache." type="checkbox" /> congestion heat</label>
+            <label class="fp-switch"><input id="fp-critical" data-info="Critical path: the slowest signal path, which sets the maximum clock speed. Highlighting it shows what to optimise first." type="checkbox" checked /> critical path</label>
+            <label class="fp-switch"><input id="fp-clocktree" data-info="Clock tree: the network that delivers the clock edge to every flip-flop at the same instant. Skew (uneven arrival) causes timing failures." type="checkbox" checked /> clock tree</label>
           </div>
           <p class="mono" id="fp-status" aria-live="polite"></p>
           <p class="note" id="fp-teach"></p>
@@ -61,9 +69,9 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           <pre class="fp-code" id="fp-verilog"></pre>
           <h3>Run</h3>
           <div class="chip-row">
-            <button type="button" class="fp-chip" id="fp-step">Step clock ⏭</button>
-            <button type="button" class="fp-chip" id="fp-run" aria-pressed="false">▶ Run</button>
-            <button type="button" class="fp-chip" id="fp-reset">⟲ Reset</button>
+            <button type="button" class="fp-chip" id="fp-step" data-info="Advances the programmed design by one clock cycle. Use it to watch counters and state machines move step by step.">Step clock ⏭</button>
+            <button type="button" class="fp-chip" id="fp-run" data-info="Runs the clock continuously so the design behaves live. Pause it to inspect a frozen state." aria-pressed="false">▶ Run</button>
+            <button type="button" class="fp-chip" id="fp-reset" data-info="Resets the running design to its starting state, like pressing the board reset button.">⟲ Reset</button>
           </div>
           <p class="mono" id="fp-state" aria-live="polite"></p>
           <h3>IO pins (click inputs)</h3>
@@ -109,18 +117,18 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
           <h3>BRAM contents (16 × 8)</h3>
           <div id="fp-bram" class="fp-bram"></div>
           <div class="chip-row" style="margin-top:10px">
-            <label>Addr <input id="fp-bram-addr" type="number" min="0" max="15" value="3" aria-label="BRAM address" /></label>
-            <label>Data <input id="fp-bram-data" type="number" min="0" max="255" value="165" aria-label="BRAM data" /></label>
-            <button type="button" class="fp-chip" id="fp-bram-write">Write</button>
-            <button type="button" class="fp-chip" id="fp-bram-read">Read</button>
+            <label>Addr <input id="fp-bram-addr" data-info="BRAM address: which memory cell to look at. BRAM is the FPGA&#x27;s built-in block RAM — pick an address, then read or write it." type="number" min="0" max="15" value="3" aria-label="BRAM address" /></label>
+            <label>Data <input id="fp-bram-data" data-info="Data value to write into the selected BRAM cell. Write it, then read it back to prove the memory holds it." type="number" min="0" max="255" value="165" aria-label="BRAM data" /></label>
+            <button type="button" class="fp-chip" id="fp-bram-write" data-info="Writes the data value into the chosen BRAM address on the next clock edge.">Write</button>
+            <button type="button" class="fp-chip" id="fp-bram-read" data-info="Reads the value stored at the chosen BRAM address and shows it.">Read</button>
           </div>
           <p class="mono" id="fp-bram-out" aria-live="polite"></p>
         </div>
         <div class="fp-side">
           <h3>Configuration technology</h3>
           <div class="chip-row" role="group" aria-label="Configuration technology">
-            <button type="button" class="fp-chip fp-config" data-config="sram" aria-pressed="true">SRAM</button>
-            <button type="button" class="fp-chip fp-config" data-config="antifuse" aria-pressed="false">Antifuse / fuse</button>
+            <button type="button" class="fp-chip fp-config" data-config="sram" aria-pressed="true" data-info="SRAM configuration: the FPGA forgets its design when power dies and reloads from flash at boot. Reprogrammable forever — most FPGAs work this way.">SRAM</button>
+            <button type="button" class="fp-chip fp-config" data-config="antifuse" aria-pressed="false" data-info="Antifuse/fuse configuration: programming permanently burns connections. One-time only, but instant-on and radiation-hard.">Antifuse / fuse</button>
           </div>
           <p class="note" id="fp-config-note"></p>
           <h3>Interconnect, honestly</h3>
@@ -646,6 +654,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         b.className = bit ? 'on' : '';
         b.textContent = `${row.toString(2).padStart(lut.inputs.length, '0')}:${bit}`;
         b.setAttribute('aria-label', `Toggle config bit row ${row}`);
+        b.title = 'One truth-table row: inputs on the left, stored output bit on the right. Click to flip the bit — the LUT function changes instantly.';
         b.addEventListener('click', () => {
           lut.config[row] = bit ^ 1;
           settle(sim); render();
@@ -691,6 +700,9 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         const val = probeNet(sim, pin.net) ?? sim.inputs[pin.net] ?? 0;
         b.textContent = `${pin.name} ${pin.direction === 'in' ? '▸' : '◂'} ${val}`;
         b.setAttribute('aria-label', `IO pin ${pin.name} ${pin.direction} value ${val}`);
+        b.title = pin.direction === 'in'
+          ? 'Input pin: click to flip it between 0 and 1 and watch the design react.'
+          : 'Output pin: shows the value the design is driving out right now.';
         if (pin.direction === 'in' && pin.net in sim.inputs) {
           b.addEventListener('click', () => { sim.inputs[pin.net] ^= 1; settle(sim); render(); });
         }
@@ -703,6 +715,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       for (const net of nets) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'fp-chip'; b.textContent = net;
+        b.title = `Probe net ${net}: click to read its current value, like touching an oscilloscope probe to that wire.`;
         b.addEventListener('click', () => {
           $('fp-probe-out').textContent = `probe ${net} = ${probeNet(sim, net)} (cycle ${sim.cycles})`;
         });

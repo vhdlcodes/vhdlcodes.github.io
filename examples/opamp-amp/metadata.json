@@ -1,0 +1,30 @@
+{
+  "id": "opamp-amp",
+  "title": "Op-amp amplifier — gain from two resistors",
+  "label": "Op-amp amplifier — gain from two resistors",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "opamp",
+    "amplifier",
+    "analog",
+    "gain"
+  ],
+  "protocol": null,
+  "description": "Non-inverting amplifier: the divider makes 1.25 V, gain = 1 + Rf/Rin = 1 + 20k/10k = 3, so the output sits at 3.75 V and lights the LED. The op-amp fights to keep its two inputs equal — that one rule derives every op-amp circuit. Tap the output node with probe A to read it live. Simplified model, labelled: finite gain, saturation 0.15 V inside the rails, slew/GBW are parameters, not a transistor-level core. Try Rf = 100k: the output saturates at the rail instead of reaching 13.75 V.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=opamp-amp",
+  "order": 133,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

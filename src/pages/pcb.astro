@@ -19,23 +19,30 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </p>
       <div class="cta">
         <a class="btn solid" href="#studio">Open the studio ↓</a>
-        <a class="btn" href="/maker/">Back to Maker</a>
         <a class="btn" href="/learn/#pcb">PCB track</a>
       </div>
+      <details class="page-intro" open>
+        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="intro-grid">
+          <div><h3>Looking at</h3><p>A printed circuit board being designed: parts (footprints) on a board, copper traces wiring them together, exactly like the boards inside real products.</p></div>
+          <div><h3>Play with</h3><p>Drag parts with <b>Move</b>, wire pads with <b>Route</b>, hop layers with <b>Via</b>, then press <b>Run DRC</b> to check your work like a fab would.</p></div>
+          <div><h3>Notice</h3><p>45° bends, ground pour and clearance are not decoration — each rule exists because a real board failed without it. Lessons are collapsed below the studio.</p></div>
+        </div>
+      </details>
     </div>
 
     <section class="block reveal" id="studio" aria-label="PCB layout studio">
       <div class="pcb-toolbar" role="toolbar" aria-label="PCB tools">
-        <button type="button" class="chip-btn pcb-tool active" data-tool="move">✋ Move parts</button>
-        <button type="button" class="chip-btn pcb-tool" data-tool="route">〰 Route</button>
-        <button type="button" class="chip-btn pcb-tool" data-tool="via">◎ Via</button>
+        <button type="button" class="chip-btn pcb-tool active" data-tool="move" data-info="Move tool: drag parts around the board to place them. Placement first — routing a badly placed board is misery.">✋ Move parts</button>
+        <button type="button" class="chip-btn pcb-tool" data-tool="route" data-info="Route tool: click a pad, then click to lay copper trace segments (45° bends) to the target pad. This is the wiring.">〰 Route</button>
+        <button type="button" class="chip-btn pcb-tool" data-tool="via" data-info="Via tool: drops a via — a plated hole that carries a trace from the top copper layer to the bottom, so traces can cross.">◎ Via</button>
         <span class="pcb-sep"></span>
-        <button type="button" class="chip-btn" id="pcb-layer">Layer: TOP</button>
-        <button type="button" class="chip-btn" id="pcb-pour" aria-pressed="true">Ground pour: on</button>
-        <button type="button" class="chip-btn" id="pcb-silk" aria-pressed="true">Silkscreen: on</button>
-        <button type="button" class="chip-btn" id="pcb-drc">✓ Run DRC</button>
-        <button type="button" class="chip-btn" id="pcb-undo">↩ Undo trace</button>
-        <button type="button" class="chip-btn" id="pcb-reset">Reset board</button>
+        <button type="button" class="chip-btn" id="pcb-layer" data-info="Switches the copper layer you are routing on: TOP or BOTTOM of the board. Vias hop between layers when traces need to cross.">Layer: TOP</button>
+        <button type="button" class="chip-btn" id="pcb-pour" data-info="Ground pour: floods empty board area with copper tied to ground. It gives return currents a short path and shields signals. Toggle off and DRC/quality notes change." aria-pressed="true">Ground pour: on</button>
+        <button type="button" class="chip-btn" id="pcb-silk" data-info="Silkscreen: the white printed labels and outlines on a real board. Purely for humans assembling it — toggle to see the board with and without print." aria-pressed="true">Silkscreen: on</button>
+        <button type="button" class="chip-btn" id="pcb-drc" data-info="DRC = design rule check. Scans your routing for shorts, unrouted nets and too-tight clearances — the mistakes that would make a manufactured board fail.">✓ Run DRC</button>
+        <button type="button" class="chip-btn" id="pcb-undo" data-info="Removes the last trace segment you routed. Safe to experiment: undo walks your routing back step by step.">↩ Undo trace</button>
+        <button type="button" class="chip-btn" id="pcb-reset" data-info="Clears all routing and returns the board to its starting state. Parts stay placed; only your traces go.">Reset board</button>
       </div>
       <div class="pcb-shell">
         <canvas id="pcb-canvas" width="980" height="560" aria-label="PCB layout canvas. Drag footprints in Move mode; click pads to route in Route mode."></canvas>
@@ -61,11 +68,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
         <div class="pcb-controls">
           <label>Trace width <b id="imp-w-read">0.36 mm</b>
-            <input id="imp-w" type="range" min="0.1" max="1" step="0.02" value="0.36" aria-label="Trace width millimetres" /></label>
+            <input id="imp-w" data-info="Trace width in mm. Wider copper = lower impedance (the AC resistance a fast signal sees). 50 Ω is the standard target for RF and fast signals." type="range" min="0.1" max="1" step="0.02" value="0.36" aria-label="Trace width millimetres" /></label>
           <label>Dielectric height <b id="imp-h-read">0.20 mm</b>
-            <input id="imp-h" type="range" min="0.05" max="0.6" step="0.01" value="0.2" aria-label="Dielectric height millimetres" /></label>
+            <input id="imp-h" data-info="Dielectric height: distance from the trace to the ground plane below it. Thicker gap raises impedance; thinner lowers it." type="range" min="0.05" max="0.6" step="0.01" value="0.2" aria-label="Dielectric height millimetres" /></label>
           <label>Copper thickness <b id="imp-t-read">35 µm (1 oz)</b>
-            <input id="imp-t" type="range" min="18" max="70" step="1" value="35" aria-label="Copper thickness micrometres" /></label>
+            <input id="imp-t" data-info="Copper thickness (35 µm = standard 1 oz copper). Thicker copper slightly lowers impedance and carries more current." type="range" min="18" max="70" step="1" value="35" aria-label="Copper thickness micrometres" /></label>
           <p class="mono" id="imp-out" aria-live="polite"></p>
           <p class="note">Microstrip approximation (FR-4, εr≈4.2). The defaults (0.36 mm trace over 0.20 mm dielectric, 35 µm copper) give Z₀ ≈ 49.5 Ω by this formula — near, not exactly, the 50 Ω RF/USB-class target. Wider trace or thinner dielectric lowers impedance.</p>
         </div>
@@ -78,19 +85,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <p>What a fab would see, layer by layer. Preview only — teaching model, not fabrication output.</p>
       </div>
       <div class="pcb-toolbar" role="tablist" aria-label="Layers">
-        <button type="button" class="chip-btn gerber-tab active" data-layer="top">Top copper</button>
-        <button type="button" class="chip-btn gerber-tab" data-layer="bottom">Bottom copper</button>
-        <button type="button" class="chip-btn gerber-tab" data-layer="silk">Silkscreen</button>
-        <button type="button" class="chip-btn gerber-tab" data-layer="drill">Drill</button>
+        <button type="button" class="chip-btn gerber-tab active" data-layer="top" data-info="Top copper layer: traces and pads on the component side of the board — one of the Gerber files a fab uses to manufacture it.">Top copper</button>
+        <button type="button" class="chip-btn gerber-tab" data-layer="bottom" data-info="Bottom copper layer: traces on the underside. Vias connect it to the top layer.">Bottom copper</button>
+        <button type="button" class="chip-btn gerber-tab" data-layer="silk" data-info="Silkscreen layer: printed labels and outlines for humans assembling the board. No electrical role.">Silkscreen</button>
+        <button type="button" class="chip-btn gerber-tab" data-layer="drill" data-info="Drill layer: every hole to be drilled — vias and through-hole pins — with sizes.">Drill</button>
       </div>
       <div class="pcb-shell"><canvas id="gerber-canvas" width="980" height="420" aria-label="Gerber-style layer preview"></canvas></div>
     </section>
 
-    <section class="block reveal" style="padding-top:44px">
-      <div class="sec-head">
-        <span class="no">03</span><h2 style="font-size:30px">Layout lessons</h2>
-        <p>The rules behind the DRC button.</p>
-      </div>
+    <section class="block reveal" style="padding-top:36px">
+      <details class="disclosure">
+        <summary>
+          <span class="d-no">03</span>
+          <span class="d-title">Layout lessons</span>
+          <span class="d-blurb">The rules behind the DRC button.</span>
+          <span class="disclosure-count">6 lessons</span>
+          <span class="d-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="disclosure-body">
       <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
         <article class="card"><span class="tag">Clearance</span><h3 style="font-size:20px">Copper needs elbow room</h3><p>Traces too close to pads or each other short during etching. DRC flags anything under the clearance rule — route around, not through.</p></article>
         <article class="card"><span class="tag">Return path</span><h3 style="font-size:20px">Ground pour is a component</h3><p>Every signal current returns through ground. A solid pour under your traces keeps loops small, noise low, and impedance predictable.</p></article>
@@ -99,6 +111,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <article class="card"><span class="tag">Silkscreen</span><h3 style="font-size:20px">Label for the human</h3><p>Reference designators, pin-1 dots, polarity marks. The person assembling at 2 a.m. is future you.</p></article>
         <article class="card"><span class="tag">From Maker</span><h3 style="font-size:20px">Schematic first</h3><p>This board starts as the Maker blink circuit (controller → 220 Ω → LED). Prove it on the breadboard, then lay it out here.</p><div class="meta"><a href="/maker/">OPEN MAKER →</a><span>●</span></div></article>
       </div>
+        </div>
+      </details>
     </section>
     <div style="height:84px"></div>
   </main>

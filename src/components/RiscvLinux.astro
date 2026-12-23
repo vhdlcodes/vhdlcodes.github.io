@@ -8,10 +8,10 @@ const { compact = false } = Astro.props;
 <div class={`rv-linux ${compact ? 'rv-compact' : ''}`} data-riscv-linux data-pack="/riscv/" data-state="off">
   <div class="rv-bar">
     <div class="rv-controls" role="group" aria-label="RISC-V Linux controls">
-      <button class="rv-btn rv-btn-boot" type="button" data-rv="boot">⏻ Boot Linux</button>
-      <button class="rv-btn" type="button" data-rv="pause" disabled>⏸ Pause</button>
-      <button class="rv-btn" type="button" data-rv="reset" disabled>⟲ Reset</button>
-      <button class="rv-btn" type="button" data-rv="power" disabled>Power off</button>
+      <button class="rv-btn rv-btn-boot" type="button" data-rv="boot" data-info="Boots real Linux on the emulated RISC-V CPU in this tab. Watch the kernel messages scroll to a shell prompt — this is a real kernel, not a recording.">⏻ Boot Linux</button>
+      <button class="rv-btn" type="button" data-rv="pause" data-info="Pauses the emulated CPU mid-boot or mid-command. Resume continues exactly where it froze." disabled>⏸ Pause</button>
+      <button class="rv-btn" type="button" data-rv="reset" data-info="Resets the emulated machine and boots again from power-on." disabled>⟲ Reset</button>
+      <button class="rv-btn" type="button" data-rv="power" data-info="Powers the emulated machine off completely. Boot again to restart Linux." disabled>Power off</button>
     </div>
     <span class="rv-status" data-rv="status" role="status">powered off — press Boot to start Linux</span>
   </div>
@@ -48,11 +48,11 @@ const { compact = false } = Astro.props;
       </div>
       <div class="rv-chips" aria-label="Try a command">
         <span>Try:</span>
-        <button type="button" data-rv-cmd="uname -a" disabled>uname -a</button>
-        <button type="button" data-rv-cmd="ls /" disabled>ls /</button>
-        <button type="button" data-rv-cmd="cat /proc/cpuinfo" disabled>cat /proc/cpuinfo</button>
-        <button type="button" data-rv-cmd="hello" disabled>hello</button>
-        <button type="button" data-rv-cmd="primes" disabled>primes</button>
+        <button type="button" data-info="Types this command into the Linux shell for you. Watch the output — it is a real BusyBox shell on the emulated CPU." data-rv-cmd="uname -a" disabled>uname -a</button>
+        <button type="button" data-info="Types this command into the Linux shell for you. Watch the output — it is a real BusyBox shell on the emulated CPU." data-rv-cmd="ls /" disabled>ls /</button>
+        <button type="button" data-info="Types this command into the Linux shell for you. Watch the output — it is a real BusyBox shell on the emulated CPU." data-rv-cmd="cat /proc/cpuinfo" disabled>cat /proc/cpuinfo</button>
+        <button type="button" data-info="Types this command into the Linux shell for you. Watch the output — it is a real BusyBox shell on the emulated CPU." data-rv-cmd="hello" disabled>hello</button>
+        <button type="button" data-info="Types this command into the Linux shell for you. Watch the output — it is a real BusyBox shell on the emulated CPU." data-rv-cmd="primes" disabled>primes</button>
       </div>
     </div>
     <div class="rv-pane">

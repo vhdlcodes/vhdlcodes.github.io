@@ -37,7 +37,7 @@ const tracks = [
   },
   {
     id: 'wireless', no: '04', title: 'Wireless', color: '#a78bfa',
-    blurb: 'Radio from first principles: resonance, antennas, beamforming, Wi-Fi, Bluetooth — then build your own protocol.',
+    blurb: 'Radio from first principles: resonance, antennas, QAM & OFDM, beamforming, Wi-Fi, Bluetooth — then build your own protocol.',
     lessons: [
       ['LC resonance = station selection', 'Build the FM tank on the breadboard; dial L and C.', '/maker/'],
       ['Antenna design: length, S11, matching', 'Size a trace/patch/IFA for 433 MHz → 6 GHz, match it to 50 Ω, read the pattern.', '/wireless/#antenna'],
@@ -81,8 +81,19 @@ const tracks = [
       <div class="cta">
         <a class="btn solid" href="/maker/">Open Maker →</a>
         <a class="btn" href="/lab/">Open the HDL Lab</a>
-        <a class="btn" href="/search/">Search lessons</a>
       </div>
+      <nav class="jump-nav" aria-label="Learning tracks">
+        {tracks.map((t) => <a href={`#${t.id}`}>{t.no} · {t.title}</a>)}
+        <a href="/search/">Search lessons</a>
+      </nav>
+      <details class="page-intro" open>
+        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="intro-grid">
+          <div><h3>Looking at</h3><p>Five guided tracks — circuits, PCB, embedded, wireless, HDL. Each track below opens into lessons; every lesson is a live simulation, not just text.</p></div>
+          <div><h3>Play with</h3><p>Start with the Ohm’s-law dials right below, then open one track and run its first lesson. Tracks connect: circuit → PCB → controller → wireless → chip.</p></div>
+          <div><h3>Notice</h3><p>Nothing here is a video. You change real values and the simulation answers — including smoke when you push a part too far.</p></div>
+        </div>
+      </details>
     </div>
 
     <section class="block reveal" aria-label="Interactive Ohm law demo">
@@ -94,34 +105,41 @@ const tracks = [
         <div class="ohm-led" id="ohm-led" aria-hidden="true"></div>
         <div class="ohm-controls">
           <label>Supply <b id="ohm-v-read">5.0 V</b>
-            <input id="ohm-v" type="range" min="0" max="12" step="0.1" value="5" aria-label="Supply voltage" /></label>
+            <input id="ohm-v" data-info="Supply voltage: how hard the battery pushes. Raise it and more current flows through the LED, so it glows brighter — until too much current burns it." type="range" min="0" max="12" step="0.1" value="5" aria-label="Supply voltage" /></label>
           <label>Resistor <b id="ohm-r-read">220 Ω</b>
-            <input id="ohm-r" type="range" min="10" max="2000" step="10" value="220" aria-label="Resistance" /></label>
+            <input id="ohm-r" data-info="Resistor value in ohms (Ω): how much it holds current back. Bigger resistor, dimmer LED, safer. This is why LEDs almost always need a series resistor." type="range" min="10" max="2000" step="10" value="220" aria-label="Resistance" /></label>
           <p class="mono" id="ohm-out" aria-live="polite"></p>
           <p class="note">LED forward drop ≈ 2.0 V. Above ~30 mA a real LED complains — in Maker, it smokes. <a href="/maker/">Build it there →</a></p>
         </div>
       </div>
     </section>
 
-    {tracks.map((track) => (
-      <section class="block reveal" id={track.id} style="padding-top:44px">
-        <div class="sec-head">
-          <span class="no" style={`color:${track.color}`}>{track.no}</span>
-          <h2 style="font-size:30px">{track.title}</h2>
-          <p>{track.blurb}</p>
-        </div>
-        <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
-          {track.lessons.map(([title, body, href], i) => (
-            <a class="card" href={href}>
-              <span class="tag" style={`color:${track.color}`}>{track.title} · lesson {i + 1}</span>
-              <h3 style="font-size:20px">{title}</h3>
-              <p>{body}</p>
-              <div class="meta"><span>RUN IT →</span><span>●</span></div>
-            </a>
-          ))}
-        </div>
+    <div style="margin-top:36px">
+    {tracks.map((track, ti) => (
+      <section id={track.id} style="scroll-margin-top:110px">
+        <details class="disclosure" open={ti === 0}>
+          <summary>
+            <span class="d-no" style={`color:${track.color}`}>{track.no}</span>
+            <span class="d-title">{track.title}</span>
+            <span class="d-blurb">{track.blurb}</span>
+            <span class="disclosure-count">{track.lessons.length} lessons</span>
+            <span class="d-chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="quiet-list">
+              {track.lessons.map(([title, body, href], i) => (
+                <a class="quiet-row" href={href}>
+                  <span class="q-no">{track.no}.{i + 1}</span>
+                  <div><h3>{title}</h3><p>{body}</p></div>
+                  <span class="q-meta"><b>Run it →</b></span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </details>
       </section>
     ))}
+    </div>
 
     <section class="block reveal" style="padding-top:44px">
       <div class="sec-head">

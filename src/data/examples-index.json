@@ -1,6 +1,6 @@
 {
   "generated": "scripts/build-examples-index.mjs",
-  "count": 42,
+  "count": 46,
   "examples": [
     {
       "id": "led-counter",
@@ -1040,6 +1040,126 @@
       "wireless": "beam",
       "robot": false,
       "mode": "grid",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "opamp-amp",
+      "title": "Op-amp amplifier — gain from two resistors",
+      "label": "Op-amp amplifier — gain from two resistors",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "opamp",
+        "amplifier",
+        "analog",
+        "gain"
+      ],
+      "protocol": null,
+      "description": "Non-inverting amplifier: the divider makes 1.25 V, gain = 1 + Rf/Rin = 1 + 20k/10k = 3, so the output sits at 3.75 V and lights the LED. The op-amp fights to keep its two inputs equal — that one rule derives every op-amp circuit. Tap the output node with probe A to read it live. Simplified model, labelled: finite gain, saturation 0.15 V inside the rails, slew/GBW are parameters, not a transistor-level core. Try Rf = 100k: the output saturates at the rail instead of reaching 13.75 V.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=opamp-amp",
+      "order": 133,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "comparator-thermostat",
+      "title": "Comparator thermostat — hysteresis stops chatter",
+      "label": "Comparator thermostat — hysteresis stops chatter",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "comparator",
+        "thermistor",
+        "hysteresis",
+        "analog"
+      ],
+      "protocol": null,
+      "description": "The NTC thermistor divider falls as temperature rises; the comparator trips when it crosses the 2.73 V reference and the LED (your heater/fan) switches. Click the thermistor and dial the temperature up past ~22 C. Hysteresis (0.1 V here) means the switch-off point is lower than switch-on — without it, noise at the threshold makes the output chatter. Same circuit with positive feedback is a Schmitt trigger.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=comparator-thermostat",
+      "order": 134,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "timer555-blinker",
+      "title": "555 blinker — astable timing from R and C",
+      "label": "555 blinker — astable timing from R and C",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "555",
+        "timer",
+        "astable",
+        "oscillator"
+      ],
+      "protocol": null,
+      "description": "The classic 555 astable: the capacitor charges through R1+R2 and discharges through R2, bouncing between 1/3 and 2/3 of the supply. f = 1.44 / ((R1 + 2*R2) * C) = 1.44 / (30k * 10u) = 4.8 Hz. Click R1, R2 or the capacitor and dial them — the blink rate follows the formula. Probe the capacitor node to watch the exponential sawtooth between the thresholds. Simplified push-pull output, labelled.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=timer555-blinker",
+      "order": 135,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "logic-playground",
+      "title": "Logic playground — gates + D flip-flop",
+      "label": "Logic playground — gates + D flip-flop",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "logic",
+        "gates",
+        "flip-flop",
+        "digital"
+      ],
+      "protocol": null,
+      "description": "Flip switches A and B and read the truth tables off the LEDs: AND needs both, OR needs either, XOR needs exactly one. The D flip-flop below copies D (= switch A) to Q only on the rising edge of the clock button — that edge-triggered memory is the atom every register and counter is built from. Simplified CMOS levels, labelled: threshold at half supply.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=logic-playground",
+      "order": 136,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
       "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
     },
     {

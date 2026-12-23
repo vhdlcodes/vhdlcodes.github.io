@@ -1,0 +1,30 @@
+{
+  "id": "comparator-thermostat",
+  "title": "Comparator thermostat — hysteresis stops chatter",
+  "label": "Comparator thermostat — hysteresis stops chatter",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "comparator",
+    "thermistor",
+    "hysteresis",
+    "analog"
+  ],
+  "protocol": null,
+  "description": "The NTC thermistor divider falls as temperature rises; the comparator trips when it crosses the 2.73 V reference and the LED (your heater/fan) switches. Click the thermistor and dial the temperature up past ~22 C. Hysteresis (0.1 V here) means the switch-off point is lower than switch-on — without it, noise at the threshold makes the output chatter. Same circuit with positive feedback is a Schmitt trigger.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=comparator-thermostat",
+  "order": 134,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

@@ -26,39 +26,49 @@ const antennaKinds = Object.values(ANTENNAS);
       <p class="eyebrow">// wireless lab</p>
       <h1>Radio you can<br /><span class="grad">see and steer.</span></h1>
       <p class="lede">
-        Wireless is usually taught as equations. Here it is a seven-step journey — tuning fork to LC tank to antenna to SNR to QAM to phased array — with lab benches below: size a
-        2.4 GHz trace antenna and match it to 50 Ω, see why a 433 MHz antenna
-        will not fit where a 5 GHz one does, cancel interference with
-        filtering and differential signalling, smear a 256-QAM constellation
-        with noise, send a message between two antennas through every
-        modulation, multiplex three channels into one spectrum — then
-        phase an antenna array and steer its beam.
-        Wavelength and resonance maths are exact; impedance, gain and BER
-        curves are simplified teaching models, labelled as such.
+        Seven small experiments, tuning fork to phased array — then workshop benches
+        below. Every knob has a ⓘ in plain words; wavelength and resonance maths are
+        exact, gain/BER curves are labelled teaching models.
       </p>
       <div class="cta">
         <a class="btn solid" href="/maker/#example=antenna-2g4">Build the antenna in Maker →</a>
         <a class="btn" href="/learn/#wireless">Wireless track</a>
       </div>
+      <nav class="jump-nav" aria-label="Wireless sections">
+        <a href="#resonance">7-step journey</a>
+        <a href="#antenna">Antenna designer</a>
+        <a href="#bands">Bands</a>
+        <a href="#link">Two-antenna link</a>
+        <a href="#noise">Noise</a>
+        <a href="#qam">QAM</a>
+      </nav>
+      <details class="page-intro" open>
+        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="intro-grid">
+          <div><h3>Looking at</h3><p>Radio made visible. The journey builds one idea — resonance, things answering only at their own frequency — from a tuning fork up to Wi-Fi antennas.</p></div>
+          <div><h3>Play with</h3><p>Work the seven steps in order, one knob at a time. Each step says “Try this” with a numbered recipe; settings carry into the next step.</p></div>
+          <div><h3>Notice</h3><p>Peaks and collapses: tuned things respond strongly, detuned things barely at all. That single pattern explains antennas, filters and station selection.</p></div>
+        </div>
+      </details>
     </div>
 
 
     <section class="block reveal" aria-label="Resonance step by step journey" id="resonance">
       <div class="sec-head">
         <span class="no">00</span><h2 style="font-size:30px">Resonance, step by step</h2>
-        <p>Seven small experiments, one idea growing up: a tuning fork sings only at its own frequency — then that same selectivity becomes an LC tank, an antenna, a radio link, noise and how filtering buys SNR, QAM in a shared spectrum, and finally the arrays in today's routers and drones. Play in each step; your carrier, antenna length and message carry forward. Wavelength, LC/RC and path-loss maths are exact; gain, BER and pattern shapes are simplified teaching models, labelled where they appear. The full designer / link / FDM / noise / QAM / beam benches stay below for deeper play.</p>
+<p>One idea growing up: a tuning fork sings only at its own frequency — then that selectivity becomes an LC tank, an antenna, a radio link, noise filtering, QAM, and router arrays. Your carrier, antenna length and message carry forward.</p>
       </div>
 
       <div class="journey" id="journey">
         <div class="journey-top">
           <div class="journey-tabs" role="tablist" aria-label="Resonance journey steps" id="journey-tabs">
-            <button type="button" role="tab" id="jtab-1" aria-controls="jpanel-1" aria-selected="true" data-step="1"><b>1</b><span>Tuning forks</span></button>
-            <button type="button" role="tab" id="jtab-2" aria-controls="jpanel-2" aria-selected="false" tabindex="-1" data-step="2"><b>2</b><span>LC + RC filters</span></button>
-            <button type="button" role="tab" id="jtab-3" aria-controls="jpanel-3" aria-selected="false" tabindex="-1" data-step="3"><b>3</b><span>Antenna resonator</span></button>
-            <button type="button" role="tab" id="jtab-4" aria-controls="jpanel-4" aria-selected="false" tabindex="-1" data-step="4"><b>4</b><span>TX / RX chains</span></button>
-            <button type="button" role="tab" id="jtab-5" aria-controls="jpanel-5" aria-selected="false" tabindex="-1" data-step="5"><b>5</b><span>SNR + filtering</span></button>
-            <button type="button" role="tab" id="jtab-6" aria-controls="jpanel-6" aria-selected="false" tabindex="-1" data-step="6"><b>6</b><span>QAM + FDM</span></button>
-            <button type="button" role="tab" id="jtab-7" aria-controls="jpanel-7" aria-selected="false" tabindex="-1" data-step="7"><b>7</b><span>Advanced antennas</span></button>
+            <button type="button" role="tab" id="jtab-1" data-info="Step 1 of 7: tuning forks. The whole journey in miniature — things only respond strongly at their own resonant frequency." aria-controls="jpanel-1" aria-selected="true" data-step="1"><b>1</b><span>Tuning forks</span></button>
+            <button type="button" role="tab" id="jtab-2" data-info="Step 2 of 7: LC tank and RC filter. Resonance in electronics: how a radio picks one station and rejects the rest." aria-controls="jpanel-2" aria-selected="false" tabindex="-1" data-step="2"><b>2</b><span>LC + RC filters</span></button>
+            <button type="button" role="tab" id="jtab-3" data-info="Step 3 of 7: the antenna as resonator. Length in millimetres decides which frequency it answers." aria-controls="jpanel-3" aria-selected="false" tabindex="-1" data-step="3"><b>3</b><span>Antenna resonator</span></button>
+            <button type="button" role="tab" id="jtab-4" data-info="Step 4 of 7: the full chain — bits become modulation, ride a carrier, survive noise, become bits again." aria-controls="jpanel-4" aria-selected="false" tabindex="-1" data-step="4"><b>4</b><span>TX / RX chains</span></button>
+            <button type="button" role="tab" id="jtab-5" data-info="Step 5 of 7: SNR — hearing a whisper in a noisy room, and how filtering, gain and shielding buy clarity." aria-controls="jpanel-5" aria-selected="false" tabindex="-1" data-step="5"><b>5</b><span>SNR + filtering</span></button>
+            <button type="button" role="tab" id="jtab-6" data-info="Step 6 of 7: QAM packs more bits per symbol; FDM shares spectrum between channels. Both need a clean signal." aria-controls="jpanel-6" aria-selected="false" tabindex="-1" data-step="6"><b>6</b><span>QAM + FDM</span></button>
+            <button type="button" role="tab" id="jtab-7" data-info="Step 7 of 7: modern antennas — arrays that steer beams with timing, MIMO, circular polarization." aria-controls="jpanel-7" aria-selected="false" tabindex="-1" data-step="7"><b>7</b><span>Advanced antennas</span></button>
           </div>
           <div class="journey-progress" aria-hidden="true"><i id="journey-bar"></i></div>
           <p class="journey-state mono" id="journey-state" aria-live="polite"></p>
@@ -70,10 +80,10 @@ const antennaKinds = Object.values(ANTENNAS);
             <p class="try"><b>Try this:</b> strike, then drag RX length 30 mm away and strike again. Watch the response curve: a sharp peak, not a gentle slope. Then press “Match RX”.</p></div>
           <canvas id="j1-canvas" width="960" height="420" aria-label="Two tuning forks with sound wavefronts and receiver response versus length graph"></canvas>
           <div class="jcontrols">
-            <label>TX fork length <b id="j1-tx-read">120 mm · 440 Hz</b><input id="j1-tx" type="range" min="70" max="180" step="1" value="120" aria-label="Transmit fork length millimetres" /></label>
-            <label>RX fork length <b id="j1-rx-read">120 mm · 440 Hz</b><input id="j1-rx" type="range" min="70" max="180" step="1" value="120" aria-label="Receive fork length millimetres" /></label>
-            <div class="chip-row"><button type="button" class="wl-chip" id="j1-strike">Strike TX fork</button>
-            <button type="button" class="wl-chip" id="j1-match">Match RX length</button></div>
+            <label>TX fork length <b id="j1-tx-read">120 mm · 440 Hz</b><input id="j1-tx" data-info="Length of the sending (TX) tuning fork. Longer prongs ring at a lower note. Change it and the note it sings changes — watch the Hz readout." type="range" min="70" max="180" step="1" value="120" aria-label="Transmit fork length millimetres" /></label>
+            <label>RX fork length <b id="j1-rx-read">120 mm · 440 Hz</b><input id="j1-rx" data-info="Length of the receiving (RX) fork. It only vibrates strongly when its note matches the TX fork. Drag it away from the TX length and watch the response collapse — that selectivity is resonance." type="range" min="70" max="180" step="1" value="120" aria-label="Receive fork length millimetres" /></label>
+            <div class="chip-row"><button type="button" class="wl-chip" id="j1-strike" data-info="Hits the TX fork so it rings. Watch whether the RX fork answers: it only does when both forks are tuned to the same note.">Strike TX fork</button>
+            <button type="button" class="wl-chip" id="j1-match" data-info="Sets the RX fork to exactly the TX length. Strike again and the RX fork should now vibrate at full strength.">Match RX length</button></div>
             <p class="mono jout" id="j1-out" aria-live="polite"></p>
           </div>
         </div>
@@ -84,11 +94,11 @@ const antennaKinds = Object.values(ANTENNAS);
             <p class="try"><b>Try this:</b> tune the dial onto 94.5 MHz until the level peaks, note the 96.5 MHz neighbour leaking in, then raise Q and watch the neighbour get rejected. Then drag RC fc down and watch the scope trace smooth out.</p></div>
           <canvas id="j2-canvas" width="960" height="440" aria-label="FM stations spectrum with LC tank selectivity curve and oscilloscope trace of RC filtered signal"></canvas>
           <div class="jcontrols">
-            <label>Tune dial (tank f₀) <b id="j2-tune-read">94.5 MHz</b><input id="j2-tune" type="range" min="88" max="108" step="0.1" value="94.5" aria-label="Receiver tune frequency megahertz" /></label>
-            <label>Tank Q <b id="j2-q-read">60</b><input id="j2-q" type="range" min="5" max="200" step="1" value="60" aria-label="Tank quality factor Q" /></label>
-            <label>Tank inductor L <b id="j2-l-read">100 nH</b><input id="j2-l" type="range" min="47" max="220" step="1" value="100" aria-label="Tank inductance nanohenries" /></label>
-            <label>RC resistor R <b id="j2-r-read">10 kΩ</b><input id="j2-r" type="range" min="1" max="47" step="1" value="10" aria-label="RC resistor kilohms" /></label>
-            <label>RC capacitor C <b id="j2-c-read">16 nF</b><input id="j2-c" type="range" min="1" max="100" step="1" value="16" aria-label="RC capacitor nanofarads" /></label>
+            <label>Tune dial (tank f₀) <b id="j2-tune-read">94.5 MHz</b><input id="j2-tune" data-info="The station dial: the frequency the LC tank is tuned to listen for. Sweep slowly across 94.5 MHz and watch the level peak, then fall — a radio picks one station by resonating at it." type="range" min="88" max="108" step="0.1" value="94.5" aria-label="Receiver tune frequency megahertz" /></label>
+            <label>Tank Q <b id="j2-q-read">60</b><input id="j2-q" data-info="Q (quality factor) is how picky the tank is. High Q = a narrow, sharp peak that rejects neighbouring stations; low Q = broad and leaky. Raise Q and watch the 96.5 MHz neighbour fade." type="range" min="5" max="200" step="1" value="60" aria-label="Tank quality factor Q" /></label>
+            <label>Tank inductor L <b id="j2-l-read">100 nH</b><input id="j2-l" data-info="Inductor size in the LC tank. Together with the capacitor it sets the resonant frequency f₀ = 1/(2π√LC). Bigger L tunes lower. Watch f₀ move as you drag." type="range" min="47" max="220" step="1" value="100" aria-label="Tank inductance nanohenries" /></label>
+            <label>RC resistor R <b id="j2-r-read">10 kΩ</b><input id="j2-r" data-info="Resistor in the simple RC filter. With the capacitor it sets the corner frequency fc = 1/(2πRC): signals above fc get smoothed away. Bigger R lowers fc." type="range" min="1" max="47" step="1" value="10" aria-label="RC resistor kilohms" /></label>
+            <label>RC capacitor C <b id="j2-c-read">16 nF</b><input id="j2-c" data-info="Capacitor in the RC filter. Bigger C lowers the corner frequency, so the output trace gets smoother but slower to follow changes. Watch the scope trace." type="range" min="1" max="100" step="1" value="16" aria-label="RC capacitor nanofarads" /></label>
             <p class="mono jout" id="j2-out" aria-live="polite"></p>
           </div>
         </div>
@@ -100,18 +110,18 @@ const antennaKinds = Object.values(ANTENNAS);
           <canvas id="j3-canvas" width="960" height="420" aria-label="Transmit and receive antennas with standing wave current, wavefronts and received level bar"></canvas>
           <div class="jcontrols">
             <label>Carrier band
-              <select id="j3-freq" aria-label="Carrier band">
+              <select id="j3-freq" data-info="Carrier band — the radio frequency everything runs at. Higher frequency means a shorter wavelength, so the antenna that fits it is physically smaller. Compare the mm readouts per band." aria-label="Carrier band">
                 <option value="433">433 MHz</option><option value="915">915 MHz LoRa</option>
                 <option value="2440" selected>2.4 GHz Wi-Fi/BLE</option><option value="5500">5 GHz Wi-Fi</option>
               </select></label>
             <label>Antenna kind
-              <select id="j3-kind" aria-label="Antenna kind">
+              <select id="j3-kind" data-info="Antenna shape. A dipole wants about half a wavelength (λ/2) of metal; a whip or PCB IFA wants a quarter (λ/4). The shape changes the length that resonates." aria-label="Antenna kind">
                 <option value="ifa" selected>PCB IFA (λ/4)</option><option value="dipole">Dipole (λ/2)</option>
                 <option value="monopole">Monopole whip (λ/4)</option><option value="patch">Patch (λ/2)</option>
               </select></label>
-            <label>TX length <b id="j3-tx-read">100%</b><input id="j3-tx" type="range" min="55" max="160" step="1" value="100" aria-label="Transmit antenna length percent of resonant" /></label>
-            <label>RX length <b id="j3-rx-read">100%</b><input id="j3-rx" type="range" min="55" max="160" step="1" value="100" aria-label="Receive antenna length percent of resonant" /></label>
-            <div class="chip-row"><button type="button" class="wl-chip" id="j3-retune">Retune both to 100%</button></div>
+            <label>TX length <b id="j3-tx-read">100%</b><input id="j3-tx" data-info="Sending antenna length as a percent of its ideal resonant length. 100% is perfect. Drag away from 100% and less power actually leaves the antenna." type="range" min="55" max="160" step="1" value="100" aria-label="Transmit antenna length percent of resonant" /></label>
+            <label>RX length <b id="j3-rx-read">100%</b><input id="j3-rx" data-info="Receiving antenna length as a percent of ideal. Detune it (try 140%) and watch the received level bar fall — same lesson as the tuning fork." type="range" min="55" max="160" step="1" value="100" aria-label="Receive antenna length percent of resonant" /></label>
+            <div class="chip-row"><button type="button" class="wl-chip" id="j3-retune" data-info="Puts both antennas back to exactly 100% of their resonant length, the strongest link.">Retune both to 100%</button></div>
             <p class="mono jout" id="j3-out" aria-live="polite"></p>
           </div>
         </div>
@@ -122,40 +132,45 @@ const antennaKinds = Object.values(ANTENNAS);
             <p class="try"><b>Try this:</b> send your message as ASK, then FSK, then QPSK. Push distance + noise until the recovered text breaks — note which modulation survives longest, and why.</p></div>
           <canvas id="j4-canvas" width="960" height="460" aria-label="Transmitter receiver chain blocks with bits, modulated waveform, received waveform and recovered bits"></canvas>
           <div class="jcontrols">
-            <label>Message <input id="j4-msg" type="text" value="HELLO" maxlength="12" aria-label="Message to transmit" /></label>
+            <label>Message <input id="j4-msg" data-info="The message sent over the air. Type your own (up to 12 characters) and watch it become bits, ride the carrier, and get recovered at the receiver." type="text" value="HELLO" maxlength="12" aria-label="Message to transmit" /></label>
             <div class="chip-row" role="group" aria-label="Modulation">
-              <button type="button" class="wl-chip j4-mod" data-mod="ask" aria-pressed="false">ASK</button>
-              <button type="button" class="wl-chip j4-mod" data-mod="fsk" aria-pressed="false">FSK</button>
-              <button type="button" class="wl-chip j4-mod" data-mod="bpsk" aria-pressed="false">BPSK</button>
-              <button type="button" class="wl-chip j4-mod" data-mod="qpsk" aria-pressed="true">QPSK</button>
+              <button type="button" class="wl-chip j4-mod" data-mod="ask" aria-pressed="false" data-info="ASK (amplitude-shift keying): bits switch the carrier loud/quiet. Simplest to build, easiest for noise to break.">ASK</button>
+              <button type="button" class="wl-chip j4-mod" data-mod="fsk" aria-pressed="false" data-info="FSK (frequency-shift keying): bits switch the carrier between two frequencies. Tougher against noise than ASK; used by many simple radios.">FSK</button>
+              <button type="button" class="wl-chip j4-mod" data-mod="bpsk" aria-pressed="false" data-info="BPSK: bits flip the carrier phase 180°. Very robust, one bit per symbol — the survivor mode.">BPSK</button>
+              <button type="button" class="wl-chip j4-mod" data-mod="qpsk" aria-pressed="true" data-info="QPSK: four phase positions, two bits per symbol. Twice BPSK speed, needs a somewhat cleaner channel.">QPSK</button>
             </div>
             <label>Carrier
-              <select id="j4-freq" aria-label="Carrier frequency">
+              <select id="j4-freq" data-info="Carrier frequency the message rides on. Higher carriers lose more power over the same distance (path loss), so the same link gets weaker at 5 GHz than at 433 MHz." aria-label="Carrier frequency">
                 <option value="433">433 MHz</option><option value="915">915 MHz LoRa</option>
                 <option value="2440" selected>2.4 GHz Wi-Fi/BLE</option><option value="5500">5 GHz Wi-Fi</option>
               </select></label>
-            <label>Distance <b id="j4-dist-read">10 m</b><input id="j4-dist" type="range" min="1" max="300" step="1" value="10" aria-label="Distance metres" /></label>
-            <label>Extra noise <b id="j4-noise-read">+0 dB</b><input id="j4-noise" type="range" min="0" max="30" step="1" value="0" aria-label="Extra noise decibels" /></label>
+            <label>Distance <b id="j4-dist-read">10 m</b><input id="j4-dist" data-info="Distance between sender and receiver. Radio power spreads out as it travels, so doubling distance costs about 6 dB. Push it far and watch the recovered text start to break." type="range" min="1" max="300" step="1" value="10" aria-label="Distance metres" /></label>
+            <label>Extra noise <b id="j4-noise-read">+0 dB</b><input id="j4-noise" data-info="Extra background noise added to the channel — like a noisier room. More noise means more bit errors at the receiver. Watch the recovered message garble." type="range" min="0" max="30" step="1" value="0" aria-label="Extra noise decibels" /></label>
             <p class="mono jout" id="j4-out" aria-live="polite"></p>
           </div>
         </div>
 
         <div class="jpanel" role="tabpanel" id="jpanel-5" aria-labelledby="jtab-5" data-step="5" hidden>
-          <div class="jteach"><h3>Step 5 · SNR: signal versus the noise you let in</h3>
-            <p><b>Concept:</b> SNR (dB) = signal power − noise power. Even a perfect receiver hears thermal noise: kTB = −174 dBm/Hz at 290 K, plus 10·log₁₀(bandwidth), plus the receiver's noise figure. Filtering is how you refuse noise: a band-pass filter only lets noise inside its bandwidth reach the demodulator — halve the bandwidth, cut noise power by 3 dB. Too narrow, though, and you slice your own signal. Antenna gain is spatial filtering: it gathers signal from one direction and ignores noise from the rest. A matched filter / correlator finishes the job by correlating against the known symbol shape, averaging noise down.</p>
-            <p class="try"><b>Try this:</b> start with an 80 MHz filter on a 20 MHz signal and narrow it — SNR and the recovered message improve until the filter bites the signal itself. Then move the LNA after a lossy cable (Friis: the first stage sets the noise figure) and flip shielding / differential on against the interferer.</p></div>
+          <div class="jteach"><h3>Step 5 · Hearing a whisper in a noisy room (SNR)</h3>
+            <p><b>The story:</b> someone whispers to you across a noisy room. Whether you understand depends not on the whisper alone, but on how far it stands above the room's noise. That gap is <b>SNR</b> (signal-to-noise ratio), measured in decibels (dB): bigger gap, clearer words. In the picture, the teal hump is the whisper, the yellow fuzz is the room's hiss, and the pink spike is a neighbour shouting nearby.</p>
+            <p><b>What can I play with?</b> Four ways to hear better: make the whisper stronger, listen to a narrower slice of the room (the filter — like cupping your ears and ignoring side conversations), aim your ear at the speaker (antenna gain), and quiet the neighbour (shielding, differential wiring). One trap: narrow the filter too far and you slice the whisper itself.</p>
+            <p class="try"><b>Try this, in order:</b> 1) Drag the filter from 80 MHz down toward 20 MHz — the hiss admitted falls and the recovered message clears up. 2) Keep going to 5 MHz and watch it break again: now the filter is cutting the signal. 3) Put the amplifier after the lossy cable instead of first — clarity drops even though nothing else changed. 4) Flip shielding and differential on and watch the pink neighbour shrink.</p>
+            <details class="snr-formula">
+              <summary>The formula, once the story makes sense</summary>
+              <p>SNR (dB) = signal power − noise power. Even a perfect receiver hears thermal noise from warm electronics: kTB = −174 dBm/Hz at 290 K, plus 10·log₁₀(bandwidth), plus the receiver's noise figure (NF — how much hiss the receiver itself adds). Halving filter bandwidth cuts noise power by 3 dB. Friis' rule: the first amplifier stage sets the overall NF, which is why the LNA belongs at the antenna, before cable loss. A matched filter finishes the job by correlating against the known symbol shape, averaging noise down.</p>
+            </details></div>
           <canvas id="j5-canvas" width="960" height="440" aria-label="Spectrum with signal, thermal noise floor, interference and receiver filter window, plus SNR meter"></canvas>
           <div class="jcontrols">
-            <label>Received signal <b id="j5-sig-read">-90 dBm</b><input id="j5-sig" type="range" min="-105" max="-60" step="1" value="-90" aria-label="Received signal power dBm" /></label>
-            <label>Band-pass filter bandwidth <b id="j5-bw-read">80 MHz</b><input id="j5-bw" type="range" min="2" max="80" step="1" value="80" aria-label="Receiver filter bandwidth megahertz" /></label>
-            <label>Antenna gain (spatial filter) <b id="j5-gain-read">2 dBi</b><input id="j5-gain" type="range" min="0" max="18" step="1" value="2" aria-label="Antenna gain dBi" /></label>
-            <label>LNA placement (Friis)
-              <select id="j5-lna" aria-label="LNA placement">
+            <label>Whisper strength — received signal <b id="j5-sig-read">-90 dBm</b><input id="j5-sig" data-info="How strong the wanted signal arrives, in dBm (decibels vs 1 milliwatt; −90 is a whisper, −60 is loud). This is the voice in the room. Raise it and the message gets easier to hear." type="range" min="-105" max="-60" step="1" value="-90" aria-label="Received signal power dBm" /></label>
+            <label>How much of the room you listen to — filter bandwidth <b id="j5-bw-read">80 MHz</b><input id="j5-bw" data-info="Filter bandwidth: how wide a slice of spectrum the receiver listens to, in MHz. Wider lets in more noise; narrower rejects noise but below ~20 MHz it starts slicing your own signal. Try 80 → 20 → 5 and watch SNR." type="range" min="2" max="80" step="1" value="80" aria-label="Receiver filter bandwidth megahertz" /></label>
+            <label>Cup your ear toward the speaker — antenna gain <b id="j5-gain-read">2 dBi</b><input id="j5-gain" data-info="Antenna gain in dBi: how much the antenna focuses on one direction instead of listening everywhere, like cupping your ear toward the speaker. More gain, stronger wanted signal, same noise." type="range" min="0" max="18" step="1" value="2" aria-label="Antenna gain dBi" /></label>
+            <label>Where the first amplifier sits (LNA placement)
+              <select id="j5-lna" data-info="LNA = low-noise amplifier, the first booster. Put it first, at the antenna, and it lifts the whisper before the cable can bury it. Cable first means the loss happens before the boost — watch the noise figure (NF) worsen. This is Friis&#x27; rule: the first stage decides." aria-label="LNA placement">
                 <option value="first" selected>LNA first, at the antenna</option>
                 <option value="cable">Lossy cable/filter first, then LNA</option>
               </select></label>
-            <label class="wl-switch"><input id="j5-shield" type="checkbox" /> <span>Shielding + ground pour (−8 dB interference)</span></label>
-            <label class="wl-switch"><input id="j5-diff" type="checkbox" /> <span>Differential signalling (−10 dB common-mode)</span></label>
+            <label class="wl-switch"><input id="j5-shield" data-info="Metal shielding and a solid ground pour keep interference out, here worth −8 dB. Toggle it and watch the pink interferer spike shrink." type="checkbox" /> <span>Shielding — a metal wall against the neighbour (−8 dB)</span></label>
+            <label class="wl-switch"><input id="j5-diff" data-info="Differential signalling sends the signal on two wires as opposites, so noise that hits both equally cancels out (−10 dB here). Toggle it and watch the interferer drop." type="checkbox" /> <span>Differential wiring — noise on both wires cancels (−10 dB)</span></label>
             <p class="mono jout" id="j5-out" aria-live="polite"></p>
           </div>
         </div>
@@ -167,17 +182,17 @@ const antennaKinds = Object.values(ANTENNAS);
           <canvas id="j6-canvas" width="960" height="460" aria-label="QAM constellation with noise clouds beside FDM spectrum with three channels and guard bands"></canvas>
           <div class="jcontrols">
             <div class="chip-row" role="group" aria-label="QAM order">
-              <button type="button" class="wl-chip j6-order" data-order="4" aria-pressed="false">QPSK · 2 bits</button>
-              <button type="button" class="wl-chip j6-order" data-order="16" aria-pressed="false">16-QAM · 4</button>
-              <button type="button" class="wl-chip j6-order" data-order="64" aria-pressed="true">64-QAM · 6</button>
-              <button type="button" class="wl-chip j6-order" data-order="256" aria-pressed="false">256-QAM · 8</button>
+              <button type="button" class="wl-chip j6-order" data-order="4" aria-pressed="false" data-info="QPSK: 4 constellation points, 2 bits per symbol. Sparse points survive heavy noise — slow but nearly unbreakable.">QPSK · 2 bits</button>
+              <button type="button" class="wl-chip j6-order" data-order="16" aria-pressed="false" data-info="16-QAM: 16 points, 4 bits per symbol. A balance of speed and toughness.">16-QAM · 4</button>
+              <button type="button" class="wl-chip j6-order" data-order="64" aria-pressed="true" data-info="64-QAM: 64 points, 6 bits per symbol. Needs a clean channel; watch the clouds merge as SNR falls.">64-QAM · 6</button>
+              <button type="button" class="wl-chip j6-order" data-order="256" aria-pressed="false" data-info="256-QAM: 256 points, 8 bits per symbol. Maximum speed, minimum forgiveness — only for strong, clean signals.">256-QAM · 8</button>
             </div>
-            <label>SNR <b id="j6-snr-read">26 dB</b><input id="j6-snr" type="range" min="2" max="40" step="1" value="26" aria-label="Signal to noise ratio decibels" /></label>
-            <label>FDM channel spacing <b id="j6-spacing-read">25 MHz</b><input id="j6-spacing" type="range" min="8" max="40" step="1" value="25" aria-label="FDM channel spacing megahertz" /></label>
+            <label>SNR <b id="j6-snr-read">26 dB</b><input id="j6-snr" data-info="SNR: how far the signal stands above the noise, in dB. Higher is cleaner. Lower it and the QAM dots smear into each other — that smear is why fast modes need a clean channel." type="range" min="2" max="40" step="1" value="26" aria-label="Signal to noise ratio decibels" /></label>
+            <label>FDM channel spacing <b id="j6-spacing-read">25 MHz</b><input id="j6-spacing" data-info="Gap between the three FDM channels (frequency-division multiplexing: several stations sharing spectrum side by side). Shrink the spacing and the guard bands vanish, so channels bleed into each other." type="range" min="8" max="40" step="1" value="25" aria-label="FDM channel spacing megahertz" /></label>
             <div class="chip-row" role="group" aria-label="Receiver selects FDM channel">
-              <button type="button" class="wl-chip j6-rx" data-ch="a" aria-pressed="false">RX → A</button>
-              <button type="button" class="wl-chip j6-rx" data-ch="b" aria-pressed="true">RX → B</button>
-              <button type="button" class="wl-chip j6-rx" data-ch="c" aria-pressed="false">RX → C</button>
+              <button type="button" class="wl-chip j6-rx" data-ch="a" aria-pressed="false" data-info="Chooses which FDM channel the receiver listens to. Only the selected channel is demodulated; neighbours must stay in their guard bands.">RX → A</button>
+              <button type="button" class="wl-chip j6-rx" data-ch="b" aria-pressed="true" data-info="Chooses which FDM channel the receiver listens to. Only the selected channel is demodulated; neighbours must stay in their guard bands.">RX → B</button>
+              <button type="button" class="wl-chip j6-rx" data-ch="c" aria-pressed="false" data-info="Chooses which FDM channel the receiver listens to. Only the selected channel is demodulated; neighbours must stay in their guard bands.">RX → C</button>
             </div>
             <p class="mono jout" id="j6-out" aria-live="polite"></p>
           </div>
@@ -190,7 +205,7 @@ const antennaKinds = Object.values(ANTENNAS);
           <canvas id="j7-canvas" width="960" height="440" aria-label="Advanced antenna array elements with steerable radiation pattern"></canvas>
           <div class="jcontrols">
             <label>Architecture
-              <select id="j7-mode" aria-label="Advanced antenna architecture">
+              <select id="j7-mode" data-info="Antenna architecture. Phased array steers a beam with timing; MIMO sends several independent streams; circular polarization survives rotation; Yagi/patch trade size for gain. Pick one and watch the pattern change." aria-label="Advanced antenna architecture">
                 <option value="array" selected>Phased array (beam steering)</option>
                 <option value="mimo">MIMO 2×2 streams</option>
                 <option value="circular">Circular polarization</option>
@@ -199,19 +214,19 @@ const antennaKinds = Object.values(ANTENNAS);
                 <option value="metamaterial">Metamaterial surface (concept)</option>
               </select></label>
             <div class="chip-row">
-              <button type="button" class="wl-chip" id="j7-router">Preset: Wi-Fi router</button>
-              <button type="button" class="wl-chip" id="j7-drone">Preset: drone</button>
+              <button type="button" class="wl-chip" id="j7-router" data-info="Loads a home-router-like setup: a phased array steering its beam toward your laptop. Then drag the phase step to steer it yourself.">Preset: Wi-Fi router</button>
+              <button type="button" class="wl-chip" id="j7-drone" data-info="Loads a drone-like setup, where circular polarization and patch antennas show up because the craft tumbles and orientation keeps changing.">Preset: drone</button>
             </div>
-            <label>Elements <b id="j7-n-read">6</b><input id="j7-n" type="range" min="2" max="12" step="1" value="6" aria-label="Element count" /></label>
-            <label>Phase step Δφ <b id="j7-phase-read">-60°</b><input id="j7-phase" type="range" min="-180" max="180" step="5" value="-60" aria-label="Phase step degrees" /></label>
+            <label>Elements <b id="j7-n-read">6</b><input id="j7-n" data-info="Number of antenna elements in the array. More elements can make a narrower, stronger beam — like more voices singing in unison in one direction." type="range" min="2" max="12" step="1" value="6" aria-label="Element count" /></label>
+            <label>Phase step Δφ <b id="j7-phase-read">-60°</b><input id="j7-phase" data-info="Phase step Δφ: how much each element&#x27;s wave is delayed versus its neighbour. That delay tilts the beam without moving anything. Drag it and watch the beam swing." type="range" min="-180" max="180" step="5" value="-60" aria-label="Phase step degrees" /></label>
             <p class="mono jout" id="j7-out" aria-live="polite"></p>
           </div>
         </div>
 
         <div class="journey-nav">
-          <button type="button" class="wl-chip journey-prev" id="journey-prev">← Previous step</button>
+          <button type="button" class="wl-chip journey-prev" id="journey-prev" data-info="Goes back one step in the seven-step resonance journey. Nothing resets — your settings carry with you.">← Previous step</button>
           <span class="mono" id="journey-step-label" aria-live="polite">Step 1 of 7</span>
-          <button type="button" class="wl-chip journey-next" id="journey-next">Next step →</button>
+          <button type="button" class="wl-chip journey-next" id="journey-next" data-info="Advances one step in the seven-step resonance journey. Your carrier, antenna length and message carry forward into the next step.">Next step →</button>
         </div>
       </div>
     </section>
@@ -227,16 +242,26 @@ const antennaKinds = Object.values(ANTENNAS);
         <p>An antenna is a size, not a part: it resonates when its length matches a fraction of the wavelength. Pick a shape and a band, drag the length dial off-resonance, then fix it with a matching network. Watch S11 — below −10 dB is the usual shipping bar.</p>
       </div>
 
+      <details class="disclosure" style="margin-bottom:18px">
+        <summary>
+          <span class="d-title" style="font-size:19px">Start from a real application</span>
+          <span class="d-blurb">Router, drone, phone, LoRa, car, satellite, TV — same physics, different compromises. Every dial stays editable.</span>
+          <span class="disclosure-count">{ANTENNA_PRESETS.length} presets</span>
+          <span class="d-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="disclosure-body">
       <div class="preset-grid" role="group" aria-label="Antenna application presets">
         {ANTENNA_PRESETS.map((preset) => (
-          <button type="button" class="preset-card" data-preset={preset.id} aria-pressed="false">
+          <button type="button" class="preset-card" data-preset={preset.id} aria-pressed="false" data-info="Loads this real-world antenna preset (geometry, band, parasitics) into the designer. Every dial stays editable afterwards — break it and fix it.">
             <svg viewBox="0 0 48 48" aria-hidden="true" set:html={presetThumb[preset.id]} />
             <b>{preset.label}</b>
             <span>{preset.application} · {preset.polarization} pol.</span>
           </button>
         ))}
       </div>
-      <p class="note" id="preset-teach" style="margin:10px 0 16px">Presets load real application geometry, band and parasitics — every dial stays editable afterwards. Router, drone, phone, LoRa, car, satellite, TV: same physics, different compromises.</p>
+        </div>
+      </details>
+      <p class="note" id="preset-teach" style="margin:0 0 16px">Presets load real application geometry, band and parasitics — every dial stays editable afterwards.</p>
       <div class="wl-panel">
         <div class="wl-canvases">
           <canvas id="ant-shape" width="560" height="300" aria-label="Antenna shape on a dark PCB, drawn to scale"></canvas>
@@ -249,61 +274,66 @@ const antennaKinds = Object.values(ANTENNAS);
         <div class="wl-controls">
           <div class="chip-row" role="group" aria-label="Antenna shape">
             {antennaKinds.map((a) => (
-              <button type="button" class="wl-chip ant-kind" data-kind={a.kind} aria-pressed={a.kind === 'ifa' ? 'true' : 'false'}>{a.label}</button>
+              <button type="button" class="wl-chip ant-kind" data-kind={a.kind} aria-pressed={a.kind === 'ifa' ? 'true' : 'false'} data-info="Antenna shape: the geometry decides the resonant length and pattern. IFA/whip ≈ λ/4, dipole/patch ≈ λ/2. Switch shape and watch the size and S11 change.">{a.label}</button>
             ))}
           </div>
           <div class="chip-row" role="group" aria-label="Band preset">
             {BANDS.map((b) => (
-              <button type="button" class="wl-chip ant-band" data-freq={b.freqMHz} data-antenna={b.antenna} aria-pressed={b.id === 'wifi24' ? 'true' : 'false'}>{b.label}</button>
+              <button type="button" class="wl-chip ant-band" data-freq={b.freqMHz} data-antenna={b.antenna} aria-pressed={b.id === 'wifi24' ? 'true' : 'false'} data-info="Loads this frequency band into the antenna designer. Higher band = shorter wavelength = physically smaller antenna.">{b.label}</button>
             ))}
           </div>
           <label>Length <b id="ant-len-read">19.0 mm</b>
-            <input id="ant-len" type="range" min="2" max="120" step="0.5" value="19" aria-label="Antenna length in millimetres" /></label>
+            <input id="ant-len" data-info="Length of the antenna element in mm. Every frequency has one length that resonates (about λ/4 or λ/2). Drag until S11 dips lowest — that dip is the antenna accepting power instead of reflecting it." type="range" min="2" max="120" step="0.5" value="19" aria-label="Antenna length in millimetres" /></label>
           <label>Width <b id="ant-wid-read">2.0 mm</b>
-            <input id="ant-wid" type="range" min="0.3" max="12" step="0.1" value="2" aria-label="Antenna width in millimetres" /></label>
+            <input id="ant-wid" data-info="Width of the trace/patch in mm. Wider usually means a broader, more forgiving resonance (more bandwidth) but a slightly different resonant length." type="range" min="0.3" max="12" step="0.1" value="2" aria-label="Antenna width in millimetres" /></label>
           <label>Substrate
-            <select id="ant-er" aria-label="Substrate dielectric constant">
+            <select id="ant-er" data-info="Substrate material (εr, how much the board slows the wave). Higher εr makes the antenna electrically longer, so the physical size shrinks. FR-4 is the common cheap board." aria-label="Substrate dielectric constant">
               <option value="4.4" selected>FR4 (εr 4.4) — standard PCB</option>
               <option value="3.0">Low-loss laminate (εr 3.0)</option>
               <option value="9.8">Ceramic (εr 9.8) — chip antennas</option>
               <option value="1.0">Air (εr 1.0) — wire in free space</option>
             </select></label>
           <label>Matching series L <b id="ant-l-read">0 nH</b>
-            <input id="ant-l" type="range" min="0" max="10" step="0.1" value="0" aria-label="Matching series inductor nanohenries" /></label>
+            <input id="ant-l" data-info="Matching inductor (nH): a small coil added to cancel the antenna&#x27;s reactance so the radio sees 50 Ω. Adjust with the capacitor and watch S11/VSWR improve toward the centre." type="range" min="0" max="10" step="0.1" value="0" aria-label="Matching series inductor nanohenries" /></label>
           <label>Matching series C <b id="ant-c-read">none</b>
-            <input id="ant-c" type="range" min="0" max="5" step="0.1" value="0" aria-label="Matching series capacitor picofarads, zero means none" /></label>
+            <input id="ant-c" data-info="Matching capacitor (pF): the partner of the matching inductor. Together they form an L-network that transforms the antenna impedance to 50 Ω, the value radios expect." type="range" min="0" max="5" step="0.1" value="0" aria-label="Matching series capacitor picofarads, zero means none" /></label>
           <div class="chip-row">
-            <button type="button" class="wl-chip" id="ant-tune">⚡ Auto-tune length</button>
-            <button type="button" class="wl-chip" id="ant-match-clear">Clear matching</button>
+            <button type="button" class="wl-chip" id="ant-tune" data-info="Automatically sets the element length to the resonant length for this band and board. Use it, then drag length away to feel how sharp the resonance is.">⚡ Auto-tune length</button>
+            <button type="button" class="wl-chip" id="ant-match-clear" data-info="Removes the matching inductor/capacitor so you can see the raw, unmatched antenna again.">Clear matching</button>
           </div>
           <label>Substrate thickness <b id="ant-thick-read">1.6 mm</b>
-            <input id="ant-thick" type="range" min="0.2" max="3.2" step="0.1" value="1.6" aria-label="Substrate thickness millimetres" /></label>
+            <input id="ant-thick" data-info="Board thickness in mm. It changes the patch/trace impedance and bandwidth: thicker board, wider bandwidth, different match." type="range" min="0.2" max="3.2" step="0.1" value="1.6" aria-label="Substrate thickness millimetres" /></label>
           <label>Ground-plane size <b id="ant-ground-read">60 mm</b>
-            <input id="ant-ground" type="range" min="10" max="240" step="2" value="60" aria-label="Ground plane size millimetres" /></label>
+            <input id="ant-ground" data-info="Ground plane size in mm — the metal the antenna pushes against. Too small a ground and the resonance shifts and efficiency drops, especially for IFA/whip styles." type="range" min="10" max="240" step="2" value="60" aria-label="Ground plane size millimetres" /></label>
           <label>Keepout clearance <b id="ant-keepout-read">6 mm</b>
-            <input id="ant-keepout" type="range" min="0" max="15" step="0.5" value="6" aria-label="Keepout clearance millimetres" /></label>
+            <input id="ant-keepout" data-info="Keep-out: empty space around the antenna with no copper or parts. Crowding the antenna detunes it. Shrink it and watch the match suffer." type="range" min="0" max="15" step="0.5" value="6" aria-label="Keepout clearance millimetres" /></label>
+          <details class="disclosure more ant-advanced">
+            <summary><span class="d-title">Advanced: parasitics, filters, polarization, dish</span><span class="d-chev" aria-hidden="true">▾</span></summary>
+            <div class="disclosure-body ant-advanced-body">
           <p class="note"><b>Parasitic elements</b> — unwired metal that re-radiates: directors pull energy forward, a reflector pushes it. Yagi in your hands.</p>
           <label>Directors <b id="ant-dir-read">0</b>
-            <input id="ant-dir" type="range" min="0" max="5" step="1" value="0" aria-label="Director element count" /></label>
+            <input id="ant-dir" data-info="Director elements (Yagi style): extra rods in front that pull the beam forward. More directors, more forward gain, narrower beam." type="range" min="0" max="5" step="1" value="0" aria-label="Director element count" /></label>
           <label>Director spacing <b id="ant-dirspace-read">0.20 λ</b>
-            <input id="ant-dirspace" type="range" min="0.05" max="0.6" step="0.01" value="0.2" aria-label="Director spacing wavelengths" /></label>
-          <label class="wl-switch"><input id="ant-reflector" type="checkbox" /> <span>Reflector behind (0.20 λ)</span></label>
-          <label class="wl-switch"><input id="ant-parapatch" type="checkbox" /> <span>Parasitic stacked patch (wider bandwidth)</span></label>
+            <input id="ant-dirspace" data-info="Spacing between director elements, in wavelengths (λ). Around 0.15–0.25 λ works best; wrong spacing and the directors stop helping." type="range" min="0.05" max="0.6" step="0.01" value="0.2" aria-label="Director spacing wavelengths" /></label>
+          <label class="wl-switch"><input id="ant-reflector" data-info="A reflector rod behind the driven element bounces energy forward, adding gain and rejecting signals from behind. Toggle and watch the pattern." type="checkbox" /> <span>Reflector behind (0.20 λ)</span></label>
+          <label class="wl-switch"><input id="ant-parapatch" data-info="A parasitic patch nearby that couples energy and widens bandwidth — a second resonator helping the first. Toggle and watch the S11 dip widen." type="checkbox" /> <span>Parasitic stacked patch (wider bandwidth)</span></label>
           <p class="note"><b>Filter parasitics</b> — trap/notch and harmonic filters carve the spectrum.</p>
-          <label class="wl-switch"><input id="ant-notch-on" type="checkbox" /> <span>Trap / notch filter</span></label>
+          <label class="wl-switch"><input id="ant-notch-on" data-info="Turns on a notch: a deliberate dead band that rejects one frequency (for example a noisy neighbour band) while passing the rest." type="checkbox" /> <span>Trap / notch filter</span></label>
           <label>Notch frequency <b id="ant-notch-read">2440 MHz</b>
-            <input id="ant-notch" type="range" min="400" max="6500" step="10" value="2440" aria-label="Notch frequency megahertz" /></label>
-          <label class="wl-switch"><input id="ant-harmonic-on" type="checkbox" /> <span>Harmonic low-pass filter</span></label>
+            <input id="ant-notch" data-info="Centre frequency of the notch — the frequency being rejected. Slide it onto the interferer you want to kill." type="range" min="400" max="6500" step="10" value="2440" aria-label="Notch frequency megahertz" /></label>
+          <label class="wl-switch"><input id="ant-harmonic-on" data-info="Turns on harmonic suppression: rejecting multiples of your frequency (2×, 3×) that transmitters accidentally produce and regulations forbid." type="checkbox" /> <span>Harmonic low-pass filter</span></label>
           <label>Harmonic cutoff <b id="ant-harmonic-read">3000 MHz</b>
-            <input id="ant-harmonic" type="range" min="500" max="9000" step="100" value="3000" aria-label="Harmonic filter cutoff megahertz" /></label>
+            <input id="ant-harmonic" data-info="Frequency where harmonic suppression bites. Slide it to the harmonic you want to suppress and watch that spike drop." type="range" min="500" max="9000" step="100" value="3000" aria-label="Harmonic filter cutoff megahertz" /></label>
           <p class="note"><b>Polarization / array / dish</b> — rotation loss, MIMO streams, dish diameter.</p>
           <label>Polarization rotation <b id="ant-pol-read">0°</b>
-            <input id="ant-pol" type="range" min="0" max="180" step="5" value="0" aria-label="Polarization rotation degrees" /></label>
+            <input id="ant-pol" data-info="Polarization angle: the orientation of the radio wave&#x27;s electric field. Sender and receiver antennas should match; rotate 90° away and the link can lose 20 dB or more." type="range" min="0" max="180" step="5" value="0" aria-label="Polarization rotation degrees" /></label>
           <label>MIMO streams <b id="ant-mimo-read">2</b>
-            <input id="ant-mimo" type="range" min="1" max="8" step="1" value="2" aria-label="MIMO streams" /></label>
+            <input id="ant-mimo" data-info="MIMO streams: independent data streams sent at once from multiple antennas (what Wi-Fi uses for speed). More streams need a cleaner, richer channel to work." type="range" min="1" max="8" step="1" value="2" aria-label="MIMO streams" /></label>
           <label>Dish diameter <b id="ant-dish-read">0.6 m</b>
-            <input id="ant-dish" type="range" min="0.2" max="3" step="0.1" value="0.6" aria-label="Dish diameter metres" /></label>
+            <input id="ant-dish" data-info="Dish diameter in metres. A bigger dish collects more signal and focuses it tighter — gain grows fast with size, which is why satellite dishes are large." type="range" min="0.2" max="3" step="0.1" value="0.6" aria-label="Dish diameter metres" /></label>
 
+            </div>
+          </details>
           <p class="mono" id="ant-out" aria-live="polite"></p>
           <p class="note" id="ant-teach"></p>
         </div>
@@ -320,7 +350,7 @@ const antennaKinds = Object.values(ANTENNAS);
           const len = resonantLengthMm(b.antenna, b.freqMHz);
           const lambda = wavelengthMm(b.freqMHz);
           return (
-            <button type="button" class="band-card ant-band" data-freq={b.freqMHz} data-antenna={b.antenna}>
+            <button type="button" class="band-card ant-band" data-freq={b.freqMHz} data-antenna={b.antenna} data-info="Loads this frequency band into the antenna designer. Higher band = shorter wavelength = physically smaller antenna.">
               <span class="tag">{b.freqMHz >= 1000 ? `${(b.freqMHz / 1000).toFixed(2)} GHz` : `${b.freqMHz} MHz`}</span>
               <h3>{b.label}</h3>
               <p>{b.use}</p>
@@ -346,30 +376,30 @@ const antennaKinds = Object.values(ANTENNAS);
         </div>
         <div class="wl-controls">
           <label>Message
-            <input id="link-msg" type="text" value="HELLO" maxlength="12" aria-label="Message to transmit" /></label>
+            <input id="link-msg" data-info="Message sent between the two antennas. Type your own and watch it survive (or not) through modulation, noise and interference." type="text" value="HELLO" maxlength="12" aria-label="Message to transmit" /></label>
           <div class="chip-row" role="group" aria-label="Modulation">
-            <button type="button" class="wl-chip link-mod" data-mod="ask" aria-pressed="false">ASK/OOK</button>
-            <button type="button" class="wl-chip link-mod" data-mod="fsk" aria-pressed="false">FSK</button>
-            <button type="button" class="wl-chip link-mod" data-mod="bpsk" aria-pressed="false">BPSK</button>
-            <button type="button" class="wl-chip link-mod" data-mod="qpsk" aria-pressed="true">QPSK</button>
-            <button type="button" class="wl-chip link-mod" data-mod="qam16" aria-pressed="false">16-QAM</button>
-            <button type="button" class="wl-chip link-mod" data-mod="qam64" aria-pressed="false">64-QAM</button>
+            <button type="button" class="wl-chip link-mod" data-mod="ask" aria-pressed="false" data-info="ASK (amplitude-shift keying): bits switch the carrier loud/quiet. Simplest to build, easiest for noise to break.">ASK/OOK</button>
+            <button type="button" class="wl-chip link-mod" data-mod="fsk" aria-pressed="false" data-info="FSK (frequency-shift keying): bits switch the carrier between two frequencies. Tougher against noise than ASK; used by many simple radios.">FSK</button>
+            <button type="button" class="wl-chip link-mod" data-mod="bpsk" aria-pressed="false" data-info="BPSK: bits flip the carrier phase 180°. Very robust, one bit per symbol — the survivor mode.">BPSK</button>
+            <button type="button" class="wl-chip link-mod" data-mod="qpsk" aria-pressed="true" data-info="QPSK: four phase positions, two bits per symbol. Twice BPSK speed, needs a somewhat cleaner channel.">QPSK</button>
+            <button type="button" class="wl-chip link-mod" data-mod="qam16" data-info="16-QAM: 16 amplitude+phase positions, 4 bits per symbol. Faster than QPSK, but points sit closer so noise merges them sooner." aria-pressed="false">16-QAM</button>
+            <button type="button" class="wl-chip link-mod" data-mod="qam64" data-info="64-QAM: 64 positions, 6 bits per symbol. Fast, needs a clean channel — watch it break as noise rises." aria-pressed="false">64-QAM</button>
           </div>
           <label>Carrier
-            <select id="link-freq" aria-label="Carrier frequency">
+            <select id="link-freq" data-info="Carrier frequency for the link. Higher frequency = more path loss over distance and a smaller antenna. Compare 433 MHz with 5 GHz at the same distance." aria-label="Carrier frequency">
               <option value="433">433 MHz</option>
               <option value="915">915 MHz LoRa</option>
               <option value="2440" selected>2.4 GHz Bluetooth/Wi-Fi</option>
               <option value="5500">5 GHz Wi-Fi</option>
             </select></label>
           <label>Distance <b id="link-dist-read">10 m</b>
-            <input id="link-dist" type="range" min="1" max="300" step="1" value="10" aria-label="Distance metres" /></label>
+            <input id="link-dist" data-info="Distance between the two antennas. Signal weakens with distance; push it until the recovered message breaks, then fix it with a tougher modulation." type="range" min="1" max="300" step="1" value="10" aria-label="Distance metres" /></label>
           <label>Noise <b id="link-noise-read">+0 dB</b>
-            <input id="link-noise" type="range" min="0" max="30" step="1" value="0" aria-label="Extra noise decibels" /></label>
+            <input id="link-noise" data-info="Background noise level added to the channel. More noise, more bit errors. Watch which modulations survive longest." type="range" min="0" max="30" step="1" value="0" aria-label="Extra noise decibels" /></label>
           <label>Interference <b id="link-int-read">+0 dB</b>
-            <input id="link-int" type="range" min="0" max="30" step="1" value="0" aria-label="Interference decibels" /></label>
-          <label class="wl-switch"><input id="link-obstacle" type="checkbox" /> <span>Wall / obstacle in the path (−12 dB)</span></label>
-          <label class="wl-switch"><input id="link-multipath" type="checkbox" /> <span>Multipath reflections (−6 dB fade)</span></label>
+            <input id="link-int" data-info="Interference: another signal shouting nearby. Unlike random noise it is structured, and filtering/shielding are how you fight it." type="range" min="0" max="30" step="1" value="0" aria-label="Interference decibels" /></label>
+          <label class="wl-switch"><input id="link-obstacle" data-info="Puts a wall in the path. Walls absorb and reflect radio, weakening and distorting the signal — why Wi-Fi dies two rooms away." type="checkbox" /> <span>Wall / obstacle in the path (−12 dB)</span></label>
+          <label class="wl-switch"><input id="link-multipath" data-info="Multipath: copies of the signal bouncing off walls arrive late and interfere with the direct copy. It causes fading dips even at short range." type="checkbox" /> <span>Multipath reflections (−6 dB fade)</span></label>
           <p class="mono" id="link-out" aria-live="polite"></p>
           <p class="note" id="link-teach"></p>
         </div>
@@ -386,20 +416,20 @@ const antennaKinds = Object.values(ANTENNAS);
         </div>
         <div class="wl-controls">
           <div class="chip-row" role="group" aria-label="Receiver tunes to channel">
-            <button type="button" class="wl-chip fdm-rx" data-ch="a" aria-pressed="false">RX → A</button>
-            <button type="button" class="wl-chip fdm-rx" data-ch="b" aria-pressed="true">RX → B</button>
-            <button type="button" class="wl-chip fdm-rx" data-ch="c" aria-pressed="false">RX → C</button>
+            <button type="button" class="wl-chip fdm-rx" data-ch="a" aria-pressed="false" data-info="Chooses which FDM channel the receiver listens to. Only the selected channel is demodulated; neighbours must stay in their guard bands.">RX → A</button>
+            <button type="button" class="wl-chip fdm-rx" data-ch="b" aria-pressed="true" data-info="Chooses which FDM channel the receiver listens to. Only the selected channel is demodulated; neighbours must stay in their guard bands.">RX → B</button>
+            <button type="button" class="wl-chip fdm-rx" data-ch="c" aria-pressed="false" data-info="Chooses which FDM channel the receiver listens to. Only the selected channel is demodulated; neighbours must stay in their guard bands.">RX → C</button>
           </div>
           <label>Channel A carrier <b id="fdm-a-read">2412 MHz</b>
-            <input id="fdm-a" type="range" min="2400" max="2480" step="1" value="2412" aria-label="Channel A carrier megahertz" /></label>
+            <input id="fdm-a" data-info="Centre frequency of channel A. Slide it toward channel B and watch the guard band shrink and isolation collapse." type="range" min="2400" max="2480" step="1" value="2412" aria-label="Channel A carrier megahertz" /></label>
           <label>Channel B carrier <b id="fdm-b-read">2437 MHz</b>
-            <input id="fdm-b" type="range" min="2400" max="2480" step="1" value="2437" aria-label="Channel B carrier megahertz" /></label>
+            <input id="fdm-b" data-info="Centre frequency of channel B, the middle channel. Channels need empty guard space between them for filters to separate them." type="range" min="2400" max="2480" step="1" value="2437" aria-label="Channel B carrier megahertz" /></label>
           <label>Channel C carrier <b id="fdm-c-read">2462 MHz</b>
-            <input id="fdm-c" type="range" min="2400" max="2480" step="1" value="2462" aria-label="Channel C carrier megahertz" /></label>
+            <input id="fdm-c" data-info="Centre frequency of channel C. Slide it toward B to feel how crowding spectrum breaks clean reception." type="range" min="2400" max="2480" step="1" value="2462" aria-label="Channel C carrier megahertz" /></label>
           <label>Channel bandwidth <b id="fdm-bw-read">20 MHz</b>
-            <input id="fdm-bw" type="range" min="5" max="40" step="5" value="20" aria-label="Channel bandwidth megahertz" /></label>
-          <label class="wl-switch"><input id="fdm-a-on" type="checkbox" checked /> <span>Channel A transmitting</span></label>
-          <label class="wl-switch"><input id="fdm-c-on" type="checkbox" checked /> <span>Channel C transmitting</span></label>
+            <input id="fdm-bw" data-info="Width of each channel in MHz. Wider channels carry more data but need more guard space; widen until neighbours overlap." type="range" min="5" max="40" step="5" value="20" aria-label="Channel bandwidth megahertz" /></label>
+          <label class="wl-switch"><input id="fdm-a-on" data-info="Turns channel A on or off. Switch it off and the spectrum it used becomes empty guard space." type="checkbox" checked /> <span>Channel A transmitting</span></label>
+          <label class="wl-switch"><input id="fdm-c-on" data-info="Turns channel C on or off. Compare isolation with both neighbours active versus one silent." type="checkbox" checked /> <span>Channel C transmitting</span></label>
           <p class="mono" id="fdm-out" aria-live="polite"></p>
         </div>
       </div>
@@ -417,11 +447,11 @@ const antennaKinds = Object.values(ANTENNAS);
         </div>
         <div class="wl-controls">
           <label>Interference strength <b id="noise-int-read">+14 dB</b>
-            <input id="noise-int" type="range" min="0" max="24" step="1" value="14" aria-label="Interference strength decibels" /></label>
-          <label class="wl-switch"><input id="noise-filter" type="checkbox" /> <span>Band-pass filter</span></label>
-          <label class="wl-switch"><input id="noise-shield" type="checkbox" /> <span>Shielding + ground pour</span></label>
-          <label class="wl-switch"><input id="noise-diff" type="checkbox" /> <span>Differential signalling (common-mode rejection)</span></label>
-          <label class="wl-switch"><input id="noise-ground" type="checkbox" /> <span>Solid grounding + decoupling</span></label>
+            <input id="noise-int" data-info="Interference strength before defences. This is the shouting neighbour; the toggles below are the walls, filters and wiring tricks that quiet it." type="range" min="0" max="24" step="1" value="14" aria-label="Interference strength decibels" /></label>
+          <label class="wl-switch"><input id="noise-filter" data-info="Band-pass filter: only lets the wanted band through and rejects interference outside it. Usually the single biggest win." type="checkbox" /> <span>Band-pass filter</span></label>
+          <label class="wl-switch"><input id="noise-shield" data-info="Shielding: a metal can/ground pour around sensitive parts so interference cannot get in. Toggle and watch the interference bar drop." type="checkbox" /> <span>Shielding + ground pour</span></label>
+          <label class="wl-switch"><input id="noise-diff" data-info="Differential signalling: two opposite wires, noise hitting both cancels. The trick behind USB, Ethernet and RS-485 robustness." type="checkbox" /> <span>Differential signalling (common-mode rejection)</span></label>
+          <label class="wl-switch"><input id="noise-ground" data-info="Solid grounding: a low-impedance ground plane gives noise currents a harmless path home instead of through your signal." type="checkbox" /> <span>Solid grounding + decoupling</span></label>
           <p class="mono" id="noise-out" aria-live="polite"></p>
           <div id="noise-notes" class="note"></div>
         </div>
@@ -441,15 +471,15 @@ const antennaKinds = Object.values(ANTENNAS);
         </div>
         <div class="wl-controls">
           <div class="chip-row" role="group" aria-label="QAM order">
-            <button type="button" class="wl-chip qam-order" data-order="4" aria-pressed="false">QPSK · 2 bits</button>
-            <button type="button" class="wl-chip qam-order" data-order="16" aria-pressed="false">16-QAM · 4 bits</button>
-            <button type="button" class="wl-chip qam-order" data-order="64" aria-pressed="true">64-QAM · 6 bits</button>
-            <button type="button" class="wl-chip qam-order" data-order="256" aria-pressed="false">256-QAM · 8 bits</button>
+            <button type="button" class="wl-chip qam-order" data-order="4" aria-pressed="false" data-info="QPSK: 4 constellation points, 2 bits per symbol. Sparse points survive heavy noise — slow but nearly unbreakable.">QPSK · 2 bits</button>
+            <button type="button" class="wl-chip qam-order" data-order="16" aria-pressed="false" data-info="16-QAM: 16 points, 4 bits per symbol. A balance of speed and toughness.">16-QAM · 4 bits</button>
+            <button type="button" class="wl-chip qam-order" data-order="64" aria-pressed="true" data-info="64-QAM: 64 points, 6 bits per symbol. Needs a clean channel; watch the clouds merge as SNR falls.">64-QAM · 6 bits</button>
+            <button type="button" class="wl-chip qam-order" data-order="256" aria-pressed="false" data-info="256-QAM: 256 points, 8 bits per symbol. Maximum speed, minimum forgiveness — only for strong, clean signals.">256-QAM · 8 bits</button>
           </div>
           <label>Signal-to-noise ratio <b id="qam-snr-read">26 dB</b>
-            <input id="qam-snr" type="range" min="2" max="40" step="1" value="26" aria-label="Signal to noise ratio decibels" /></label>
+            <input id="qam-snr" data-info="SNR in dB: signal strength above noise. Drag down and the constellation dots smear; the denser modes (256-QAM) break first because their dots sit closest." type="range" min="2" max="40" step="1" value="26" aria-label="Signal to noise ratio decibels" /></label>
           <label>Channel width
-            <select id="qam-width" aria-label="Wi-Fi channel width">
+            <select id="qam-width" data-info="Channel width in MHz (Wi-Fi uses 20/40/80/160). Wider channel, more data per second — but it also admits more noise and needs cleaner spectrum." aria-label="Wi-Fi channel width">
               <option value="20">20 MHz</option>
               <option value="40">40 MHz</option>
               <option value="80" selected>80 MHz</option>
@@ -457,7 +487,7 @@ const antennaKinds = Object.values(ANTENNAS);
               <option value="320">320 MHz (6 GHz)</option>
             </select></label>
           <label>Spatial streams (MIMO) <b id="qam-streams-read">2</b>
-            <input id="qam-streams" type="range" min="1" max="4" step="1" value="2" aria-label="Spatial streams" /></label>
+            <input id="qam-streams" data-info="Spatial streams (MIMO): parallel data streams from multiple antennas. Each stream multiplies rate if the channel is clean enough to separate them." type="range" min="1" max="4" step="1" value="2" aria-label="Spatial streams" /></label>
           <p class="mono" id="qam-out" aria-live="polite"></p>
           <p class="note">Rate = subcarriers × bits/symbol × code rate × streams ÷ symbol time (simplified 802.11ax-style maths). Bluetooth LE instead uses GFSK at 1–2 Mb/s: slow, but it sips power and survives noise that kills 256-QAM.</p>
         </div>
@@ -482,11 +512,11 @@ const antennaKinds = Object.values(ANTENNAS);
         <canvas id="beam-canvas" width="860" height="420" aria-label="Antenna array radiation pattern"></canvas>
         <div class="wl-controls">
           <label>Elements <b id="beam-n-read">6</b>
-            <input id="beam-n" type="range" min="2" max="12" step="1" value="6" aria-label="Element count" /></label>
+            <input id="beam-n" data-info="Number of antenna elements in the array. More elements make a narrower, stronger beam in the steered direction." type="range" min="2" max="12" step="1" value="6" aria-label="Element count" /></label>
           <label>Phase step <b id="beam-p-read">30°</b>
-            <input id="beam-p" type="range" min="-180" max="180" step="5" value="30" aria-label="Phase step degrees" /></label>
+            <input id="beam-p" data-info="Phase step between elements, in degrees. This delay is what steers the beam — no motors, just timing. Drag and watch the beam swing." type="range" min="-180" max="180" step="5" value="30" aria-label="Phase step degrees" /></label>
           <label>Spacing <b id="beam-d-read">0.50 λ</b>
-            <input id="beam-d" type="range" min="0.25" max="1" step="0.05" value="0.5" aria-label="Element spacing in wavelengths" /></label>
+            <input id="beam-d" data-info="Element spacing in wavelengths (λ). Half a wavelength (0.50 λ) is the classic choice; wider spacing creates grating lobes — unwanted extra beams." type="range" min="0.25" max="1" step="0.05" value="0.5" aria-label="Element spacing in wavelengths" /></label>
           <p class="mono" id="beam-out" aria-live="polite"></p>
           <p class="note">Same maths steers Wi-Fi and 5G beams. Build it with placeable array elements on the Maker grid and drag each element’s phase dial.</p>
         </div>
@@ -498,6 +528,14 @@ const antennaKinds = Object.values(ANTENNAS);
         <span class="no">07</span><h2 style="font-size:30px">Wi-Fi &amp; Bluetooth, hands-on</h2>
         <p>Protocols are behaviours. Watch them behave.</p>
       </div>
+      <details class="disclosure">
+        <summary>
+          <span class="d-title">Topics to explore</span>
+          <span class="d-blurb">Wi-Fi sharing, Bluetooth LE, FM radio, your own protocol, newer radios, real hardware.</span>
+          <span class="disclosure-count">6 topics</span>
+          <span class="d-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="disclosure-body">
       <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
         <article class="card">
           <span class="tag">Wi-Fi · 802.11</span>
@@ -536,6 +574,8 @@ const antennaKinds = Object.values(ANTENNAS);
           <div class="meta"><a href="/maker/">REAL-HARDWARE BRIDGE →</a><span>●</span></div>
         </article>
       </div>
+        </div>
+      </details>
     </section>
     <div style="height:84px"></div>
   </main>
@@ -611,6 +651,12 @@ const antennaKinds = Object.values(ANTENNAS);
     .preset-card svg{width:44px;height:44px;fill:none;stroke:#2dd4bf;stroke-width:2.4;stroke-linecap:round}
     .preset-card b{font-size:14.5px}
     .preset-card span{color:var(--faint);font-size:12.5px}
+    .snr-formula{border-top:1px solid var(--hairline);padding-top:8px}
+    .snr-formula summary{cursor:pointer;color:#c4b5fd;font-size:14px;font-weight:650}
+    .snr-formula p{margin-top:8px}
+    .ant-advanced{margin-top:4px}
+    .ant-advanced>summary{justify-content:flex-start;padding:8px 2px}
+    .ant-advanced-body{display:grid;gap:14px;padding:10px 2px 4px}
   </style>
   <script>
     import {
@@ -952,12 +998,16 @@ const antennaKinds = Object.values(ANTENNAS);
       $('j5-sig-read').textContent = `${sig} dBm`;
       $('j5-bw-read').textContent = `${bwMHz} MHz`;
       $('j5-gain-read').textContent = `${gain} dBi`;
+      const verdict = snr > 14 ? 'clear — the whisper stands well above the room noise'
+        : snr > 6 ? 'workable — understandable, but the room is competing'
+        : 'breaking — the noise is swallowing the whisper';
       $('j5-out').innerHTML =
+        `<b>Verdict: ${verdict}.</b> SNR ${snr.toFixed(1)} dB, recovered “${recovered}” with ${errors} bit errors.<br>` +
         `thermal floor kTB = −174 + 10·log₁₀(${(bwMHz * 1e6).toExponential(1)} Hz) = ${thermalNoiseDbm(bwMHz * 1e6).toFixed(1)} dBm · + NF ${nf.toFixed(1)} dB (${lnaFirst ? 'LNA first' : 'cable first'}; other order ${nfAlt.toFixed(1)} dB — Friis) → noise ${noise.toFixed(1)} dBm<br>` +
         `interferer ${interfRaw} dBm, admitted ${interfDbm.toFixed(0)} dBm after filter rejection ${interfRejection.toFixed(0)} dB + defences · signal ${effSig.toFixed(1)} dBm${bwMHz < sigBwMHz ? ` (filter slices the 20 MHz signal: ${distortionDb.toFixed(1)} dB distortion)` : ''}<br>` +
         `<b>SNR = ${effSig.toFixed(1)} − ${totalNoise.toFixed(1)} = ${snr.toFixed(1)} dB</b> · QPSK BER ${ber.toExponential(1)} · recovered “${recovered}” · ${errors} bit errors`;
       const { c, x } = jCtx('j5-canvas'), W = c.width, t = jPhase;
-      jBg(x, W, c.height); jLabel(x, 'SPECTRUM — FILTER WINDOW DECIDES HOW MUCH NOISE YOU ADMIT', 36, 38);
+      jBg(x, W, c.height); jLabel(x, 'THE ROOM: WHISPER (TEAL) vs HISS (YELLOW) vs SHOUTING NEIGHBOUR (PINK)', 36, 38);
       const gx = 56, gy = 64, gw = W - 112, gh = 240, span = 90;
       const f2x = (mhzOff: number) => gx + ((mhzOff + span / 2) / span) * gw;
       const db2y = (dbm: number) => gy + gh - ((dbm + 125) / 65) * gh;
@@ -972,7 +1022,7 @@ const antennaKinds = Object.values(ANTENNAS);
         const lvl = noise - 13 + Math.sin(i * 12.9898) * 2.2 + Math.sin(t * 3 + i) * 0.7;
         const px = f2x(off), py = db2y(lvl); i ? x.lineTo(px, py) : x.moveTo(px, py); }
       x.stroke();
-      jLabel(x, `noise admitted ${noise.toFixed(0)} dBm`, gx + 12, db2y(noise - 13) - 10, '#fcd34d', 12);
+      jLabel(x, `room hiss you let in ${noise.toFixed(0)} dBm`, gx + 12, db2y(noise - 13) - 10, '#fcd34d', 12);
       // signal hump 20 MHz
       x.beginPath();
       for (let i = 0; i <= 120; i++) { const off = -sigBwMHz / 2 + (i / 120) * sigBwMHz;
@@ -982,29 +1032,29 @@ const antennaKinds = Object.values(ANTENNAS);
       x.strokeStyle = '#5eead4'; x.lineWidth = 3; x.stroke();
       x.lineTo(f2x(sigBwMHz / 2), gy + gh); x.lineTo(f2x(-sigBwMHz / 2), gy + gh); x.closePath();
       x.fillStyle = 'rgba(45,212,191,.18)'; x.fill();
-      jLabel(x, `signal 20 MHz · ${effSig.toFixed(0)} dBm`, f2x(0) - 86, db2y(sig + gain + 10), '#5eead4', 12);
+      jLabel(x, `the whisper — your signal, 20 MHz wide · ${effSig.toFixed(0)} dBm`, f2x(0) - 150, db2y(sig + gain + 10), '#5eead4', 12);
       // interferer spike
       const ix = f2x(31);
       x.strokeStyle = '#f472b6'; x.lineWidth = 4; x.beginPath();
       x.moveTo(ix, gy + gh); x.lineTo(ix, db2y(interfDbm + 16)); x.stroke();
-      jLabel(x, `interferer ${interfRaw}${interfRejection > 1 ? ' (rejected)' : ''}`, ix - 52, db2y(interfDbm + 16) - 8, '#f9a8d4', 12);
+      jLabel(x, `shouting neighbour ${interfRaw}${interfRejection > 1 ? ' (mostly shut out)' : ''}`, ix - 92, db2y(interfDbm + 16) - 8, '#f9a8d4', 12);
       // filter window edges
       x.strokeStyle = '#a78bfa'; x.lineWidth = 3; x.setLineDash([7, 5]);
       [-bwMHz / 2, bwMHz / 2].forEach((off) => { x.beginPath(); x.moveTo(f2x(off), gy); x.lineTo(f2x(off), gy + gh); x.stroke(); });
       x.setLineDash([]);
-      jLabel(x, `filter ${bwMHz} MHz`, f2x(-bwMHz / 2) + 8, gy + 44, '#c4b5fd', 12);
-      jLabel(x, 'rejected noise', gx + 12, gy + 22, '#fca5a5', 12);
+      jLabel(x, `you listen to this slice: ${bwMHz} MHz`, f2x(-bwMHz / 2) + 8, gy + 44, '#c4b5fd', 12);
+      jLabel(x, 'noise you refuse', gx + 12, gy + 22, '#fca5a5', 12);
       jLabel(x, '−45 MHz', gx, gy + gh + 20, '#94c5d8', 11); jLabel(x, 'carrier', f2x(0) - 24, gy + gh + 20, '#94c5d8', 11);
       jLabel(x, '+45 MHz', gx + gw - 58, gy + gh + 20, '#94c5d8', 11);
       // SNR meter
       const my = 352, mw = gw;
-      jLabel(x, `SNR METER — ${snr.toFixed(1)} dB ${snr > 14 ? '(clean)' : snr > 6 ? '(workable)' : '(breaking)'} · BER ${ber.toExponential(1)} · “${recovered}”`, gx, my - 12, '#e2f3f7', 13);
+      jLabel(x, `HOW CLEARLY CAN WE HEAR IT? SNR ${snr.toFixed(1)} dB ${snr > 14 ? '(clear)' : snr > 6 ? '(workable)' : '(breaking)'} · errors (BER) ${ber.toExponential(1)} · heard: “${recovered}”`, gx, my - 12, '#e2f3f7', 13);
       x.strokeStyle = 'rgba(148,197,216,.45)'; x.strokeRect(gx, my, mw, 24);
       const frac = Math.min(1, Math.max(0, (snr + 5) / 40));
       const grad = x.createLinearGradient(gx, 0, gx + mw, 0);
       grad.addColorStop(0, '#f87171'); grad.addColorStop(0.45, '#fbbf24'); grad.addColorStop(1, '#2dd4bf');
       x.fillStyle = grad; x.fillRect(gx + 2, my + 2, (mw - 4) * frac, 20);
-      jLabel(x, 'matched filter: correlate with known symbol shape — noise averages down, signal adds up', gx, my + 52, '#94c5d8', 12);
+      jLabel(x, 'last trick — matched filter: the receiver knows the expected shape, so signal adds up and hiss averages down', gx, my + 52, '#94c5d8', 12);
     }
     ['j5-sig', 'j5-bw', 'j5-gain', 'j5-shield', 'j5-diff'].forEach((id) => input(id).addEventListener('input', drawJ5));
     (document.getElementById('j5-lna') as HTMLSelectElement).addEventListener('change', drawJ5);

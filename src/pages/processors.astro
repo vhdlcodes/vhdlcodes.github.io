@@ -20,9 +20,15 @@ import RiscvExecution from '../components/RiscvExecution.astro';
       <div class="cta">
         <a class="btn solid" href="#execution">Step the core ↓</a>
         <a class="btn" href="#boot">Boot Linux</a>
-        <a class="btn" href="/lab/">Open the Lab console →</a>
-        <a class="btn" href="/ips/riscv-linux/">Catalog entry</a>
       </div>
+      <details class="page-intro" open>
+        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="intro-grid">
+          <div><h3>Looking at</h3><p>Two honest ways to run a RISC-V processor here: step the hardware design instruction by instruction, or boot real Linux on a fast emulator.</p></div>
+          <div><h3>Play with</h3><p>Press <b>Step</b> in the execution viewer and watch registers change, or press <b>Boot Linux</b> and type shell commands when the prompt appears.</p></div>
+          <div><h3>Notice</h3><p>Speed versus visibility: the emulator is fast but hides the hardware; the RTL core is slow and shows every cycle. Labels say which is which.</p></div>
+        </div>
+      </details>
     </div>
 
     <section class="block reveal" style="padding-top:36px">
@@ -58,11 +64,15 @@ import RiscvExecution from '../components/RiscvExecution.astro';
     </section>
 
 
-    <section class="block reveal" style="padding-top:44px">
-      <div class="sec-head">
-        <span class="no">02</span><h2 style="font-size:32px">Compare the paths</h2>
-        <p>Same bench, different truth. Pick by what you want to learn.</p>
-      </div>
+    <section class="block reveal" style="padding-top:36px">
+      <details class="disclosure">
+        <summary>
+          <span class="d-no">02</span>
+          <span class="d-title">Compare the paths</span>
+          <span class="d-blurb">Same bench, different truth. Pick by what you want to learn.</span>
+          <span class="d-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="disclosure-body">
       <div style="overflow-x:auto">
       <table class="cmp-table">
         <thead><tr><th></th><th>Emulator path</th><th>RTL-simulated core</th><th>Virtual MCU (Maker)</th></tr></thead>
@@ -86,6 +96,8 @@ import RiscvExecution from '../components/RiscvExecution.astro';
         .cmp-table tbody th{color:var(--bright)}
         .card .meta a{color:#2dd4bf;text-decoration:none}
       </style>
+        </div>
+      </details>
     </section>
 
     <section class="block reveal" id="execution" style="padding-top:36px">

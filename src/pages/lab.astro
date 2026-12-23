@@ -23,44 +23,67 @@ const boardOptions = Object.values(BOARDS);
       <p class="eyebrow">// hdl lab · preview bench</p>
       <h1>Write HDL. Run the board. <span class="grad">Probe everything.</span></h1>
       <p class="lede">
-        Emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards in your browser —
-        no physical board to program; the emulation is the showcase.
-        Verilog/SystemVerilog examples <b>compile and simulate for real</b> in your
-        browser; curated VHDL examples run as clearly-labelled translated examples while in-browser VHDL is in preview — edited VHDL is not faked.
+        Emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards in your browser.
+        Verilog/SystemVerilog <b>compiles and simulates for real</b> here; VHDL runs as
+        clearly-labelled translated examples (in-browser VHDL is in preview — edited VHDL is not faked).
+      </p>
+      <details class="page-intro" open>
+        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
+        <div class="intro-grid">
+          <div><h3>Looking at</h3><p>A virtual FPGA board plus its instruments: editor, terminal, monitor and waveform viewer. The design you build runs on the emulated board, live.</p></div>
+          <div><h3>Play with</h3><p>Pick an example, press <b>Build</b>, then flip switches and click ports on the board. Edit the code and Build again — nothing can break.</p></div>
+          <div><h3>Notice</h3><p>Board LEDs, the terminal and the waveform all react to the same simulation. Every control has a ⓘ explaining it in plain words.</p></div>
+        </div>
+      </details>
+    </div>
+
+
+    <div class="examples-bar">
+      <div class="examples-menu">
+        <button class="examples-btn" id="examples-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="examples-panel"
+          data-info="Opens the example picker, grouped by kind: getting started, protocols, video/audio, and VHDL. The current example is named on the button. Search inside, use arrow keys, Enter loads it on the bench.">
+          <span class="examples-btn-cap">Example</span>
+          <span class="examples-current" id="examples-current">loading…</span>
+          <span class="examples-chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="examples-panel" id="examples-panel" hidden>
+          <input class="examples-search" id="examples-search" type="search" placeholder="Search examples — uart, vga, vhdl…" aria-label="Search bench examples" />
+          <div class="examples" id="examples" aria-label="Examples by category">
+            <span class="examples-loading" id="examples-loading">loading examples…</span>
+          </div>
+          <p class="examples-empty" id="examples-empty" hidden>No examples match — try “uart”, “vga” or “vhdl”.</p>
+        </div>
+      </div>
+      <p class="examples-hint">Grouped, searchable, keyboard-friendly.
+        <button class="catalog-open" id="catalog-open" type="button"
+          data-info="Opens the full catalog: every Lab and Maker example, filterable by language, board, difficulty, protocol and bench.">Browse all {EXAMPLE_CATALOG.length} examples &amp; projects →</button>
       </p>
     </div>
 
-
-    <div class="examples-head">
-      <span class="eyebrow">// examples — tap a bubble to load it on the bench</span>
-    </div>
-    <div class="examples" id="examples" aria-label="Example bubbles">
-      <span class="examples-loading" id="examples-loading">loading examples…</span>
-    </div>
-
+    <details class="catalog-disclosure" id="catalog-disclosure">
+      <summary><span>All examples &amp; projects</span><span class="disclosure-count">{EXAMPLE_CATALOG.length} · searchable</span><span class="d-chev" aria-hidden="true">▾</span></summary>
     <section class="catalog" aria-label="Searchable examples and projects">
       <div class="catalog-head">
-        <h2>Search examples &amp; projects</h2>
-        <p>Every Lab and Maker example, from one catalog (<span class="mono">examples/</span> in the repo — one folder per example). Filter by language, board, difficulty or protocol.</p>
+        <p>Every Lab and Maker example, from one catalog. Filter by language, board, difficulty or protocol; Lab examples load in place.</p>
       </div>
       <div class="catalog-controls" role="search">
         <label>Search
-          <input id="catalog-search" type="search" placeholder="uart, antenna, pwm, vhdl…" aria-label="Search examples" />
+          <input id="catalog-search" data-info="Searches every Lab and Maker example by name or keyword — try uart, antenna, pwm, vhdl. The grid below filters as you type." type="search" placeholder="uart, antenna, pwm, vhdl…" aria-label="Search examples" />
         </label>
         <label>Language
-          <select id="catalog-language" aria-label="Filter by language">
+          <select id="catalog-language" data-info="Filters examples by language: Verilog, SystemVerilog, VHDL, Arduino C++ and more. Only matching examples stay in the grid." aria-label="Filter by language">
             <option value="">All languages</option>
             {catalogLanguages.map((l) => <option value={l}>{l}</option>)}
           </select>
         </label>
         <label>Board
-          <select id="catalog-board" aria-label="Filter by board">
+          <select id="catalog-board" data-info="Filters examples by the board they run on (Zybo, DE1, ESP32…). Pick the board you are curious about." aria-label="Filter by board">
             <option value="">All boards</option>
             {catalogBoards.map((b) => <option value={b}>{b}</option>)}
           </select>
         </label>
         <label>Difficulty
-          <select id="catalog-difficulty" aria-label="Filter by difficulty">
+          <select id="catalog-difficulty" data-info="Filters by difficulty: beginner, intermediate or advanced. Start with beginner if HDL is new to you." aria-label="Filter by difficulty">
             <option value="">All levels</option>
             <option value="beginner">beginner</option>
             <option value="intermediate">intermediate</option>
@@ -68,13 +91,13 @@ const boardOptions = Object.values(BOARDS);
           </select>
         </label>
         <label>Protocol
-          <select id="catalog-protocol" aria-label="Filter by protocol">
+          <select id="catalog-protocol" data-info="Filters by protocol (UART, SPI, Wi-Fi…). Use it when you want every example that speaks one particular interface." aria-label="Filter by protocol">
             <option value="">All protocols</option>
             {catalogProtocols.map((pr) => <option value={pr}>{pr}</option>)}
           </select>
         </label>
         <label>Bench
-          <select id="catalog-surface" aria-label="Filter by bench">
+          <select id="catalog-surface" data-info="Filters by bench: HDL Lab, Maker, FPGA Explorer or RISC-V. The same catalog feeds every bench on the site." aria-label="Filter by bench">
             <option value="">Lab + Maker</option>
             <option value="lab">HDL Lab</option>
             <option value="maker">Maker</option>
@@ -112,31 +135,32 @@ const boardOptions = Object.values(BOARDS);
       </div>
       <p class="catalog-empty" id="catalog-empty" hidden>No examples match — clear a filter or try “uart”, “antenna”, “pwm”.</p>
     </section>
+    </details>
 
     <div class="controlbar" role="toolbar" aria-label="Bench controls">
       <label class="ctl"><span>Board</span>
-        <select class="lab-select" id="board-select" aria-label="Select board">
+        <select class="lab-select" id="board-select" data-info="Chooses the virtual FPGA board on the bench (DE1, Zybo, iCE40…). The PCB artwork, switches, LEDs and ports change to match that board." aria-label="Select board">
           {boardOptions.map((b) => (
             <option value={b.id} selected={b.id === DEFAULT_BOARD}>{b.name}</option>
           ))}
         </select>
       </label>
       <label class="ctl"><span>Example</span>
-        <select class="lab-select" id="example-select" aria-label="Select example"></select>
+        <select class="lab-select" id="example-select" data-info="Chooses the example design loaded into the editor. Same list as the Examples menu above — picking here loads it on the bench." aria-label="Select example"></select>
       </label>
       <label class="ctl"><span>Engine</span>
-        <select class="lab-select" id="engine-select" aria-label="Select engine">
+        <select class="lab-select" id="engine-select" data-info="Real simulation compiles your Verilog/SystemVerilog and simulates it for real in the browser. Demo is a labelled JavaScript preview. VHDL runs only as curated translated examples for now." aria-label="Select engine">
           <option value="real">Real simulation · Verilog/SystemVerilog</option>
           <option value="demo">Demo (JS preview)</option>
           <option value="vhdl" disabled>VHDL · translated examples only (preview)</option>
         </select>
       </label>
       <div class="ctl-btns">
-        <button class="lab-btn run" id="btn-build" type="button">⚒ Build</button>
-        <button class="lab-btn warn" id="btn-reset" type="button">⟲ Reset</button>
-        <button class="lab-btn" id="btn-step" type="button">Step ⏭</button>
-        <button class="lab-btn run" id="btn-run" type="button">⏸ Pause</button>
-        <button class="lab-btn" id="btn-layout-reset" type="button" title="Restore the default panel order and sizes">Reset layout</button>
+        <button class="lab-btn run" id="btn-build" data-info="Compiles the editor code with the real in-browser engine and loads it onto the virtual board. First build downloads the engine pack (~1.1 MB, cached after)." type="button">⚒ Build</button>
+        <button class="lab-btn warn" id="btn-reset" data-info="Resets the simulation: clock, switches and board state back to the start, keeping your code." type="button">⟲ Reset</button>
+        <button class="lab-btn" id="btn-step" data-info="Advances the simulation a small step at a time so you can watch signals change one moment at a time. Best with Pause." type="button">Step ⏭</button>
+        <button class="lab-btn run" id="btn-run" data-info="Pauses or resumes the running simulation clock. Pause to inspect waveforms and board state frozen in time." type="button">⏸ Pause</button>
+        <button class="lab-btn" id="btn-layout-reset" data-info="Restores the default panel order and sizes if dragging panels around got messy. Your code and simulation are untouched." type="button" title="Restore the default panel order and sizes">Reset layout</button>
       </div>
       <div class="ctl-status">
         <span id="sim-state">● running · clock scaled</span>
@@ -172,8 +196,8 @@ const boardOptions = Object.values(BOARDS);
       <section class="panel panel-vga" data-panel-id="vga" data-span="4" aria-label="VGA HDMI output" data-instrument-panel="monitor">
         <div class="panel-head"><span><b>03</b> · VGA / HDMI out</span><span id="vga-mode-label">console tee · 80×25</span></div>
         <div class="vga-bar" role="group" aria-label="Monitor mode">
-          <button class="vga-mode on" id="vga-mode-console" type="button" aria-pressed="true">Console tee</button>
-          <button class="vga-mode" id="vga-mode-bars" type="button" aria-pressed="false">Colour bars</button>
+          <button class="vga-mode on" id="vga-mode-console" data-info="Shows the board terminal text on the VGA/HDMI monitor — the same session as the terminal panel, like a real board driving a screen." type="button" aria-pressed="true">Console tee</button>
+          <button class="vga-mode" id="vga-mode-bars" data-info="Shows a colour-bars test pattern on the monitor, the classic way to check a video output works." type="button" aria-pressed="false">Colour bars</button>
           <span class="vga-bar-note">same session as the terminal</span>
         </div>
         <canvas class="vga" id="vga" width="720" height="500"></canvas>
@@ -188,9 +212,9 @@ const boardOptions = Object.values(BOARDS);
         <div class="panel-body term-body">
           <div class="transport-bar" role="group" aria-label="Console transport cable">
             <span class="transport-cap">Cable</span>
-            <button class="transport-chip on" type="button" data-transport="uart" aria-pressed="true">PROG UART</button>
-            <button class="transport-chip" type="button" data-transport="ethernet" aria-pressed="false" disabled>Ethernet telnet</button>
-            <button class="transport-chip" type="button" data-transport="ps2" aria-pressed="false" disabled>PS/2 keyboard</button>
+            <button class="transport-chip on" type="button" data-transport="uart" aria-pressed="true" data-info="Console cable choice: which physical link carries your typing to the board. UART is the classic serial cable; Ethernet and PS/2 unlock when you plug those ports in on the PCB.">PROG UART</button>
+            <button class="transport-chip" type="button" data-transport="ethernet" aria-pressed="false" disabled data-info="Console cable choice: which physical link carries your typing to the board. UART is the classic serial cable; Ethernet and PS/2 unlock when you plug those ports in on the PCB.">Ethernet telnet</button>
+            <button class="transport-chip" type="button" data-transport="ps2" aria-pressed="false" disabled data-info="Console cable choice: which physical link carries your typing to the board. UART is the classic serial cable; Ethernet and PS/2 unlock when you plug those ports in on the PCB.">PS/2 keyboard</button>
             <span class="transport-status" id="transport-status" role="status">live over UART</span>
           </div>
           <div class="term-wrap">
@@ -243,8 +267,8 @@ const boardOptions = Object.values(BOARDS);
           <h4>Virtual LAN · Ethernet</h4>
           <div class="net-status" id="net-status" role="status">link down — click the GbE port on the PCB to plug in Ethernet</div>
           <div class="net-btns">
-            <button class="lab-btn" id="btn-telnet" type="button" disabled>Connect telnet</button>
-            <button class="lab-btn" id="btn-board-web" type="button" disabled>Open board.local</button>
+            <button class="lab-btn" id="btn-telnet" data-info="Opens a telnet session to the emulated board over its virtual Ethernet. Plug the Ethernet cable in on the PCB first." type="button" disabled>Connect telnet</button>
+            <button class="lab-btn" id="btn-board-web" data-info="Opens the little web page served by the emulated board itself (board.local), once Ethernet is plugged in." type="button" disabled>Open board.local</button>
           </div>
           <div class="board-web" id="board-web" hidden>
             <div class="board-web-bar">http://board.local/ <span>served by the emulated board</span></div>
@@ -256,20 +280,20 @@ const boardOptions = Object.values(BOARDS);
       <section class="panel panel-wave" data-panel-id="waveform" data-span="12" aria-label="Waveform viewer">
         <div class="panel-head"><span><b>06</b> · Waveform viewer</span><span id="wave-timebase-label">signals · analog step · cursors A/B</span></div>
         <div class="wave-toolbar" role="toolbar" aria-label="Waveform controls">
-          <button class="wave-tool" id="wave-browser-toggle" type="button" aria-expanded="true">☰ Signals</button>
+          <button class="wave-tool" id="wave-browser-toggle" data-info="Shows or hides the signal list: every signal in the design, grouped, with checkboxes for what appears in the waveform." type="button" aria-expanded="true">☰ Signals</button>
           <span class="wave-tool-sep"></span>
-          <button class="wave-tool" id="wave-zoom-out" type="button" title="Zoom out">−</button>
-          <button class="wave-tool" id="wave-zoom-in" type="button" title="Zoom in">+</button>
-          <button class="wave-tool" id="wave-fit" type="button" title="Zoom to fit whole run">Fit</button>
-          <button class="wave-tool on" id="wave-follow" type="button" aria-pressed="true" title="Follow live edge">Follow</button>
+          <button class="wave-tool" id="wave-zoom-out" data-info="Zooms the waveform out to see more time at once — good for finding the interesting region." type="button" title="Zoom out">−</button>
+          <button class="wave-tool" id="wave-zoom-in" data-info="Zooms the waveform in to see individual clock edges and exact timing." type="button" title="Zoom in">+</button>
+          <button class="wave-tool" id="wave-fit" data-info="Fits the whole captured waveform into the view width." type="button" title="Zoom to fit whole run">Fit</button>
+          <button class="wave-tool on" id="wave-follow" data-info="Follow mode keeps the waveform scrolling with live simulation time, like an oscilloscope trigger running." type="button" aria-pressed="true" title="Follow live edge">Follow</button>
           <span class="wave-tool-sep"></span>
-          <button class="wave-tool on" id="wave-cursor-a" type="button" aria-pressed="true" title="Next click places cursor A">Cursor A</button>
-          <button class="wave-tool" id="wave-cursor-b" type="button" aria-pressed="false" title="Next click places cursor B">Cursor B</button>
+          <button class="wave-tool on" id="wave-cursor-a" data-info="Places measurement cursor A. With cursor B it measures the time between two events — the delta readout is the answer." type="button" aria-pressed="true" title="Next click places cursor A">Cursor A</button>
+          <button class="wave-tool" id="wave-cursor-b" data-info="Places measurement cursor B. The A–B delta tells you periods, pulse widths and delays exactly." type="button" aria-pressed="false" title="Next click places cursor B">Cursor B</button>
           <span class="wave-readout" id="wave-readout" role="status">A 0 ns · B 0 ns · Δ 0 ns</span>
         </div>
         <div class="wave-body" id="wave-body">
           <aside class="wave-browser" id="wave-browser" aria-label="Signal browser">
-            <input class="wave-search" id="wave-search" type="search" placeholder="Filter signals… (e.g. count, uart)" aria-label="Filter signals" />
+            <input class="wave-search" id="wave-search" data-info="Filters the signal list by name — type clk, uart or led to find signals in a big design fast." type="search" placeholder="Filter signals… (e.g. count, uart)" aria-label="Filter signals" />
             <div class="wave-tree" id="wave-tree"></div>
             <div class="wave-browser-note">Tick to add/remove. Counters &amp; buses can render as analog step — toggle <b>analog</b> on a row.</div>
           </aside>
@@ -294,13 +318,13 @@ const boardOptions = Object.values(BOARDS);
         <div class="panel-head"><span><b>07</b> · Peripheral shelf</span><span>toggle to arm · click the matching port on the PCB</span></div>
         <div class="panel-body shelf-body">
     <div class="shelf" role="list" aria-label="Peripherals">
-      <button class="periph on" type="button"><div class="ico">▦</div><b id="shelf-board">Zybo Z7-20</b><span id="shelf-board-sub">SW · BTN · LD · RGB</span></button>
-      <button class="periph on" type="button"><div class="ico">▤</div><b>Memory</b><span>SRAM · DRAM · Flash</span></button>
-      <button class="periph on" type="button"><div class="ico">▭</div><b>LCD 16×2</b><span>HD44780 · 4/8-bit</span></button>
-      <button class="periph on" type="button"><div class="ico">▩</div><b>LED Matrix 64×64</b><span>HUB75 · RGB</span></button>
-      <button class="periph on" type="button"><div class="ico">▣</div><b>VGA / HDMI</b><span>640×480 canvas</span></button>
-      <button class="periph" type="button"><div class="ico">♪</div><b>Speaker</b><span>WebAudio · I2S</span></button>
-      <button class="periph" type="button"><div class="ico">◎</div><b>Camera In</b><span>getUserMedia</span></button>
+      <button class="periph on" type="button" data-info="The virtual board itself: switches, buttons, LEDs and RGB LEDs your design drives. Toggle state shows which bench panels are active."><div class="ico">▦</div><b id="shelf-board">Zybo Z7-20</b><span id="shelf-board-sub">SW · BTN · LD · RGB</span></button>
+      <button class="periph on" type="button" data-info="Board memory: SRAM, DRAM and flash models your design can read and write. Open the memory panel to inspect or preload contents."><div class="ico">▤</div><b>Memory</b><span>SRAM · DRAM · Flash</span></button>
+      <button class="periph on" type="button" data-info="A 16×2 character LCD (HD44780 controller, the classic hobby display). Designs write text to it over a parallel bus."><div class="ico">▭</div><b>LCD 16×2</b><span>HD44780 · 4/8-bit</span></button>
+      <button class="periph on" type="button" data-info="A 64×64 RGB LED matrix panel (HUB75 interface) — 4096 LEDs your design can paint patterns on."><div class="ico">▩</div><b>LED Matrix 64×64</b><span>HUB75 · RGB</span></button>
+      <button class="periph on" type="button" data-info="Video output: your design generates the timing and pixels for a 640×480 display, drawn on the monitor panel."><div class="ico">▣</div><b>VGA / HDMI</b><span>640×480 canvas</span></button>
+      <button class="periph" type="button" data-info="Audio output via I2S to your browser speakers. Tone and waveform examples become audible here."><div class="ico">♪</div><b>Speaker</b><span>WebAudio · I2S</span></button>
+      <button class="periph" type="button" data-info="Camera input: live pixels from your webcam (with permission) feed into the design, like a camera sensor on a real board."><div class="ico">◎</div><b>Camera In</b><span>getUserMedia</span></button>
     </div>
         </div>
       </section>
@@ -325,9 +349,9 @@ const boardOptions = Object.values(BOARDS);
         <div class="mem-tabs" id="mem-tabs"></div>
         <div class="hexdump" id="hexdump"></div>
         <div class="mem-bar">
-          <button class="lab-btn" type="button" id="mem-preload">⬆ Preload .hex / .bin</button>
-          <button class="lab-btn" type="button" id="mem-dump">⬇ Dump image</button>
-          <button class="lab-btn warn" type="button" id="mem-erase">Erase flash</button>
+          <button class="lab-btn" type="button" id="mem-preload" data-info="Loads a .hex/.bin file into the board memory (SRAM/DRAM/flash), like programming a real board before boot.">⬆ Preload .hex / .bin</button>
+          <button class="lab-btn" type="button" id="mem-dump" data-info="Downloads the current memory contents as an image file, so you can inspect or reuse what the design wrote.">⬇ Dump image</button>
+          <button class="lab-btn warn" type="button" id="mem-erase" data-info="Erases the emulated flash back to blank (all 0xFF), like a fresh chip.">Erase flash</button>
           <span class="watch" id="mem-watch">watch 0x00000010 = DE AD BE EF</span>
           <span class="mono" style="font-size:12px;color:#7e97a1">sparse functional model · full size addressable · persistence planned</span>
         </div>
@@ -488,9 +512,13 @@ const boardOptions = Object.values(BOARDS);
       add.className = 'tab';
       add.textContent = '+ file';
       tabsEl.appendChild(add);
-      examplesEl.querySelectorAll('.ex').forEach((el) =>
-        el.classList.toggle('on', (el as HTMLElement).dataset.id === ex.id),
-      );
+      examplesEl.querySelectorAll('.ex').forEach((el) => {
+        const on = (el as HTMLElement).dataset.id === ex.id;
+        el.classList.toggle('on', on);
+        if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+      });
+      const cur = document.getElementById('examples-current');
+      if (cur) cur.textContent = ex.label;
       waveViewer?.setExample(ex.id, ex.topModule, board, waveUrlIds);
       realBuilt = false;
       realDirty = false;
@@ -528,15 +556,90 @@ const boardOptions = Object.values(BOARDS);
       exampleSelect.appendChild(opt);
     });
     exampleSelect.addEventListener('change', () => loadExample(exampleSelect.value));
+    // Categorized Examples menu (build22): sections, search, keyboard,
+    // bottom sheet on phones. Same .ex buttons + loadExample path as the
+    // old bubble wall, so every deep link and test keeps working.
+    const exampleCategory = (ex: (typeof EXAMPLES)[number]) =>
+      ex.engine === 'translated' ? 'VHDL · translated examples'
+      : ex.meta.tags.some((t) => ['video', 'camera', 'audio', 'game'].includes(t)) ? 'Video, audio & play'
+      : ex.meta.protocol ? 'Protocols & serial'
+      : 'Getting started';
+    const categoryOrder = ['Getting started', 'Protocols & serial', 'Video, audio & play', 'VHDL · translated examples'];
     examplesEl.innerHTML = '';
-    EXAMPLES.forEach((ex) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ex';
-      b.dataset.id = ex.id;
-      b.textContent = (ex.files.length ? '▶ ' : '◇ ') + ex.label;
-      b.addEventListener('click', () => loadExample(ex.id));
-      examplesEl.appendChild(b);
+    for (const cat of categoryOrder) {
+      const group = EXAMPLES.filter((ex) => exampleCategory(ex) === cat);
+      if (!group.length) continue;
+      const sec = document.createElement('div');
+      sec.className = 'examples-group';
+      const head = document.createElement('h4');
+      head.textContent = cat;
+      sec.appendChild(head);
+      group.forEach((ex) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ex';
+        b.dataset.id = ex.id;
+        b.dataset.search = `${ex.label} ${ex.meta.title} ${ex.meta.language} ${ex.meta.tags.join(' ')} ${ex.meta.protocol ?? ''}`.toLowerCase();
+        const title = document.createElement('span');
+        title.className = 'ex-title';
+        title.textContent = (ex.files.length ? '▶ ' : '◇ ') + ex.label;
+        const meta = document.createElement('span');
+        meta.className = 'ex-meta';
+        meta.textContent = `${ex.meta.language} · ${ex.meta.difficulty}${ex.meta.protocol ? ' · ' + ex.meta.protocol : ''}`;
+        b.append(title, meta);
+        b.addEventListener('click', () => { loadExample(ex.id); closeExamplesMenu(); });
+        sec.appendChild(b);
+      });
+      examplesEl.appendChild(sec);
+    }
+    const examplesBtn = $<HTMLButtonElement>('examples-btn');
+    const examplesPanel = $('examples-panel');
+    const examplesSearch = $<HTMLInputElement>('examples-search');
+    const visibleExamples = () =>
+      [...examplesEl.querySelectorAll<HTMLButtonElement>('.ex')].filter((b) => !b.hidden);
+    function openExamplesMenu() {
+      examplesPanel.hidden = false;
+      examplesBtn.setAttribute('aria-expanded', 'true');
+      examplesSearch.focus();
+    }
+    function closeExamplesMenu() {
+      examplesPanel.hidden = true;
+      examplesBtn.setAttribute('aria-expanded', 'false');
+    }
+    examplesBtn.addEventListener('click', () =>
+      examplesPanel.hidden ? openExamplesMenu() : closeExamplesMenu());
+    examplesSearch.addEventListener('input', () => {
+      const q = examplesSearch.value.trim().toLowerCase();
+      let shown = 0;
+      examplesEl.querySelectorAll<HTMLElement>('.examples-group').forEach((sec) => {
+        let inGroup = 0;
+        sec.querySelectorAll<HTMLButtonElement>('.ex').forEach((b) => {
+          b.hidden = !!q && !(b.dataset.search ?? '').includes(q);
+          if (!b.hidden) { shown++; inGroup++; }
+        });
+        sec.hidden = inGroup === 0;
+      });
+      $('examples-empty').hidden = shown !== 0;
+    });
+    examplesPanel.addEventListener('keydown', (e) => {
+      const items = visibleExamples();
+      if (e.key === 'Escape') { closeExamplesMenu(); examplesBtn.focus(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next = e.key === 'ArrowDown'
+          ? items[Math.min(items.length - 1, idx + 1)]
+          : idx <= 0 ? null : items[idx - 1];
+        if (next) next.focus(); else examplesSearch.focus();
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!examplesPanel.hidden && !(e.target as HTMLElement).closest('.examples-menu')) closeExamplesMenu();
+    });
+    document.getElementById('catalog-open')?.addEventListener('click', () => {
+      const d = document.getElementById('catalog-disclosure') as HTMLDetailsElement | null;
+      if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      document.getElementById('catalog-search')?.focus({ preventScroll: true });
     });
 
     // ---------- Board rendering (detailed PCB artwork, src/lab/pcb.ts) ----------
@@ -589,6 +692,7 @@ const boardOptions = Object.values(BOARDS);
         chip.type = 'button';
         chip.className = 'port-chip';
         chip.setAttribute('aria-pressed', 'false');
+        chip.dataset.info = `Plugs or unplugs the ${el.dataset.portLabel ?? 'port'} instrument cable on the virtual board. Connected instruments light up their panel; the terminal and monitor start connected.`;
         chip.innerHTML = '<span class="dot"></span>';
         chip.append(document.createTextNode(el.dataset.portLabel ?? ''));
         chip.addEventListener('click', () => toggle(el));
@@ -666,7 +770,7 @@ const boardOptions = Object.values(BOARDS);
       $('mem-tabs').innerHTML = board.memory
         .map(
           (m, i) =>
-            `<button type="button" class="mem-tab${i === curMem ? ' on' : ''}" data-mem="${i}">${m.name} · ${m.geometry}</button>`,
+            `<button type="button" class="mem-tab${i === curMem ? ' on' : ''}" data-mem="${i}" data-info="Chooses which memory to inspect: SRAM, DRAM or flash. The hex view below shows that memory’s contents.">${m.name} · ${m.geometry}</button>`,
         )
         .join('');
       $('mem-tabs').querySelectorAll('[data-mem]').forEach((el) =>
@@ -1680,15 +1784,62 @@ const boardOptions = Object.values(BOARDS);
   </script>
 
   <style>
-    .examples-head{max-width:1720px;margin:auto;padding:6px 16px 0}
-    .examples{gap:12px}
-    .examples .ex{border-radius:999px;padding:14px 22px;font-size:15px;font-weight:650;
-      background:radial-gradient(circle at 30% 25%,rgba(94,234,212,.28),rgba(13,25,34,.85) 65%);
-      box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14)}
-    .examples .ex.on{border-color:#2dd4bf;color:#5eead4;box-shadow:0 0 22px rgba(45,212,191,.45),inset 0 1px 0 rgba(255,255,255,.2)}
+    .examples-bar{max-width:1720px;margin:auto;padding:18px 16px 4px;display:flex;
+      align-items:center;gap:18px;flex-wrap:wrap}
+    .examples-menu{position:relative;display:flex;align-items:center;gap:8px}
+    .examples-btn{display:flex;align-items:center;gap:12px;padding:13px 18px;cursor:pointer;
+      border-radius:16px;color:var(--bright);font:inherit;font-weight:650;font-size:15.5px;
+      background:var(--glass),linear-gradient(180deg,var(--panel),var(--panel2));
+      border:1px solid var(--glass-line);border-top-color:var(--glass-spec);
+      box-shadow:var(--neo-out);backdrop-filter:blur(12px) saturate(150%)}
+    .examples-btn:hover{box-shadow:var(--neo-out),var(--glow-teal)}
+    .examples-btn-cap{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.18em;
+      text-transform:uppercase;color:var(--amber)}
+    .examples-chev{color:var(--teal2);transition:transform .25s}
+    .examples-btn[aria-expanded="true"] .examples-chev{transform:rotate(180deg)}
+    .examples-panel{position:absolute;z-index:40;top:calc(100% + 10px);left:0;
+      width:min(460px,calc(100vw - 32px));max-height:min(70vh,640px);overflow:auto;
+      padding:14px;border-radius:20px;
+      background:linear-gradient(165deg,rgba(22,38,52,.97),rgba(7,13,20,.98));
+      border:1px solid rgba(94,234,212,.35);border-top-color:rgba(255,255,255,.28);
+      box-shadow:0 30px 70px rgba(0,0,0,.65),0 0 30px rgba(45,212,191,.12);
+      backdrop-filter:blur(16px) saturate(150%)}
+    .examples-search{width:100%;box-sizing:border-box;padding:11px 14px;border-radius:12px;
+      border:1px solid var(--line);background:#08131d;color:#e6f4f8;font:inherit;margin-bottom:6px}
+    .examples{display:block;padding:0;max-width:none;margin:0}
+    .examples :global(.ex){box-shadow:none}
+    .examples :global(.ex:hover){box-shadow:none}
+    .examples :global(.examples-group h4){font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.16em;
+      text-transform:uppercase;color:var(--amber);margin:14px 6px 6px}
+    .examples :global(.ex){display:flex;justify-content:space-between;align-items:baseline;gap:14px;
+      width:100%;text-align:left;padding:11px 12px;border:none;border-radius:12px;cursor:pointer;
+      background:transparent;color:var(--text);font:inherit;font-size:15px}
+    .examples :global(.ex:hover),.examples :global(.ex:focus-visible){background:rgba(45,212,191,.09);outline:none}
+    .examples :global(.ex.on){color:#5eead4;background:rgba(45,212,191,.12);
+      box-shadow:inset 3px 0 0 #2dd4bf}
+    .examples :global(.ex-meta){font-family:ui-monospace,monospace;font-size:11px;color:var(--faint);white-space:nowrap;margin-left:auto;padding-left:14px}
+    .examples :global(.examples-group .ex){width:100%;box-sizing:border-box}
+    .examples-empty{color:var(--faint);padding:14px 6px}
     .examples-loading{color:var(--faint);font-family:ui-monospace,monospace;font-size:13px}
-    .catalog{max-width:1720px;margin:auto;padding:10px 16px 26px}
-    .catalog-head h2{font-size:28px}
+    .examples-hint{color:var(--faint);font-size:14px}
+    .catalog-open{background:none;border:none;padding:0;cursor:pointer;font:inherit;
+      color:var(--teal2);font-weight:650}
+    .catalog-open:hover{text-decoration:underline}
+    @media(max-width:640px){
+      .examples-panel{position:fixed;left:10px;right:10px;top:auto;bottom:10px;width:auto;
+        max-height:76vh;border-radius:22px}
+      .examples-btn{width:100%;justify-content:space-between}
+      .examples-menu{flex:1}}
+    .catalog-disclosure{max-width:1720px;margin:6px auto 0;padding:0 16px}
+    .catalog-disclosure>summary{list-style:none;cursor:pointer;display:flex;align-items:center;
+      gap:14px;padding:14px 6px;color:var(--muted);font-weight:650;border-top:1px solid var(--hairline)}
+    .catalog-disclosure>summary::-webkit-details-marker{display:none}
+    .catalog-disclosure>summary:hover{color:var(--teal2)}
+    .catalog-disclosure>summary .d-chev{width:24px;height:24px;border-radius:50%;display:grid;
+      place-items:center;color:var(--teal2);background:rgba(255,255,255,.04);
+      border:1px solid var(--hairline);transition:transform .25s}
+    .catalog-disclosure[open]>summary .d-chev{transform:rotate(180deg)}
+    .catalog{padding:6px 0 26px}
     .catalog-head p{color:var(--faint);max-width:760px}
     .catalog-controls{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 8px}
     .catalog-controls label{display:grid;gap:5px;font-size:13px;color:var(--faint)}

@@ -158,27 +158,43 @@ const sections = [
         shelf, and the road from RTL to GDSII.
       </p>
     </div>
-    {sections.map((section) => (
-      <section class="block reveal" style="padding-top:40px">
-        <div class="sec-head">
-          <span class="no">{section.no}</span><h2 style="font-size:32px">{section.title}</h2>
-          <p>{section.blurb}</p>
-        </div>
-        <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
-          {section.projects.map((p) => (
-            <a class="card" id={p.id} href={p.href}>
-              <span class="tag">{p.tag}</span>
-              <h3>{p.title}</h3>
-              <p>{p.body}</p>
-              <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true">
-                <path d={p.path} fill="none" stroke={p.stroke} stroke-width="2.5" />
-              </svg>
-              <div class="meta"><span>{p.meta}</span><span>→</span></div>
-            </a>
-          ))}
-        </div>
+    <nav class="jump-nav" aria-label="Project sections">
+      {sections.map((section) => <a href={`#projects-${section.no}`}>{section.no} · {section.title}</a>)}
+    </nav>
+    <div style="margin-top:20px">
+    {sections.map((section, si) => (
+      <section id={`projects-${section.no}`} style="scroll-margin-top:110px">
+        <details class="disclosure" open={si === 0}>
+          <summary>
+            <span class="d-no">{section.no}</span>
+            <span class="d-title">{section.title}</span>
+            <span class="d-blurb">{section.blurb}</span>
+            <span class="disclosure-count">{section.projects.length} projects</span>
+            <span class="d-chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="quiet-list">
+              {section.projects.map((p) => (
+                <a class="quiet-row" id={p.id} href={p.href} style="scroll-margin-top:110px">
+                  <span class="q-no" style={`color:${p.stroke}`}>●</span>
+                  <div>
+                    <h3>{p.title}</h3>
+                    <p>{p.body}</p>
+                    <p class="q-tag">{p.tag}</p>
+                  </div>
+                  <span class="q-meta"><b>{p.meta}</b><br />Open →</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </details>
       </section>
     ))}
+    </div>
+    <style>
+      .q-tag{font-family:ui-monospace,monospace;font-size:11.5px;letter-spacing:.1em;
+        text-transform:uppercase;color:var(--amber);margin-top:8px}
+    </style>
     <div style="height:84px"></div>
   </main>
 </BaseLayout>

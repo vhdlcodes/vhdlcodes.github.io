@@ -124,7 +124,7 @@ const jsonLd = {
         </nav>
         <div class="nav-actions">
           <span class="status"><i></i>SIM RUNNING</span>
-          <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle colour theme">
+          <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle colour theme" data-info="Switches between the dark OLED theme and a light theme. Dark is the design default; your choice is remembered on this device.">
             ◐ theme
           </button>
         </div>
@@ -190,20 +190,138 @@ const jsonLd = {
       }
     </script>
   
+
+    <script>
+      /* ---- Build 22: ⓘ info tips (shared pattern, see global.css) ----
+         Any element with data-info="plain language…" gets a small ⓘ
+         button beside it. Hover / keyboard focus / tap opens one shared
+         popover (bottom sheet on phones). Sliders, selects and toggles
+         without authored data-info get a generic fallback derived from
+         their label, so no control is ever unexplained. Maker page is
+         exempt from the fallback (its worker authors data-info there);
+         explicit data-info works everywhere, including dynamically
+         created controls (MutationObserver). */
+      (() => {
+        const pop = document.createElement('div');
+        pop.id = 'info-pop';
+        pop.hidden = true;
+        pop.setAttribute('role', 'tooltip');
+        document.body.appendChild(pop);
+        let openTip: HTMLButtonElement | null = null;
+        let pinned = false;
+        let suppressFocusShow = false;
+        const nameFor = (el: HTMLElement) => {
+          const aria = el.getAttribute('aria-label');
+          if (aria) return aria.replace(/\s+/g, ' ').trim();
+          const lab = el.closest('label');
+          if (lab) {
+            const clone = lab.cloneNode(true) as HTMLElement;
+            clone.querySelectorAll('input,select,textarea,button,b').forEach((n) => n.remove());
+            const t = (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+            if (t) return t;
+          }
+          return (el.textContent ?? '').replace(/\s+/g, ' ').trim() || el.id || 'this control';
+        };
+        const place = (tip: HTMLButtonElement) => {
+          if (innerWidth <= 640) return; // CSS bottom sheet
+          const r = tip.getBoundingClientRect();
+          pop.style.left = '0px'; pop.style.top = '0px';
+          const pw = pop.offsetWidth, ph = pop.offsetHeight;
+          const x = Math.min(Math.max(12, r.left + r.width / 2 - pw / 2), innerWidth - pw - 12);
+          const below = r.bottom + 10;
+          const y = below + ph < innerHeight - 12 ? below : Math.max(12, r.top - ph - 10);
+          pop.style.left = `${x}px`; pop.style.top = `${y}px`;
+        };
+        const show = (tip: HTMLButtonElement, el: HTMLElement) => {
+          if (openTip && openTip !== tip) openTip.setAttribute('aria-expanded', 'false');
+          openTip = tip;
+          tip.setAttribute('aria-expanded', 'true');
+          pop.innerHTML = '';
+          const title = document.createElement('span');
+          title.className = 'info-pop-title';
+          title.textContent = nameFor(el);
+          pop.append(title, document.createTextNode(el.dataset.info ?? ''));
+          pop.hidden = false;
+          place(tip);
+        };
+        const hide = () => {
+          pop.hidden = true; pinned = false;
+          openTip?.setAttribute('aria-expanded', 'false');
+          openTip = null;
+        };
+        const attach = (el: HTMLElement) => {
+          // Maker has its own ⓘ system inside .maker-wrap (build22
+          // maker commit) — never double up dots there.
+          if (el.closest('.maker-wrap') || location.pathname.startsWith('/maker')) return;
+          if (el.dataset.infoDone) return;
+          el.dataset.infoDone = '1';
+          const tip = document.createElement('button');
+          tip.type = 'button';
+          tip.className = 'info-tip';
+          tip.textContent = 'ⓘ';
+          tip.setAttribute('aria-label', `What does “${nameFor(el)}” do?`);
+          tip.setAttribute('aria-expanded', 'false');
+          el.after(tip);
+          tip.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !pinned) show(tip, el); });
+          tip.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pinned) hide(); });
+          tip.addEventListener('focus', () => { if (!pinned && !suppressFocusShow) show(tip, el); suppressFocusShow = false; });
+          tip.addEventListener('blur', () => { if (!pinned) hide(); });
+          tip.addEventListener('click', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            if (pinned && openTip === tip) hide();
+            else { show(tip, el); pinned = true; }
+          });
+        };
+        const scan = (root: ParentNode) => {
+          if (root instanceof HTMLElement && root.closest('.maker-wrap')) return;
+          root.querySelectorAll<HTMLElement>('[data-info]').forEach(attach);
+          if (!location.pathname.startsWith('/maker')) {
+            root.querySelectorAll<HTMLElement>(
+              'input[type="range"],input[type="checkbox"],input[type="radio"],select',
+            ).forEach((el) => {
+              if (el.dataset.info) return;
+              const name = nameFor(el);
+              el.dataset.infoAuto = '1';
+              el.dataset.info =
+                el.tagName === 'SELECT'
+                  ? `Chooses ${name}. Pick an option and watch the bench update — nothing is permanent, you can always switch back.`
+                  : el.getAttribute('type') === 'checkbox'
+                    ? `Turns ${name} on or off. Toggle it and compare the picture and readouts before and after.`
+                    : `Sets ${name}. Drag slowly and watch the picture and the numbers: the direction things move is the lesson. There is no wrong position.`;
+              attach(el);
+            });
+          }
+        };
+        scan(document);
+        new MutationObserver((muts) => {
+          muts.forEach((m) => m.addedNodes.forEach((n) => {
+            if (n instanceof HTMLElement && !n.classList.contains('info-tip')) scan(n);
+          }));
+        }).observe(document.body, { childList: true, subtree: true });
+        document.addEventListener('pointerdown', (e) => {
+          if (pinned && !(e.target as HTMLElement).closest('#info-pop,.info-tip')) hide();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && openTip) { const t = openTip; hide(); suppressFocusShow = true; t.focus(); }
+        });
+        addEventListener('resize', () => { if (openTip && !pop.hidden) place(openTip); });
+      })();
+    </script>
+
     <!-- AI assistant: Chrome built-in AI + deep-link prompt copy.
          No local-model download in this build. No API keys. -->
-    <button id="ai-toggle" type="button" aria-expanded="false" aria-controls="ai-panel">✦ Ask AI</button>
+    <button id="ai-toggle" type="button" aria-expanded="false" aria-controls="ai-panel" data-info="Opens the build-with-AI helper. It can explain what you are looking at or draft code for the benches. No API key; on-device where your browser supports it, otherwise copy-paste links to your own AI account.">✦ Ask AI</button>
     <section id="ai-panel" hidden aria-label="AI assistant">
       <div class="ai-head">
         <b>✦ Build with AI</b>
         <span class="ai-sub">free · no key · on-device where possible</span>
-        <button id="ai-close" type="button" aria-label="Close AI assistant">✕</button>
+        <button id="ai-close" data-info="Closes the AI helper panel. Nothing you typed is sent anywhere by closing." type="button" aria-label="Close AI assistant">✕</button>
       </div>
       <label class="ai-field">What do you want to build?
         <textarea id="ai-ask" rows="3" placeholder="e.g. traffic light on pins 10-12, UART echo, LED counter with PWM…"></textarea>
       </label>
       <label class="ai-field">Target
-        <select id="ai-target">
+        <select id="ai-target" data-info="Chooses where the AI output should land: a Maker sketch, Lab HDL, a circuit, PCB actions, or a plain explanation. Pick the bench you are working in so the code comes out in the right language.">
           <option value="arduino">Arduino sketch (Maker)</option>
           <option value="verilog">Verilog / SystemVerilog (Lab)</option>
           <option value="vhdl">VHDL (translated-example limits)</option>
@@ -214,11 +332,11 @@ const jsonLd = {
       </label>
       <div id="ai-chat-block" hidden>
       <div class="ai-actions">
-        <button id="ai-generate" type="button" class="chip-btn ai-primary">Generate</button>
-        <button id="ai-copy-prompt" type="button" class="chip-btn">Copy prompt</button>
+        <button id="ai-generate" data-info="Asks the on-device AI to generate the code or explanation. It runs in your browser; review the output before inserting it into a bench." type="button" class="chip-btn ai-primary">Generate</button>
+        <button id="ai-copy-prompt" data-info="Copies a ready-made prompt so you can paste it into your own AI account instead." type="button" class="chip-btn">Copy prompt</button>
       </div>
       </div>
-      <button id="ai-enable" type="button" class="chip-btn ai-primary" hidden>Enable on-device AI (Chrome downloads its model)</button>
+      <button id="ai-enable" data-info="Enables Chrome’s built-in AI. Chrome downloads its model once; after that generation runs on-device with no API key." type="button" class="chip-btn ai-primary" hidden>Enable on-device AI (Chrome downloads its model)</button>
       <progress id="ai-enable-progress" max="100" value="0" hidden></progress>
       <p class="ai-note"><b>Open in your own AI account</b> — separate from the in-page chat above. Prompt prefills where supported, always copied as fallback; review before sending:
         <a class="ai-deep-link" data-provider="Claude" href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a> ·
@@ -234,7 +352,7 @@ const jsonLd = {
       <details class="ai-details">
         <summary>Paste a reply back</summary>
         <textarea id="ai-paste" rows="4" aria-label="Paste the AI reply back" placeholder="Paste the AI reply (code block or circuit JSON)…"></textarea>
-        <button id="ai-paste-import" type="button" class="chip-btn">Import pasted code</button>
+        <button id="ai-paste-import" data-info="Imports code you pasted from an AI reply into the matching bench, after showing you what was found." type="button" class="chip-btn">Import pasted code</button>
       </details>
       <p class="ai-note">Generated code runs only in the bench’s sandboxed engines, and only after you insert it and press Build/Run. Real-hardware writes always ask first.</p>
     </section>
