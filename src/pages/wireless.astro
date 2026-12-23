@@ -376,7 +376,7 @@ const antennaKinds = Object.values(ANTENNAS);
       ctx.strokeStyle = 'rgba(45,212,191,.25)'; ctx.lineWidth = 2;
       ctx.strokeRect(14, 14, W - 28, H - 28);
       ctx.fillStyle = 'rgba(207,234,240,.55)'; ctx.font = '12px ui-monospace, monospace';
-      ctx.fillText('ANT1 · keep-out: no copper / no ground under antenna', 24, 38);
+      ctx.fillText('ANT1 · keep-out: no ground under antenna', 24, 38);
       // Ground pour region (left 55%).
       ctx.fillStyle = 'rgba(20,83,45,.55)'; ctx.fillRect(14, 48, W * 0.52, H - 76);
       ctx.strokeStyle = 'rgba(94,234,212,.18)';
@@ -434,7 +434,7 @@ const antennaKinds = Object.values(ANTENNAS);
       ctx.beginPath(); ctx.moveTo(x0, H - 52); ctx.lineTo(x0 + lenPx, H - 52); ctx.stroke();
       ctx.fillStyle = '#5eead4';
       ctx.fillText(`${p.lengthMm.toFixed(1)} mm`, x0 + lenPx / 2 - 24, H - 60);
-      ctx.fillText(`λ = ${wavelengthMm(antFreq).toFixed(1)} mm @ ${fmtFreq(antFreq)}`, W - 210, 38);
+      ctx.fillText(`λ = ${wavelengthMm(antFreq).toFixed(1)} mm @ ${fmtFreq(antFreq)}`, W - 196, H - 60);
     }
 
     function drawS11() {
