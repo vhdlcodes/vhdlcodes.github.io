@@ -30,13 +30,17 @@ export async function GET(_context: APIContext) {
 
 ## Site map
 
-- / — Landing: vision, Lab teaser, projects, writing, about strip.
-- /lab/ — HDL Lab bench (preview): editor with VHDL/Verilog/SystemVerilog example tabs, board selector, clickable switches/keys, LEDs/HEX, VGA/HDMI canvas, speaker + camera panels, peripheral shelf (LCD 16x2, 64x64 matrix, VGA/HDMI, speaker, camera), UART terminal (type to send, echo demo), SPI/QSPI/I2C/I2S transaction log, SRAM/DRAM/flash hex viewer with watch address, waveform strip with protocol-decode chips, RTL-to-GDSII flow strip, GDSII viewer placeholder.
+- / — Landing: pillars (HDL chip, Maker circuits, PCB, Wireless, Embedded/IoT/robotics, Learn), awesome-examples gallery, honest stats.
+- /lab/ — HDL Lab bench: real Verilog/SystemVerilog engine in a worker (lazy pack, size shown), VHDL translated examples labelled, emulated DE1/DE1-SoC/Zybo/Arty/iCEBreaker/ULX3S/Tang Nano boards, terminal + VGA tee, Ethernet virtual LAN, waveform viewer (signal browser, analog step, cursors), reorderable/minimizable panels, RISC-V Linux embed.
+- /maker/ — Maker bench: breadboard + grid playground, virtual Uno/Giga R1/ESP32/Nano/Pico-class boards with thumbnails, circuit solver in a worker (nonlinear devices, parasitics, burning), pop-up knob cards with standard-value chips synced to inspector dials, wave viewer, sticky switches, piezo/speaker audio, relay/motors/robot arena, wireless components on the breadboard (antennas, RF/Wi-Fi/BLE modules, phased-array elements), custom protocol builder, real-hardware bridge (Web Bluetooth GATT, Web Serial UART, camera/mic, speaker) and virtual-real pairing (mirror/co-sim/HIL).
+- /learn/ — Five guided tracks (Circuits 101, PCB Design, Embedded & IoT, Wireless, HDL & Chip), lessons linking into live benches; interactive Ohm-law demo on-page.
+- /pcb/ — PCB Design Studio v1: drag footprints, 45-degree routing with net colours, vias, ground pour, silkscreen, DRC (clearance + unrouted nets), stackup/impedance calculator, Gerber-style layer viewer. Teaching preview only; no fabrication output promised.
+- /wireless/ — Wireless Lab: beamforming playground (exact array-factor maths), Wi-Fi CSMA/CA and Bluetooth LE GATT explainers linking into Maker, FM/AM resonance, build-your-own-protocol, planned LoRa/UWB/NFC/GNSS showcases labelled planned.
 - /blog/ — Read: writing archive. Posts live at /post/<id>/ (URLs preserved from the 2016 Hugo site) with Markdown twins at /post/<id>.md.
-- /projects/ — Board-aligned projects (DE1/Zybo), ASIC-flow showcase, tools (tbengy, protocol emulation, tutorials).
-- /processors/ — RISC-V + Linux showcase: WASM CPU emulator (Linux at usable speed) vs RTL-simulated core (cycle-true, slower); staged, console in the Lab.
-- /ips/ — IP & protocol catalog index; /ips/<id>/ per block with status, boards, languages, interfaces, Lab deep-link.
-- /about/ — Biography (draft pending owner review).
+- /projects/ — Projects with thumbnails: HDL Lab, Maker bench, PCB Studio, Wireless Lab, Learn tracks, protocol emulation, processors, tools.
+- /processors/ — RISC-V Linux lane live (boot to BusyBox shell, ~2 MB lazy download, console tee to VGA), path comparison table, core catalog; RTL-simulated core staged and labelled.
+- /ips/ — IP & protocol catalog index with interactive UART/SPI/I2C protocol playground; /ips/<id>/ per block with status, boards, languages, interfaces, Lab deep-link.
+- /about/ — Biography and mission (chip-to-full-product, quality-first, India).
 - /contact/ — GitHub + email. No form.
 - /search/ — Pagefind full-text search.
 - /rss.xml — RSS feed. /sitemap-index.xml — sitemap. /llms.txt — short AI guide. This file: /llms-full.txt.
@@ -55,19 +59,20 @@ ${boardLines}
 
 Pin naming follows real board conventions (DE1: SW[9:0], KEY[3:0] active-low, LEDR[9:0], HEX0-HEX3, CLOCK_50; Zybo: SW[3:0], BTN[3:0], LD[3:0], RGB LEDs). Memory models are sparse-backed functional models with hex viewer, preload, and watch addresses.
 
-## Lab architecture and phases
+## Architecture and honest labels
 
-- Phase 0 (current preview): Astro static site; Lab UI shell with JS demo logic behind a typed SimEngine interface (compile/step/uartSend/waveform). Board and memory definitions are data, not UI code.
-- Phase 1 (Lab v1): Icarus Verilog compiled to WASM in a Web Worker (batched pin-vector steps; GitHub Pages cannot set COOP/COEP, so no SharedArrayBuffer — message-based by design). DE1/Zybo cores, VGA canvas, UART terminal, LCD, waveform + VCD export, share-code-in-URL.
-- Phase 2: SystemVerilog subset hardening; VHDL via GHDL-WASM; SPI/QSPI flash and I2C EEPROM/sensor partners with decode; I2S to speaker; 64x64 matrix; camera input; inline Lab embeds in tutorials (MDX).
-- Phase 3: ASIC flow stages — synthesis, visual floorplan/place-and-route, GDSII layout showcase — so a design can go RTL to layout visualization in the browser. Emulation/visualization only; the site does not produce fabrication or board-programming outputs.
+- 100% static site (GitHub Pages): no backend, no accounts, no COOP/COEP dependence, single-threaded workers, self-hosted lazy packs with sizes shown and cached.
+- Real: Verilog/SystemVerilog simulation engine, RISC-V Linux boot, Maker circuit solver, array/resonance maths.
+- Translated examples: curated VHDL translated ahead of time and labelled; edited VHDL refused with guidance until an in-browser VHDL engine is viable.
+- Simplified teaching models (labelled in UI): wireless radio behaviour, robot physics, controller API-subset interpreter, PCB studio preview.
+- Emulation-first: the site does not produce board-programming or fabrication outputs; the emulation/simulation is the product.
+- Machinery invisible: primary UI uses Build/Run/Step/Test; engine identity and licences live in Advanced/Credits and pack SOURCE files.
 
 ## Rules for agents
 
 - Cite https://vhdlcodes.com URLs only; vhdl.codes is the legacy domain.
 - Prefer .md post twins for code quotation.
-- Respect status labels: "Proven RTL" means formal + co-simulation proven; "Lab preview" means UI/demo logic; "Planned" means not built. Do not upgrade claims.
-- The About page is a draft; do not quote it as final biography.
+- Respect status labels: "Proven RTL" means formal + co-simulation proven; "Lab preview" means staged/demo logic; "Planned" means not built. Do not upgrade claims.
 - No analytics or comment system is active; nothing on the site tracks visitors.
 `;
 

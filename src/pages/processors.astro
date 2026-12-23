@@ -55,6 +55,36 @@ import RiscvLinux from '../components/RiscvLinux.astro';
       </div>
     </section>
 
+
+    <section class="block reveal" style="padding-top:44px">
+      <div class="sec-head">
+        <span class="no">02</span><h2 style="font-size:32px">Compare the paths</h2>
+        <p>Same bench, different truth. Pick by what you want to learn.</p>
+      </div>
+      <div style="overflow-x:auto">
+      <table class="cmp-table">
+        <thead><tr><th></th><th>Emulator path</th><th>RTL-simulated core</th><th>Virtual MCU (Maker)</th></tr></thead>
+        <tbody>
+          <tr><th>What runs</th><td>RISC-V Linux + BusyBox shell</td><td>The core design itself, cycle by cycle</td><td>Arduino-API sketches on Uno/Giga/ESP32-class boards</td></tr>
+          <tr><th>Speed class</th><td>Interactive (boot ~2 s)</td><td>Showcase — deliberately slow, fully visible</td><td>Real-time circuit + sketch co-simulation</td></tr>
+          <tr><th>You see</th><td>Console, filesystem, programs</td><td>Pipeline, buses, waveform decode</td><td>Pins, currents, burning parts, radio</td></tr>
+          <tr><th>Status</th><td>● Live below</td><td>◐ Staged, labelled</td><td>● Live in Maker</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));margin-top:22px">
+        <article class="card"><span class="tag">Core · live</span><h3 style="font-size:20px">RISC-V RV64 Linux</h3><p>64-bit RISC-V, kernel + BusyBox rootfs streamed in lazy blocks (~2 MB download shown before boot), console teed to VGA.</p><div class="meta"><span>BOOT BELOW ↓</span></div></article>
+        <article class="card"><span class="tag">Core · staged</span><h3 style="font-size:20px">RTL core on emulated board</h3><p>The same ISA as synthesizable RTL on Arty/Zybo-class boards in the Lab — waveform-visible, honestly slow.</p><div class="meta"><a href="/lab/">OPEN LAB →</a></div></article>
+        <article class="card"><span class="tag">MCU · live</span><h3 style="font-size:20px">Uno / Giga / ESP32-class</h3><p>Virtual controllers wired into a real circuit solver, Wi-Fi/BLE models, and pairing with your physical board.</p><div class="meta"><a href="/maker/">OPEN MAKER →</a></div></article>
+      </div>
+      <style>
+        .cmp-table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px}
+        .cmp-table th,.cmp-table td{padding:12px 14px;border:1px solid rgba(148,197,216,.2);text-align:left;vertical-align:top}
+        .cmp-table thead th{color:#5eead4;font-family:ui-monospace,monospace}
+        .cmp-table tbody th{color:var(--bright)}
+        .card .meta a{color:#2dd4bf;text-decoration:none}
+      </style>
+    </section>
     <section class="block reveal" id="boot" style="padding-top:36px">
       <div class="sec-head">
         <span class="no">02</span><h2 style="font-size:32px">Boot Linux — for real, in this tab</h2>

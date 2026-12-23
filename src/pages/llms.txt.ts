@@ -13,17 +13,21 @@ export async function GET(_context: APIContext) {
 
   const body = `# vhdlcodes
 
-> vhdlcodes.com is Prasad Pandit's hardware site: HDL tutorials, an in-browser HDL emulation lab (Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, Gowin boards — emulation-first, no physical board required), a catalog of IP/protocol modules, and an RTL-to-GDSII ASIC showcase. The intent: a visitor (human or AI agent) can design a chip end-to-end in the browser — write RTL, simulate it, synthesize it, place and route it, and view the GDSII layout.
+> vhdlcodes.com is Prasad Pandit's hardware site: HDL tutorials, an in-browser HDL emulation lab (Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, Gowin boards — emulation-first, no physical board required), a Maker circuit bench, PCB studio, wireless lab, guided Learn tracks, a catalog of IP/protocol modules, and an RTL-to-GDSII ASIC showcase. The intent: a visitor (human or AI agent) can learn and build from transistor to chip in the browser. 100% static hosting; every engine runs client-side; honest labels distinguish real engines, translated examples, and simplified teaching models.
 
 ## Start here
 
 - [Home](https://vhdlcodes.com/): landing page and vision — RTL to GDSII in the browser.
-- [HDL Lab](https://vhdlcodes.com/lab/): interactive bench. Emulated DE1/DE1-SoC/Zybo/Arty A7/iCEBreaker/ULX3S/Tang Nano boards, SRAM/DRAM/flash memory viewer, VGA/HDMI canvas, 16x2 LCD, 64x64 LED matrix, UART terminal, SPI/QSPI/I2C/I2S protocol log, waveform viewer with protocol decode. Current build is a preview bench with demo logic; a WASM simulation engine (Icarus Verilog first, GHDL for VHDL) is the next phase.
+- [HDL Lab](https://vhdlcodes.com/lab/): interactive bench. Verilog/SystemVerilog compiles and simulates for real in the browser on emulated DE1/DE1-SoC/Zybo/Arty/iCEBreaker/ULX3S/Tang Nano boards; VHDL curated examples are translated ahead of time and labelled (edited VHDL is refused honestly, never faked). Terminal + VGA tee, Ethernet virtual LAN, Surfer-class waveform, reorderable panels, RISC-V Linux embed.
+- [Maker](https://vhdlcodes.com/maker/): breadboard + grid circuit playground, virtual Uno/Giga/ESP32-class boards, animated circuit solver with parasitics/burning, pop-up value knobs with standard-value chips, wireless on the breadboard (FM/AM, Wi-Fi, BLE, beamforming), robots, real-hardware bridge (Web Bluetooth/Serial/camera) and virtual-real pairing.
+- [Learn](https://vhdlcodes.com/learn/): five guided tracks (Circuits, PCB, Embedded/IoT, Wireless, HDL), every lesson a runnable simulation.
+- [PCB Studio](https://vhdlcodes.com/pcb/): interactive layout teaching — footprints, 45-degree routing, ground pour, vias, DRC, stackup impedance, Gerber-style layer viewer. No fabrication promise.
+- [Wireless](https://vhdlcodes.com/wireless/): beamforming playground (exact array maths), Wi-Fi/Bluetooth explainers, FM/AM, build-your-own-protocol.
 - [Read](https://vhdlcodes.com/blog/): tutorials and writing archive (2016–present). Every post is also available as clean Markdown at the same URL with a .md suffix, e.g. https://vhdlcodes.com/post/clockdivider.md
 - [Projects](https://vhdlcodes.com/projects/): board-aligned projects (DE1/Zybo), ASIC-flow showcase, and tools.
 - [IPs & Protocols](https://vhdlcodes.com/ips/): catalog of reusable blocks, each with a page and a Lab deep-link.
 - [Processors](https://vhdlcodes.com/processors/): RISC-V + Linux in the browser — WASM emulator path (usable speed) vs RTL-simulated core (cycle showcase), labelled honestly.
-- [About](https://vhdlcodes.com/about/): who Prasad is. Draft wording pending his review.
+- [About](https://vhdlcodes.com/about/): who Prasad is, and the chip-to-product quality-first mission.
 - [Search](https://vhdlcodes.com/search/): full-text search (Pagefind).
 - [RSS](https://vhdlcodes.com/rss.xml): writing feed.
 - [Full AI guide](https://vhdlcodes.com/llms-full.txt): complete site map, catalog, and Lab capability notes in one file.
