@@ -11,7 +11,8 @@
 export const C_MM_PER_MHZ = 299_792.458; // c in mm·MHz (λ[mm] = c / f[MHz])
 
 export type AntennaKind =
-  | 'trace' | 'patch' | 'dipole' | 'monopole' | 'loop' | 'ifa' | 'pifa';
+  | 'trace' | 'patch' | 'dipole' | 'monopole' | 'loop' | 'ifa' | 'pifa'
+  | 'cloverleaf' | 'dish' | 'sharkfin';
 
 export interface AntennaSpec {
   kind: AntennaKind;
@@ -67,6 +68,21 @@ export const ANTENNAS: Record<AntennaKind, AntennaSpec> = {
     gainDbi: 3.0, efficiency: 0.78, bandwidthPct: 9, substrateBound: true,
     note: 'IFA with a plate instead of a wire: wider bandwidth, phone-antenna heritage.',
   },
+  cloverleaf: {
+    kind: 'cloverleaf', label: 'Cloverleaf (circular pol.)', fraction: 1.0, feedOhms: 50,
+    gainDbi: 1.2, efficiency: 0.85, bandwidthPct: 12, substrateBound: false,
+    note: 'Three/four lobes bent to radiate circular polarization — drone FPV favourite because banking the quad does not fade the link.',
+  },
+  dish: {
+    kind: 'dish', label: 'Parabolic dish', fraction: 0.5, feedOhms: 50,
+    gainDbi: 24, efficiency: 0.6, bandwidthPct: 20, substrateBound: false,
+    note: 'A reflector focuses the wave like a torch mirror: gain grows with (diameter/wavelength)^2. The feed at the focal point is small; the dish does the work.',
+  },
+  sharkfin: {
+    kind: 'sharkfin', label: 'Shark-fin (car)', fraction: 0.25, feedOhms: 50,
+    gainDbi: 2.5, efficiency: 0.7, bandwidthPct: 14, substrateBound: true,
+    note: 'Several antennas (FM, GPS, cellular, Wi-Fi) folded into one fin on the car roof, using the metal roof as ground plane.',
+  },
 };
 
 export interface Band {
@@ -120,6 +136,27 @@ export function resonantFreqMHz(kind: AntennaKind, lengthMm: number, er = 4.4): 
   return C_MM_PER_MHZ / lambda;
 }
 
+export interface ParasiticParams {
+  /** Yagi director elements in front of the driven element, 0..5. */
+  directors: number;
+  /** Director spacing in wavelengths (optimum ~0.15-0.25). */
+  directorSpacingLambda: number;
+  /** Reflector element behind the driven element. */
+  reflector: boolean;
+  reflectorSpacingLambda: number;
+  /** Parasitic patch stacked above (dual-band / wider BW trick). */
+  parasiticPatch: boolean;
+}
+
+export interface FilterParams {
+  /** Trap/notch filter tuned to notchFreqMHz. */
+  notchOn: boolean;
+  notchFreqMHz: number;
+  /** Low-pass harmonic filter, cutoff harmonicCutoffMHz. */
+  harmonicOn: boolean;
+  harmonicCutoffMHz: number;
+}
+
 export interface AntennaParams {
   kind: AntennaKind;
   lengthMm: number;
@@ -130,6 +167,14 @@ export interface AntennaParams {
   matchLnH: number;
   /** Series matching capacitor, pF (0 = none / short). */
   matchCpF: number;
+  /** PCB substrate thickness, mm (default 1.6). */
+  substrateThicknessMm?: number;
+  /** Ground-plane size (longest edge), mm (default 60). */
+  groundPlaneMm?: number;
+  /** Keepout clearance around the antenna, mm (default 6). */
+  keepoutMm?: number;
+  parasitics?: ParasiticParams;
+  filters?: FilterParams;
 }
 
 export interface AntennaResult {
@@ -146,6 +191,14 @@ export interface AntennaResult {
   efficiencyPct: number;
   bandwidthMHz: number;
   verdict: string;
+  /** Forward gain added by parasitic elements, dB. */
+  parasiticGainDb: number;
+  /** Front-to-back ratio estimate, dB. */
+  frontToBackDb: number;
+  /** Harmonic suppression at 2x carrier from the harmonic filter, dB. */
+  harmonicSuppressionDb: number;
+  /** Notch depth at the trap frequency, dB (0 when off). */
+  notchDepthDb: number;
 }
 
 /**
@@ -155,11 +208,26 @@ export interface AntennaResult {
  */
 export function antennaResponse(p: AntennaParams): AntennaResult {
   const spec = ANTENNAS[p.kind];
-  const fRes = resonantFreqMHz(p.kind, p.lengthMm, p.er);
+  // Substrate/ground/keepout teaching adjustments (neutral at defaults:
+  // 1.6 mm, 60 mm ground, 6 mm keepout).
+  const thickness = p.substrateThicknessMm ?? 1.6;
+  const groundMm = p.groundPlaneMm ?? 60;
+  const keepoutMm = p.keepoutMm ?? 6;
+  const lambdaMm = wavelengthMm(p.freqMHz);
+  // Thicker substrate: fields fringe more into air -> er_eff drops ->
+  // resonance rises slightly; bandwidth widens. Thinner: opposite.
+  const thicknessShift = spec.substrateBound ? (thickness - 1.6) * 0.012 : 0;
+  // Copper/ground inside the keepout capacitively loads the antenna:
+  // resonance pulled down, efficiency eaten.
+  const keepoutShortfall = Math.max(0, 6 - keepoutMm);
+  const keepoutShift = spec.substrateBound ? -keepoutShortfall * 0.011 : 0;
+  const fRes = resonantFreqMHz(p.kind, p.lengthMm, p.er) * (1 + thicknessShift + keepoutShift);
   const ratio = p.freqMHz / fRes;
   // Wider trace/plate -> lower Q -> wider bandwidth (teaching scaling).
   const widthFactor = Math.min(2.2, Math.max(0.55, 0.7 + p.widthMm / 6));
-  const bwPct = spec.bandwidthPct * widthFactor;
+  const parasitic = parasiticModel(p.parasitics);
+  const bwPct = spec.bandwidthPct * widthFactor *
+    (spec.substrateBound ? 0.65 + thickness / 1.6 * 0.35 : 1) * parasitic.bandwidthFactor;
   const q = 100 / Math.max(1, bwPct);
   const zinR = spec.feedOhms * (0.75 + 0.25 * Math.exp(-Math.pow((ratio - 1) * 3, 2)));
   let zinX = spec.feedOhms * q * (ratio - 1 / ratio) * 0.5;
@@ -172,7 +240,14 @@ export function antennaResponse(p: AntennaParams): AntennaResult {
   const s11Db = 20 * Math.log10(Math.max(gamma, 1e-4));
   const vswr = gamma >= 0.999 ? 99 : (1 + gamma) / (1 - gamma);
   const mismatchEff = 1 - gamma * gamma;
-  const eff = spec.efficiency * Math.min(1, widthFactor);
+  // Ground plane is half the antenna for monopole/IFA/PIFA/trace:
+  // starve it (well under lambda/4) and efficiency collapses.
+  const needsGround = ['monopole', 'ifa', 'pifa', 'trace', 'sharkfin'].includes(p.kind);
+  const groundFactor = needsGround
+    ? Math.min(1, 0.45 + 0.55 * Math.min(1, groundMm / (lambdaMm / 2)))
+    : 1;
+  const keepoutFactor = 1 - Math.min(0.45, keepoutShortfall * 0.07);
+  const eff = spec.efficiency * Math.min(1, widthFactor) * groundFactor * keepoutFactor;
   const radiatedPct = mismatchEff * eff * 100;
   const detunePct = (ratio - 1) * 100;
   const verdict =
@@ -182,8 +257,13 @@ export function antennaResponse(p: AntennaParams): AntennaResult {
     : 'Poor match — most power reflects. The antenna is the wrong size for this band, or needs matching.';
   return {
     fResMHz: fRes, detunePct, zinR, zinX, gammaMag: gamma, s11Db, vswr,
-    radiatedPct, gainDbi: spec.gainDbi + 10 * Math.log10(Math.max(eff, 0.01)),
+    radiatedPct,
+    gainDbi: spec.gainDbi + 10 * Math.log10(Math.max(eff, 0.01)) + parasitic.gainDb,
     efficiencyPct: eff * 100, bandwidthMHz: (bwPct / 100) * fRes, verdict,
+    parasiticGainDb: parasitic.gainDb,
+    frontToBackDb: parasitic.frontToBackDb,
+    harmonicSuppressionDb: harmonicSuppressionDb(p.filters, p.freqMHz),
+    notchDepthDb: p.filters?.notchOn ? 22 : 0,
   };
 }
 
@@ -195,7 +275,13 @@ export function s11Curve(p: AntennaParams, points = 81): { freqMHz: number; s11D
   for (let i = 0; i < points; i++) {
     const f = lo + ((hi - lo) * i) / (points - 1);
     const r = antennaResponse({ ...p, freqMHz: f });
-    out.push({ freqMHz: f, s11Db: r.s11Db, vswr: r.vswr });
+    // Trap/notch filter: a dip carved at the tuned frequency.
+    let s11 = r.s11Db;
+    if (p.filters?.notchOn) {
+      const bw = p.filters.notchFreqMHz * 0.02;
+      s11 -= 22 * Math.exp(-Math.pow((f - p.filters.notchFreqMHz) / bw, 2));
+    }
+    out.push({ freqMHz: f, s11Db: s11, vswr: r.vswr });
   }
   return out;
 }
@@ -211,6 +297,9 @@ export function patternAmplitude(kind: AntennaKind, deg: number): number {
     case 'pifa': return 0.45 + 0.55 * Math.max(0, Math.cos(th));
     case 'ifa': return 0.6 + 0.4 * Math.abs(Math.cos(th));
     case 'trace': return 0.55 + 0.45 * Math.abs(Math.cos(th));
+    case 'cloverleaf': return 0.72 + 0.28 * Math.cos(th); // near-omni, CP
+    case 'dish': return Math.pow(Math.max(0, Math.cos(th)), 14); // narrow pencil beam
+    case 'sharkfin': return 0.5 + 0.5 * Math.max(0, Math.cos(th));
   }
 }
 
@@ -561,3 +650,178 @@ export function fdmModel(channels: FdmChannel[], selectedId: string): FdmResult 
     ber: modulationBer('qpsk', snrDb), isolationDb, verdict, perChannel,
   };
 }
+
+/* ---------------- Parasitics, filters, polarization, presets ----------------
+ * Parasitic elements are not wired to anything: the driven element's
+ * near field induces currents in them, and their re-radiation adds in
+ * phase forward (directors) or cancels backward (reflector). That is
+ * the whole Yagi trick. Spacing near 0.15-0.25 lambda is the sweet
+ * spot; too close/far and the phasing is wrong. Simplified model,
+ * right directions and magnitudes.
+ */
+
+export interface ParasiticResult {
+  gainDb: number;
+  frontToBackDb: number;
+  bandwidthFactor: number;
+}
+
+export function parasiticModel(p?: ParasiticParams): ParasiticResult {
+  if (!p) return { gainDb: 0, frontToBackDb: 0, bandwidthFactor: 1 };
+  const spacingQuality = (spacing: number, optimum: number) =>
+    Math.exp(-Math.pow((spacing - optimum) / 0.14, 2));
+  let gainDb = 0;
+  let frontToBackDb = 0;
+  let bandwidthFactor = 1;
+  if (p.reflector) {
+    const q = spacingQuality(p.reflectorSpacingLambda, 0.2);
+    gainDb += 2.4 * q;
+    frontToBackDb += 11 * q + 2;
+  }
+  for (let i = 0; i < Math.min(5, p.directors); i++) {
+    const q = spacingQuality(p.directorSpacingLambda, 0.2);
+    gainDb += (1.7 / (1 + i * 0.45)) * q; // diminishing returns per director
+    frontToBackDb += 2.2 * q;
+    bandwidthFactor *= 0.94; // Yagis trade bandwidth for gain
+  }
+  if (p.parasiticPatch) {
+    gainDb += 0.8;
+    bandwidthFactor *= 1.55; // stacked patch: classic bandwidth widener
+  }
+  return { gainDb, frontToBackDb, bandwidthFactor };
+}
+
+/** Pattern amplitude including parasitic forward shaping. */
+export function patternWithParasitics(kind: AntennaKind, deg: number, p?: ParasiticParams): number {
+  const base = patternAmplitude(kind, deg);
+  const par = parasiticModel(p);
+  if (par.gainDb <= 0) return base;
+  const th = (deg * Math.PI) / 180;
+  const forward = Math.max(0, Math.cos(th));
+  const backward = Math.max(0, -Math.cos(th));
+  const shaped = base * (0.55 + 0.75 * Math.pow(forward, 1.5)) *
+    (1 - Math.min(0.85, par.frontToBackDb / 26) * backward);
+  return Math.min(1, shaped);
+}
+
+/** Low-pass harmonic filter suppression at 2x carrier, dB (teaching). */
+export function harmonicSuppressionDb(f: FilterParams | undefined, freqMHz: number): number {
+  if (!f?.harmonicOn) return 0;
+  const ratio = (2 * freqMHz) / Math.max(1, f.harmonicCutoffMHz);
+  return ratio <= 1 ? 1 : Math.min(55, 8 + 38 * Math.log10(ratio));
+}
+
+export type Polarization = 'linear' | 'circular';
+
+/**
+ * Polarization mismatch loss, dB. Linear-to-linear follows cos^2
+ * (cross-polarized = deep null); linear-to-circular is always 3 dB
+ * whatever the rotation — exactly why drone FPV uses circular.
+ */
+export function polarizationLossDb(tx: Polarization, rx: Polarization, angleDeg: number): number {
+  if (tx === 'circular' && rx === 'circular') return angleDeg > 90 ? 22 : 0.4;
+  if (tx !== rx) return 3;
+  const c = Math.abs(Math.cos((angleDeg * Math.PI) / 180));
+  return Math.min(32, -20 * Math.log10(Math.max(c, 0.025)));
+}
+
+/** Parabolic dish gain, dBi: eta * (pi D / lambda)^2. */
+export function dishGainDbi(diameterM: number, freqMHz: number, efficiency = 0.6): number {
+  const lambdaM = wavelengthMm(freqMHz) / 1000;
+  return 10 * Math.log10(efficiency * Math.pow((Math.PI * diameterM) / lambdaM, 2));
+}
+
+/** MIMO array gain, dB (coherent combining teaching value). */
+export function mimoGainDb(streams: number): number {
+  return 10 * Math.log10(Math.max(1, streams));
+}
+
+export interface AntennaPreset {
+  id: string;
+  label: string;
+  application: string;
+  kind: AntennaKind;
+  freqMHz: number;
+  widthMm: number;
+  er: number;
+  substrateThicknessMm: number;
+  groundPlaneMm: number;
+  keepoutMm: number;
+  polarization: Polarization;
+  parasitics: ParasiticParams;
+  teach: string;
+  /** Extra application readout key. */
+  extra: 'mimo' | 'dish' | 'yagi' | 'polarization' | 'none';
+}
+
+const NO_PARASITICS: ParasiticParams = {
+  directors: 0, directorSpacingLambda: 0.2,
+  reflector: false, reflectorSpacingLambda: 0.2, parasiticPatch: false,
+};
+
+export const ANTENNA_PRESETS: AntennaPreset[] = [
+  {
+    id: 'wifi-router', label: 'Wi-Fi router dipole sticks', application: 'Home router, dual-band 2.4/5 GHz, MIMO',
+    kind: 'dipole', freqMHz: 2440, widthMm: 3, er: 1, substrateThicknessMm: 1.6,
+    groundPlaneMm: 60, keepoutMm: 6, polarization: 'linear', parasitics: { ...NO_PARASITICS },
+    teach: 'The sticks on a router are half-wave dipoles in plastic sleeves. Dual-band ones hide two resonant lengths in one stick. Multiple sticks = MIMO: separate spatial streams, not just louder signal. Orientation matters — a dipole has nulls off its ends, so sticks at mixed angles cover a house better.',
+    extra: 'mimo',
+  },
+  {
+    id: 'drone-fpv', label: 'Drone FPV cloverleaf 5.8 GHz', application: 'FPV video, circular polarization',
+    kind: 'cloverleaf', freqMHz: 5800, widthMm: 1.2, er: 1, substrateThicknessMm: 1.6,
+    groundPlaneMm: 40, keepoutMm: 6, polarization: 'circular', parasitics: { ...NO_PARASITICS },
+    teach: 'A cloverleaf radiates circular polarization: as the quad banks and yaws, a linear receiver would fade through cross-polarization nulls, but circular-to-circular keeps the link. Drag the polarization angle and compare linear vs circular loss.',
+    extra: 'polarization',
+  },
+  {
+    id: 'drone-gps', label: 'Drone GPS patch', application: 'GPS L1 ceramic patch',
+    kind: 'patch', freqMHz: 1575.42, widthMm: 13, er: 9.8, substrateThicknessMm: 4,
+    groundPlaneMm: 40, keepoutMm: 6, polarization: 'circular', parasitics: { ...NO_PARASITICS },
+    teach: 'GPS signals arrive below the noise floor and right-hand circularly polarized. A ceramic patch (er ~10) shrinks the 1575 MHz patch to ~13 mm and points its beam at the sky; the ground plane underneath rejects reflections from below.',
+    extra: 'polarization',
+  },
+  {
+    id: 'phone-ifa', label: 'Phone internal IFA/PIFA', application: 'Phone cellular/Wi-Fi, board edge',
+    kind: 'pifa', freqMHz: 2440, widthMm: 8, er: 4.4, substrateThicknessMm: 0.8,
+    groundPlaneMm: 90, keepoutMm: 4, polarization: 'linear', parasitics: { ...NO_PARASITICS },
+    teach: 'Inside a phone there is no room for a stick: a PIFA uses the whole PCB ground as half the antenna. Shrink the ground-plane dial or invade the keepout and watch efficiency fall — that is why phone antennas live at board corners with copper-free zones.',
+    extra: 'none',
+  },
+  {
+    id: 'lora-whip', label: 'IoT / LoRa whip 868/915', application: 'LoRaWAN sensor node',
+    kind: 'monopole', freqMHz: 915, widthMm: 2, er: 1, substrateThicknessMm: 1.6,
+    groundPlaneMm: 50, keepoutMm: 6, polarization: 'linear', parasitics: { ...NO_PARASITICS },
+    teach: 'At 915 MHz a quarter-wave whip is ~78 mm — cheap, efficient, and the reason LoRa nodes look like little radios. The PCB ground is the other half; a tiny board starves it. Lower frequency = longer antenna but better wall penetration.',
+    extra: 'none',
+  },
+  {
+    id: 'car-sharkfin', label: 'Car shark-fin', application: 'FM + GPS + cellular + Wi-Fi in one fin',
+    kind: 'sharkfin', freqMHz: 1800, widthMm: 10, er: 3, substrateThicknessMm: 1.6,
+    groundPlaneMm: 220, keepoutMm: 6, polarization: 'linear', parasitics: { ...NO_PARASITICS },
+    teach: 'The fin packs several antennas over the car roof, which is a huge, excellent ground plane. Each service gets its own resonant element; filters (trap/harmonic) stop the cellular transmitter from deafening the GPS receiver centimetres away.',
+    extra: 'none',
+  },
+  {
+    id: 'satellite-dish', label: 'Satellite dish', application: 'Ku-band downlink, parabolic',
+    kind: 'dish', freqMHz: 11700, widthMm: 20, er: 1, substrateThicknessMm: 1.6,
+    groundPlaneMm: 60, keepoutMm: 6, polarization: 'linear', parasitics: { ...NO_PARASITICS },
+    teach: 'A dish is a mirror: gain grows with (diameter/wavelength)^2. Double the diameter, +6 dB. Drag the dish diameter dial — a 60 cm dish at 11.7 GHz is ~36 dBi, which is how a signal from 36,000 km stays usable. The beam is correspondingly narrow: pointing matters.',
+    extra: 'dish',
+  },
+  {
+    id: 'tv-yagi', label: 'TV Yagi', application: 'UHF rooftop, directors + reflector',
+    kind: 'dipole', freqMHz: 600, widthMm: 6, er: 1, substrateThicknessMm: 1.6,
+    groundPlaneMm: 60, keepoutMm: 6, polarization: 'linear',
+    parasitics: { directors: 4, directorSpacingLambda: 0.2, reflector: true, reflectorSpacingLambda: 0.2, parasiticPatch: false },
+    teach: 'The rooftop classic: one driven dipole, a reflector behind, directors in front — none of them wired. Induced currents re-radiate in phase forward, so gain and front-to-back climb with each director while bandwidth narrows. Add/remove directors and feel the trade.',
+    extra: 'yagi',
+  },
+  {
+    id: 'telemetry-dipole', label: 'Drone telemetry dipole 433/915', application: 'Long-range control/telemetry link',
+    kind: 'dipole', freqMHz: 433, widthMm: 2, er: 1, substrateThicknessMm: 1.6,
+    groundPlaneMm: 60, keepoutMm: 6, polarization: 'linear', parasitics: { ...NO_PARASITICS },
+    teach: 'Long-range drone links drop to 433/915 MHz: path loss is ~15 dB kinder than 2.4 GHz at the same distance, at the price of a ~33 cm dipole. Try this preset in the two-antenna link below at long distance.',
+    extra: 'none',
+  },
+];

@@ -4,6 +4,7 @@ import {
   antennaResponse, s11Curve, patternAmplitude, qamPoints, qamMetrics,
   wifiRateMbps, noiseModel, MODULATIONS,
   pathLossDb, linkBudget, simulateLink, fdmModel, textToBits, bitsToText,
+  parasiticModel, patternWithParasitics, polarizationLossDb, dishGainDbi, mimoGainDb, ANTENNA_PRESETS, harmonicSuppressionDb,
 } from '../src/wireless/rf.js';
 
 let passed = 0, failed = 0;
@@ -22,7 +23,7 @@ check('433 MHz trace longer than 915 MHz trace', resonantLengthMm('trace', 433) 
 check('length↔freq round-trip', near(resonantFreqMHz('ifa', resonantLengthMm('ifa', 2440)), 2440, 1));
 check('higher er → shorter antenna', resonantLengthMm('patch', 5500, 10) < resonantLengthMm('patch', 5500, 4.4));
 check('all bands present incl 2.4/5/6E/GPS/LoRa/FM', BANDS.length >= 8 && BANDS.some((b) => b.id === 'wifi6e') && BANDS.some((b) => b.id === 'gps'));
-check('7 antenna kinds', Object.keys(ANTENNAS).length === 7);
+check('10 antenna kinds incl cloverleaf/dish/sharkfin', Object.keys(ANTENNAS).length === 10);
 
 // S11 / VSWR model
 const tuned = { kind: 'ifa' as const, lengthMm: resonantLengthMm('ifa', 2440), widthMm: 2, er: 4.4, freqMHz: 2440, matchLnH: 0, matchCpF: 0 };
@@ -113,6 +114,84 @@ const fdmOff = fdmModel(fdmChannels.map((c) => ({ ...c, active: c.id === 'b' }))
 check('FDM neighbours off = cleanest', fdmOff.snrDb >= fdmClean.snrDb);
 check('FDM guard band computed', fdmClean.perChannel.every((c) => near(c.guardMHz, 5, 0.01)),
   JSON.stringify(fdmClean.perChannel));
+
+// PCB substrate / ground / keepout
+const pcbBase = { kind: 'ifa' as const, lengthMm: resonantLengthMm('ifa', 2440), widthMm: 2, er: 4.4, freqMHz: 2440, matchLnH: 0, matchCpF: 0 };
+check('higher er shifts resonance down (same length)',
+  antennaResponse({ ...pcbBase, er: 9.8 }).fResMHz < antennaResponse({ ...pcbBase, er: 2.2 }).fResMHz);
+check('thicker substrate widens bandwidth',
+  antennaResponse({ ...pcbBase, substrateThicknessMm: 3.2 }).bandwidthMHz >
+  antennaResponse({ ...pcbBase, substrateThicknessMm: 0.4 }).bandwidthMHz);
+check('small ground plane starves IFA efficiency',
+  antennaResponse({ ...pcbBase, groundPlaneMm: 12 }).efficiencyPct <
+  antennaResponse({ ...pcbBase, groundPlaneMm: 90 }).efficiencyPct - 10);
+check('keepout invasion detunes + eats efficiency',
+  antennaResponse({ ...pcbBase, keepoutMm: 0 }).fResMHz < antennaResponse(pcbBase).fResMHz &&
+  antennaResponse({ ...pcbBase, keepoutMm: 0 }).efficiencyPct < antennaResponse(pcbBase).efficiencyPct);
+// Dipole vs patch differ
+check('dipole vs patch pattern differ (back lobe)',
+  patternAmplitude('dipole', 180) > 0.9 && patternAmplitude('patch', 180) === 0);
+check('dipole vs patch resonant length differ',
+  Math.abs(resonantLengthMm('dipole', 2440) - resonantLengthMm('patch', 2440, 4.4)) > 10);
+// Parasitics
+const yagi = { directors: 4, directorSpacingLambda: 0.2, reflector: true, reflectorSpacingLambda: 0.2, parasiticPatch: false };
+check('directors+reflector add forward gain', parasiticModel(yagi).gainDb > 5, String(parasiticModel(yagi).gainDb));
+check('reflector improves front-to-back',
+  parasiticModel({ ...yagi, directors: 0 }).frontToBackDb > parasiticModel({ ...yagi, directors: 0, reflector: false }).frontToBackDb + 5);
+check('more directors = more gain, less bandwidth',
+  parasiticModel(yagi).gainDb > parasiticModel({ ...yagi, directors: 1 }).gainDb &&
+  parasiticModel(yagi).bandwidthFactor < parasiticModel({ ...yagi, directors: 1 }).bandwidthFactor);
+check('parasitic spacing optimum matters',
+  parasiticModel(yagi).gainDb > parasiticModel({ ...yagi, directorSpacingLambda: 0.55 }).gainDb);
+check('parasitic patch widens bandwidth',
+  parasiticModel({ ...yagi, parasiticPatch: true }).bandwidthFactor > parasiticModel(yagi).bandwidthFactor);
+check('pattern shapes forward with parasitics',
+  patternWithParasitics('dipole', 0, yagi) > patternWithParasitics('dipole', 180, yagi) + 0.3);
+check('antenna gain includes parasitics',
+  antennaResponse({ ...pcbBase, kind: 'dipole', parasitics: yagi }).gainDbi >
+  antennaResponse({ ...pcbBase, kind: 'dipole' }).gainDbi + 4);
+// Filters
+const notchParams = { ...pcbBase, filters: { notchOn: true, notchFreqMHz: 2440, harmonicOn: false, harmonicCutoffMHz: 3000 } };
+const notchCurve = s11Curve(notchParams);
+const plainCurve = s11Curve(pcbBase);
+const atNotch = notchCurve.reduce((a, b) => Math.abs(b.freqMHz - 2440) < Math.abs(a.freqMHz - 2440) ? b : a);
+const plainAt = plainCurve.reduce((a, b) => Math.abs(b.freqMHz - 2440) < Math.abs(a.freqMHz - 2440) ? b : a);
+check('notch filter carves dip at tuned frequency', atNotch.s11Db < plainAt.s11Db - 12,
+  `${atNotch.s11Db} vs ${plainAt.s11Db}`);
+check('harmonic filter suppresses 2nd harmonic',
+  harmonicSuppressionDb({ notchOn: false, notchFreqMHz: 0, harmonicOn: true, harmonicCutoffMHz: 3000 }, 2440) > 15 &&
+  harmonicSuppressionDb({ notchOn: false, notchFreqMHz: 0, harmonicOn: false, harmonicCutoffMHz: 3000 }, 2440) === 0);
+// Polarization
+check('linear cross-polarized = deep loss', polarizationLossDb('linear', 'linear', 90) > 25);
+check('linear aligned = ~0 loss', polarizationLossDb('linear', 'linear', 0) < 0.1);
+check('linear-to-circular = 3 dB any angle',
+  near(polarizationLossDb('linear', 'circular', 0), 3, 0.01) &&
+  near(polarizationLossDb('linear', 'circular', 77), 3, 0.01));
+check('circular same-hand survives rotation', polarizationLossDb('circular', 'circular', 45) < 1);
+// Dish / MIMO
+check('dish gain grows with diameter (+6dB per doubling)',
+  near(dishGainDbi(1.2, 11700) - dishGainDbi(0.6, 11700), 6, 0.2));
+check('60cm dish @11.7GHz ~36 dBi class', dishGainDbi(0.6, 11700) > 33 && dishGainDbi(0.6, 11700) < 39,
+  String(dishGainDbi(0.6, 11700)));
+check('MIMO gain grows with streams', mimoGainDb(4) > mimoGainDb(2) && near(mimoGainDb(4), 6, 0.1));
+// Presets
+check('9 application presets', ANTENNA_PRESETS.length === 9);
+for (const preset of ANTENNA_PRESETS) {
+  const len = resonantLengthMm(preset.kind, preset.freqMHz, preset.er);
+  const r = antennaResponse({
+    kind: preset.kind, lengthMm: len, widthMm: preset.widthMm, er: preset.er,
+    freqMHz: preset.freqMHz, matchLnH: 0, matchCpF: 0,
+    substrateThicknessMm: preset.substrateThicknessMm,
+    groundPlaneMm: preset.groundPlaneMm, keepoutMm: preset.keepoutMm,
+    parasitics: preset.parasitics,
+  });
+  check(`preset ${preset.id} resonates in band`, Math.abs(r.detunePct) < 6,
+    `detune=${r.detunePct.toFixed(1)}% fRes=${r.fResMHz.toFixed(0)} vs ${preset.freqMHz}`);
+  check(`preset ${preset.id} has teach + polarization`, preset.teach.length > 60 && !!preset.polarization);
+}
+check('router preset is MIMO dipole', ANTENNA_PRESETS[0].extra === 'mimo' && ANTENNA_PRESETS[0].kind === 'dipole');
+check('yagi preset has directors+reflector',
+  ANTENNA_PRESETS.find((x) => x.id === 'tv-yagi')!.parasitics.directors >= 3);
 
 console.log(`rf tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

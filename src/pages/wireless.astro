@@ -1,6 +1,18 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { ANTENNAS, BANDS, MODULATIONS, resonantLengthMm, wavelengthMm } from '../wireless/rf';
+import { ANTENNAS, BANDS, MODULATIONS, ANTENNA_PRESETS, resonantLengthMm, wavelengthMm } from '../wireless/rf';
+
+const presetThumb: Record<string, string> = {
+  'wifi-router': '<path d="M14 44V14M14 14l-6 8M14 14l6 8M34 44V14M34 14l-6 8M34 14l6 8"/>',
+  'drone-fpv': '<circle cx="24" cy="18" r="8"/><circle cx="15" cy="30" r="8"/><circle cx="33" cy="30" r="8"/>',
+  'drone-gps': '<rect x="12" y="12" width="24" height="24" rx="3"/><circle cx="24" cy="24" r="4"/>',
+  'phone-ifa': '<rect x="14" y="6" width="20" height="36" rx="4"/><path d="M18 12h12v6H18"/>',
+  'lora-whip': '<path d="M24 44V10M24 10l-5 7M24 10l5 7"/>',
+  'car-sharkfin': '<path d="M8 40Q24 8 40 40Z"/>',
+  'satellite-dish': '<path d="M10 10Q24 34 38 10M24 24l8-10"/>',
+  'tv-yagi': '<path d="M6 24h36M12 12v24M20 14v20M28 16v16M36 18v12"/>',
+  'telemetry-dipole': '<path d="M24 6v36M16 14h16M16 34h16"/>',
+};
 
 const antennaKinds = Object.values(ANTENNAS);
 ---
@@ -35,6 +47,17 @@ const antennaKinds = Object.values(ANTENNAS);
         <span class="no">01</span><h2 style="font-size:30px">Antenna designer</h2>
         <p>An antenna is a size, not a part: it resonates when its length matches a fraction of the wavelength. Pick a shape and a band, drag the length dial off-resonance, then fix it with a matching network. Watch S11 — below −10 dB is the usual shipping bar.</p>
       </div>
+
+      <div class="preset-grid" role="group" aria-label="Antenna application presets">
+        {ANTENNA_PRESETS.map((preset) => (
+          <button type="button" class="preset-card" data-preset={preset.id} aria-pressed="false">
+            <svg viewBox="0 0 48 48" aria-hidden="true" set:html={presetThumb[preset.id]} />
+            <b>{preset.label}</b>
+            <span>{preset.application} · {preset.polarization} pol.</span>
+          </button>
+        ))}
+      </div>
+      <p class="note" id="preset-teach" style="margin:10px 0 16px">Presets load real application geometry, band and parasitics — every dial stays editable afterwards. Router, drone, phone, LoRa, car, satellite, TV: same physics, different compromises.</p>
       <div class="wl-panel">
         <div class="wl-canvases">
           <canvas id="ant-shape" width="560" height="300" aria-label="Antenna shape on a dark PCB, drawn to scale"></canvas>
@@ -74,6 +97,34 @@ const antennaKinds = Object.values(ANTENNAS);
             <button type="button" class="wl-chip" id="ant-tune">⚡ Auto-tune length</button>
             <button type="button" class="wl-chip" id="ant-match-clear">Clear matching</button>
           </div>
+          <label>Substrate thickness <b id="ant-thick-read">1.6 mm</b>
+            <input id="ant-thick" type="range" min="0.2" max="3.2" step="0.1" value="1.6" aria-label="Substrate thickness millimetres" /></label>
+          <label>Ground-plane size <b id="ant-ground-read">60 mm</b>
+            <input id="ant-ground" type="range" min="10" max="240" step="2" value="60" aria-label="Ground plane size millimetres" /></label>
+          <label>Keepout clearance <b id="ant-keepout-read">6 mm</b>
+            <input id="ant-keepout" type="range" min="0" max="15" step="0.5" value="6" aria-label="Keepout clearance millimetres" /></label>
+          <p class="note"><b>Parasitic elements</b> — unwired metal that re-radiates: directors pull energy forward, a reflector pushes it. Yagi in your hands.</p>
+          <label>Directors <b id="ant-dir-read">0</b>
+            <input id="ant-dir" type="range" min="0" max="5" step="1" value="0" aria-label="Director element count" /></label>
+          <label>Director spacing <b id="ant-dirspace-read">0.20 λ</b>
+            <input id="ant-dirspace" type="range" min="0.05" max="0.6" step="0.01" value="0.2" aria-label="Director spacing wavelengths" /></label>
+          <label class="wl-switch"><input id="ant-reflector" type="checkbox" /> <span>Reflector behind (0.20 λ)</span></label>
+          <label class="wl-switch"><input id="ant-parapatch" type="checkbox" /> <span>Parasitic stacked patch (wider bandwidth)</span></label>
+          <p class="note"><b>Filter parasitics</b> — trap/notch and harmonic filters carve the spectrum.</p>
+          <label class="wl-switch"><input id="ant-notch-on" type="checkbox" /> <span>Trap / notch filter</span></label>
+          <label>Notch frequency <b id="ant-notch-read">2440 MHz</b>
+            <input id="ant-notch" type="range" min="400" max="6500" step="10" value="2440" aria-label="Notch frequency megahertz" /></label>
+          <label class="wl-switch"><input id="ant-harmonic-on" type="checkbox" /> <span>Harmonic low-pass filter</span></label>
+          <label>Harmonic cutoff <b id="ant-harmonic-read">3000 MHz</b>
+            <input id="ant-harmonic" type="range" min="500" max="9000" step="100" value="3000" aria-label="Harmonic filter cutoff megahertz" /></label>
+          <p class="note"><b>Polarization / array / dish</b> — rotation loss, MIMO streams, dish diameter.</p>
+          <label>Polarization rotation <b id="ant-pol-read">0°</b>
+            <input id="ant-pol" type="range" min="0" max="180" step="5" value="0" aria-label="Polarization rotation degrees" /></label>
+          <label>MIMO streams <b id="ant-mimo-read">2</b>
+            <input id="ant-mimo" type="range" min="1" max="8" step="1" value="2" aria-label="MIMO streams" /></label>
+          <label>Dish diameter <b id="ant-dish-read">0.6 m</b>
+            <input id="ant-dish" type="range" min="0.2" max="3" step="0.1" value="0.6" aria-label="Dish diameter metres" /></label>
+
           <p class="mono" id="ant-out" aria-live="polite"></p>
           <p class="note" id="ant-teach"></p>
         </div>
@@ -340,12 +391,21 @@ const antennaKinds = Object.values(ANTENNAS);
     .band-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#2dd4bf,#a78bfa);min-width:3px}
     .band-meta{font-family:ui-monospace,monospace;font-size:12.5px;color:#5eead4}
     .card .meta a{color:#2dd4bf;text-decoration:none}
+    .preset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:6px}
+    .preset-card{display:grid;gap:5px;justify-items:start;text-align:left;padding:14px;border-radius:16px;cursor:pointer;
+      border:1px solid var(--line);background:linear-gradient(160deg,rgba(20,36,50,.7),rgba(8,14,24,.9));color:var(--text)}
+    .preset-card:hover{border-color:rgba(45,212,191,.6)}
+    .preset-card[aria-pressed="true"]{border-color:#a78bfa;box-shadow:0 0 18px rgba(167,139,250,.4)}
+    .preset-card svg{width:44px;height:44px;fill:none;stroke:#2dd4bf;stroke-width:2.4;stroke-linecap:round}
+    .preset-card b{font-size:14.5px}
+    .preset-card span{color:var(--faint);font-size:12.5px}
   </style>
   <script>
     import {
-      ANTENNAS, antennaResponse, s11Curve, patternAmplitude, resonantLengthMm,
+      ANTENNAS, antennaResponse, s11Curve, resonantLengthMm,
       wavelengthMm, qamPoints, qamMetrics, wifiRateMbps, noiseModel,
       simulateLink, fdmModel, seededRng, MODULATION_INFO,
+      ANTENNA_PRESETS, patternWithParasitics, polarizationLossDb, dishGainDbi, mimoGainDb,
       type AntennaKind, type QamOrder, type ModulationId, type LinkParams, type LinkSimulation, type FdmChannel,
     } from '../wireless/rf';
 
@@ -364,6 +424,22 @@ const antennaKinds = Object.values(ANTENNAS);
       freqMHz: antFreq,
       matchLnH: Number(input('ant-l').value),
       matchCpF: Number(input('ant-c').value),
+      substrateThicknessMm: Number(input('ant-thick').value),
+      groundPlaneMm: Number(input('ant-ground').value),
+      keepoutMm: Number(input('ant-keepout').value),
+      parasitics: {
+        directors: Number(input('ant-dir').value),
+        directorSpacingLambda: Number(input('ant-dirspace').value),
+        reflector: input('ant-reflector').checked,
+        reflectorSpacingLambda: 0.2,
+        parasiticPatch: input('ant-parapatch').checked,
+      },
+      filters: {
+        notchOn: input('ant-notch-on').checked,
+        notchFreqMHz: Number(input('ant-notch').value),
+        harmonicOn: input('ant-harmonic-on').checked,
+        harmonicCutoffMHz: Number(input('ant-harmonic').value),
+      },
     });
 
     function drawAntennaShape() {
@@ -428,7 +504,51 @@ const antennaKinds = Object.values(ANTENNAS);
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + lenPx * 0.7, y0 - lenPx * 0.7); ctx.stroke();
         ctx.beginPath(); ctx.arc(x0 + lenPx * 0.7, y0 - lenPx * 0.7, 5, 0, Math.PI * 2); ctx.fill();
       }
+      if (p.kind === 'cloverleaf') {
+        ctx.lineWidth = widPx;
+        for (const [ox, oy] of [[0, -26], [-24, 14], [24, 14]] as const) {
+          ctx.beginPath(); ctx.arc(x0 + 30 + ox, y0 + oy, 22, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else if (p.kind === 'dish') {
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(x0 + 66, y0, 62, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke();
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x0 + 66, y0); ctx.lineTo(x0 + 118, y0); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x0 + 118, y0, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'sharkfin') {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + 44); ctx.quadraticCurveTo(x0 + 34, y0 - 58, x0 + 84, y0 + 44);
+        ctx.closePath(); ctx.fillStyle = 'rgba(245,158,11,.5)'; ctx.fill();
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.4; ctx.stroke();
+      }
       ctx.shadowBlur = 0;
+      // Keepout zone + parasitic elements (directors right, reflector left).
+      const par = p.parasitics;
+      ctx.strokeStyle = 'rgba(244,114,182,.65)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4;
+      const keepPx = Math.max(4, (p.keepoutMm ?? 6) * pxPerMm);
+      ctx.strokeRect(x0 - keepPx, y0 - 62, lenPx + keepPx * 2, 124);
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#f9a8d4'; ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText(`keepout ${p.keepoutMm} mm`, x0 - keepPx, y0 - 68);
+      if (par) {
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+        if (par.reflector) {
+          ctx.beginPath(); ctx.moveTo(x0 - 26, y0 - 46); ctx.lineTo(x0 - 26, y0 + 46); ctx.stroke();
+          ctx.fillStyle = '#38bdf8'; ctx.fillText('reflector', x0 - 62, y0 + 60);
+        }
+        for (let i = 0; i < par.directors; i++) {
+          const dx = x0 + lenPx + 20 + i * Math.max(12, par.directorSpacingLambda * 90);
+          if (dx > W - 24) break;
+          const half = 40 - i * 4;
+          ctx.beginPath(); ctx.moveTo(dx, y0 - half); ctx.lineTo(dx, y0 + half); ctx.stroke();
+        }
+        if (par.directors > 0) { ctx.fillStyle = '#38bdf8'; ctx.fillText('directors →', x0 + lenPx + 14, y0 + 60); }
+        if (par.parasiticPatch) {
+          ctx.fillStyle = 'rgba(56,189,248,.45)';
+          ctx.fillRect(x0 + 6, y0 - 58, Math.max(26, lenPx * 0.7), 12);
+          ctx.fillStyle = '#38bdf8'; ctx.fillText('parasitic patch', x0 + 6, y0 - 64);
+        }
+      }
       // Dimension line.
       ctx.strokeStyle = 'rgba(94,234,212,.8)'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(x0, H - 52); ctx.lineTo(x0 + lenPx, H - 52); ctx.stroke();
@@ -472,7 +592,7 @@ const antennaKinds = Object.values(ANTENNAS);
       for (const f of [0.5, 1]) { ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, Math.PI * 2); ctx.stroke(); }
       ctx.beginPath();
       for (let deg = 0; deg <= 360; deg += 2) {
-        const amp = patternAmplitude(antKind, deg);
+        const amp = patternWithParasitics(antKind, deg, antParams().parasitics);
         const th = ((deg - 90) * Math.PI) / 180;
         const px = cx + R * amp * Math.cos(th), py = cy + R * amp * Math.sin(th);
         deg === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
@@ -492,12 +612,30 @@ const antennaKinds = Object.values(ANTENNAS);
       $('ant-wid-read').textContent = `${p.widthMm.toFixed(1)} mm`;
       $('ant-l-read').textContent = p.matchLnH > 0 ? `${p.matchLnH.toFixed(1)} nH` : '0 nH';
       $('ant-c-read').textContent = p.matchCpF > 0 ? `${p.matchCpF.toFixed(1)} pF` : 'none';
+      $('ant-thick-read').textContent = `${(p.substrateThicknessMm ?? 1.6).toFixed(1)} mm`;
+      $('ant-ground-read').textContent = `${p.groundPlaneMm} mm`;
+      $('ant-keepout-read').textContent = `${p.keepoutMm} mm`;
+      $('ant-dir-read').textContent = String(p.parasitics?.directors ?? 0);
+      $('ant-dirspace-read').textContent = `${(p.parasitics?.directorSpacingLambda ?? 0.2).toFixed(2)} λ`;
+      $('ant-notch-read').textContent = `${p.filters?.notchFreqMHz} MHz`;
+      $('ant-harmonic-read').textContent = `${p.filters?.harmonicCutoffMHz} MHz`;
+      const polAngle = Number(input('ant-pol').value);
+      const mimo = Number(input('ant-mimo').value);
+      const dishM = Number(input('ant-dish').value);
+      $('ant-pol-read').textContent = `${polAngle}°`;
+      $('ant-mimo-read').textContent = String(mimo);
+      $('ant-dish-read').textContent = `${dishM.toFixed(1)} m`;
       const ideal = resonantLengthMm(antKind, antFreq, p.er);
       $('ant-out').innerHTML =
         `${spec.label} @ ${fmtFreq(antFreq)} · λ=${wavelengthMm(antFreq).toFixed(1)} mm · ideal ≈ ${ideal.toFixed(1)} mm<br>` +
         `resonates at ${fmtFreq(r.fResMHz)} (${r.detunePct >= 0 ? '+' : ''}${r.detunePct.toFixed(0)}% detune) · Z = ${r.zinR.toFixed(0)} ${r.zinX >= 0 ? '+' : '−'} j${Math.abs(r.zinX).toFixed(0)} Ω<br>` +
         `S11 = ${r.s11Db.toFixed(1)} dB · VSWR ${r.vswr.toFixed(2)}:1 · radiates ${r.radiatedPct.toFixed(0)}% of TX power<br>` +
         `gain ≈ ${r.gainDbi.toFixed(1)} dBi · efficiency ≈ ${r.efficiencyPct.toFixed(0)}% · bandwidth ≈ ${r.bandwidthMHz.toFixed(0)} MHz<br>` +
+        `parasitics +${r.parasiticGainDb.toFixed(1)} dB forward · front-to-back ${r.frontToBackDb.toFixed(0)} dB` +
+        (r.notchDepthDb ? ` · notch −${r.notchDepthDb} dB @ ${p.filters?.notchFreqMHz} MHz` : '') +
+        (r.harmonicSuppressionDb ? ` · harmonic suppression ${r.harmonicSuppressionDb.toFixed(0)} dB` : '') + `<br>` +
+        `polarization loss @${polAngle}°: linear↔linear ${polarizationLossDb('linear', 'linear', polAngle).toFixed(1)} dB · linear↔circular ${polarizationLossDb('linear', 'circular', polAngle).toFixed(1)} dB · circular↔circular ${polarizationLossDb('circular', 'circular', polAngle).toFixed(1)} dB<br>` +
+        `MIMO ${mimo} streams array gain +${mimoGainDb(mimo).toFixed(1)} dB · dish ${dishM.toFixed(1)} m @ ${fmtFreq(antFreq)} ≈ ${dishGainDbi(dishM, antFreq).toFixed(1)} dBi<br>` +
         `<b>${r.verdict}</b>`;
       $('ant-teach').textContent = spec.note + ' Simplified impedance/gain model — a real design is verified with a VNA; the length maths is exact.';
       document.querySelectorAll('.ant-kind').forEach((b) =>
@@ -522,7 +660,10 @@ const antennaKinds = Object.values(ANTENNAS);
       updateAntenna();
       document.getElementById('antenna')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
-    ['ant-len', 'ant-wid', 'ant-l', 'ant-c'].forEach((id) => input(id).addEventListener('input', updateAntenna));
+    ['ant-len', 'ant-wid', 'ant-l', 'ant-c', 'ant-thick', 'ant-ground', 'ant-keepout',
+     'ant-dir', 'ant-dirspace', 'ant-reflector', 'ant-parapatch', 'ant-notch-on', 'ant-notch',
+     'ant-harmonic-on', 'ant-harmonic', 'ant-pol', 'ant-mimo', 'ant-dish']
+      .forEach((id) => input(id).addEventListener('input', updateAntenna));
     (document.getElementById('ant-er') as HTMLSelectElement).addEventListener('change', updateAntenna);
     $('ant-tune').addEventListener('click', () => {
       const er = Number((document.getElementById('ant-er') as HTMLSelectElement).value);
@@ -532,6 +673,27 @@ const antennaKinds = Object.values(ANTENNAS);
     $('ant-match-clear').addEventListener('click', () => {
       input('ant-l').value = '0'; input('ant-c').value = '0'; updateAntenna();
     });
+    document.querySelectorAll('.preset-card').forEach((b) => b.addEventListener('click', () => {
+      const preset = ANTENNA_PRESETS.find((x) => x.id === (b as HTMLElement).dataset.preset);
+      if (!preset) return;
+      antKind = preset.kind;
+      antFreq = preset.freqMHz;
+      input('ant-wid').value = String(preset.widthMm);
+      (document.getElementById('ant-er') as HTMLSelectElement).value = String(preset.er);
+      input('ant-thick').value = String(preset.substrateThicknessMm);
+      input('ant-ground').value = String(preset.groundPlaneMm);
+      input('ant-keepout').value = String(preset.keepoutMm);
+      input('ant-dir').value = String(preset.parasitics.directors);
+      input('ant-dirspace').value = String(preset.parasitics.directorSpacingLambda);
+      input('ant-reflector').checked = preset.parasitics.reflector;
+      input('ant-parapatch').checked = preset.parasitics.parasiticPatch;
+      input('ant-notch').value = String(Math.round(preset.freqMHz));
+      input('ant-len').value = String(Math.min(120, Math.max(2, resonantLengthMm(preset.kind, preset.freqMHz, preset.er))));
+      document.querySelectorAll('.preset-card').forEach((x) =>
+        x.setAttribute('aria-pressed', String(x === b)));
+      $('preset-teach').textContent = `${preset.label} — ${preset.teach}`;
+      updateAntenna();
+    }));
     // Start tuned for 2.4 GHz IFA on FR4.
     input('ant-len').value = String(resonantLengthMm('ifa', 2440, 4.4));
     updateAntenna();

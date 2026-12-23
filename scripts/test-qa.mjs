@@ -437,6 +437,45 @@ await evaluate(`(() => { const c = document.getElementById('fdm-c'); c.value = 2
 const fdmA = await evaluate(`document.getElementById('fdm-out').innerText`);
 check('wireless', 'FDM receiver retunes to channel A', /RX tuned to A/.test(fdmA), fdmA.slice(0, 160));
 
+
+// Presets + parasitics + filters + substrate (build18 addenda)
+check('wireless', '9 antenna presets with thumbnails', await evaluate(
+  `document.querySelectorAll('.preset-card').length === 9 && document.querySelectorAll('.preset-card svg').length === 9`));
+await evaluate(`document.querySelector('.preset-grid').scrollIntoView()`);
+await sleep(500);
+await shot('antenna-presets');
+for (const preset of ['wifi-router', 'drone-fpv', 'drone-gps', 'phone-ifa', 'lora-whip', 'car-sharkfin', 'satellite-dish', 'tv-yagi', 'telemetry-dipole']) {
+  const out = await evaluate(`(() => {
+    document.querySelector('.preset-card[data-preset="${preset}"]').click();
+    return document.getElementById('ant-out').innerText + '|' + document.getElementById('preset-teach').innerText.length;
+  })()`);
+  check('wireless', `preset ${preset} loads + teach`, /S11 =/.test(out) && Number(out.split('|')[1]) > 80, out.slice(0, 180));
+}
+await evaluate(`document.querySelector('.preset-card[data-preset="tv-yagi"]').click()`);
+const yagi2 = await evaluate(`document.getElementById('ant-out').innerText`);
+check('wireless', 'yagi preset parasitics gain + front-to-back', /parasitics \+[3-9]/.test(yagi2) && /front-to-back [1-9]/.test(yagi2), yagi2.slice(0, 260));
+const notchOut = await evaluate(`(() => {
+  const on = document.getElementById('ant-notch-on'); on.checked = true; on.dispatchEvent(new Event('input'));
+  const h = document.getElementById('ant-harmonic-on'); h.checked = true; h.dispatchEvent(new Event('input'));
+  return document.getElementById('ant-out').innerText;
+})()`);
+check('wireless', 'notch + harmonic filter readouts', /notch/.test(notchOut) && /harmonic suppression/.test(notchOut), notchOut.slice(0, 300));
+const polOut = await evaluate(`(() => {
+  const pol = document.getElementById('ant-pol'); pol.value = 90; pol.dispatchEvent(new Event('input'));
+  return document.getElementById('ant-out').innerText;
+})()`);
+check('wireless', 'polarization loss readout at 90deg', /linear↔linear (2[5-9]|3[0-2])/.test(polOut) && /linear↔circular 3\.0/.test(polOut), polOut.slice(0, 340));
+const substrateOut = await evaluate(`(() => {
+  const g = document.getElementById('ant-ground'); g.value = 12; g.dispatchEvent(new Event('input'));
+  const small = document.getElementById('ant-out').innerText;
+  g.value = 200; g.dispatchEvent(new Event('input'));
+  return small;
+})()`);
+check('wireless', 'substrate/ground/keepout dials live', /efficiency/.test(substrateOut), substrateOut.slice(0, 220));
+await evaluate(`document.getElementById('antenna').scrollIntoView()`);
+await sleep(600);
+await shot('antenna-parasitics');
+
 // Noise
 await evaluate(`document.getElementById('noise').scrollIntoView()`);
 const noiseBefore = await evaluate(`document.getElementById('noise-out').innerText`);
