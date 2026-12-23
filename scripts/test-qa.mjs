@@ -85,7 +85,7 @@ const waitFor = async (expr, timeout = 20000, step = 400) => {
 };
 const shot = async (name) => {
   const r = await send('Page.captureScreenshot', { format: 'png' });
-  await writeFile(join(SHOTS, `build18-${name}.png`), Buffer.from(r.result.data, 'base64'));
+  await writeFile(join(SHOTS, `${name.startsWith('fpga-') ? 'build19' : 'build18'}-${name}.png`), Buffer.from(r.result.data, 'base64'));
 };
 const viewport = async (w, h, mobile) => {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
@@ -202,8 +202,8 @@ check('ai', 'close hides panel', await evaluate(`document.getElementById('ai-pan
 /* ---------- Lab ---------- */
 await goto('/lab/', 2400);
 check('lab', 'example bubbles = 9', await evaluate(`document.querySelectorAll('#examples .ex').length === 9`));
-check('lab', 'catalog cards = 33, count text', await evaluate(
-  `document.querySelectorAll('.catalog-card').length === 33 && document.getElementById('catalog-count').textContent.includes('33')`));
+check('lab', 'catalog cards = 37, count text', await evaluate(
+  `document.querySelectorAll('.catalog-card').length === 37 && document.getElementById('catalog-count').textContent.includes('37')`));
 const catSearch = await evaluate(`(() => {
   const s = document.getElementById('catalog-search');
   s.value = 'uart'; s.dispatchEvent(new Event('input'));
@@ -211,7 +211,7 @@ const catSearch = await evaluate(`(() => {
   s.value = ''; s.dispatchEvent(new Event('input'));
   return visible.join(',');
 })()`);
-check('lab', 'catalog search uart filters', catSearch.includes('uart-echo') && catSearch.split(',').length < 33, catSearch);
+check('lab', 'catalog search uart filters', catSearch.includes('uart-echo') && catSearch.split(',').length < 37, catSearch);
 const catFilter = await evaluate(`(() => {
   const l = document.getElementById('catalog-language');
   l.value = 'vhdl'; l.dispatchEvent(new Event('input'));
@@ -516,6 +516,65 @@ const beam = await evaluate(`(() => {
 })()`);
 check('wireless', 'beamforming steers', /main beam at/.test(beam), beam);
 check('wireless', 'no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
+
+
+/* ---------- FPGA explorer (build19) ---------- */
+await goto('/fpga/', 1800);
+check('fpga', 'fabric + examples + nav tab', await evaluate(
+  `!!document.getElementById('fp-canvas') && document.querySelectorAll('.fp-example').length === 4 &&
+   [...document.querySelectorAll('nav a')].some(a => a.textContent.trim() === 'FPGA')`));
+check('fpga', 'no heavy pack on fpga page (lazy per-route JS only)', await evaluate(
+  `!performance.getEntriesByType('resource').some(r => /\\/(engine|riscv|pagefind)\\//.test(r.name))`));
+await evaluate(`document.getElementById('fabric').scrollIntoView()`);
+await sleep(500);
+await shot('fpga-fabric');
+for (const stage of [0, 1, 2, 3]) {
+  await evaluate(`document.querySelector('.fp-stage[data-stage="${stage}"]').click()`);
+  await sleep(350);
+}
+const routeStatus = await evaluate(`document.getElementById('fp-status').innerText + '|' + document.getElementById('fp-util').innerText`);
+check('fpga', 'flow stages + utilization/PIPs/critical', /Route/.test(routeStatus) && /PIPs/.test(routeStatus), routeStatus.slice(0, 220));
+await evaluate(`document.querySelector('.fp-stage[data-stage="4"]').click()`);
+await sleep(900);
+await shot('fpga-programming');
+await sleep(1600);
+await evaluate(`document.querySelector('.fp-stage[data-stage="5"]').click()`);
+const before = await evaluate(`document.getElementById('fp-state').innerText`);
+for (let i = 0; i < 5; i++) { await evaluate(`document.getElementById('fp-step').click()`); await sleep(220); }
+const after = await evaluate(`document.getElementById('fp-state').innerText`);
+check('fpga', 'counter increments on fabric', /count=5/.test(after), before + ' -> ' + after);
+await shot('fpga-running');
+await evaluate(`document.querySelector('.fp-zoom[data-zoom="lut"]').click()`);
+await sleep(700);
+await shot('fpga-lut-inside');
+const lutOut = await evaluate(`document.getElementById('fp-lut-out').innerText`);
+check('fpga', 'inside LUT truth table + mux readout', /LUT out/.test(lutOut), lutOut.slice(0, 180));
+const truthToggle = await evaluate(`(() => {
+  const btn = document.querySelector('#fp-truth button');
+  const before = btn.textContent;
+  btn.click();
+  return before + '|' + document.querySelector('#fp-truth button').textContent;
+})()`);
+check('fpga', 'truth table config bit editable', truthToggle.split('|')[0] !== truthToggle.split('|')[1], truthToggle);
+await evaluate(`document.querySelector('.fp-example[data-example="fpga-traffic"]').click()`);
+await sleep(500);
+for (let i = 0; i < 3; i++) { await evaluate(`document.getElementById('fp-step').click()`); await sleep(200); }
+const traffic = await evaluate(`document.getElementById('fp-state').innerText`);
+check('fpga', 'traffic FSM example runs', /red=|green=/.test(traffic), traffic.slice(0, 180));
+await evaluate(`document.querySelector('.fp-example[data-example="fpga-alu"]').click()`);
+await sleep(400);
+const alu = await evaluate(`document.getElementById('fp-state').innerText`);
+check('fpga', 'ALU example outputs', /sum0=/.test(alu), alu.slice(0, 180));
+const bram = await evaluate(`(() => {
+  document.getElementById('fp-bram-write').click();
+  document.getElementById('fp-bram-read').click();
+  return document.getElementById('fp-bram-out').innerText;
+})()`);
+check('fpga', 'BRAM write/read', /BRAM read \[3\] = 0xa5/.test(bram), bram);
+await evaluate(`document.querySelector('.fp-config[data-config="antifuse"]').click()`);
+const configNote = await evaluate(`document.getElementById('fp-config-note').innerText`);
+check('fpga', 'antifuse vs SRAM explainer', /One-time|antifuse/i.test(configNote), configNote.slice(0, 160));
+check('fpga', 'no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
 
 /* ---------- Learn / PCB / IPs / Processors ---------- */
 await goto('/learn/');

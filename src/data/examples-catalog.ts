@@ -11,7 +11,7 @@ export interface ExampleMeta {
   id: string;
   title: string;
   label: string;
-  surface: 'lab' | 'maker';
+  surface: 'lab' | 'maker' | 'fpga';
   language: string;
   board: string;
   difficulty: 'beginner' | 'intermediate' | 'advanced';
@@ -30,10 +30,12 @@ export interface ExampleMeta {
 export const EXAMPLE_CATALOG: ExampleMeta[] = (index as { examples: ExampleMeta[] }).examples;
 export const LAB_CATALOG = EXAMPLE_CATALOG.filter((e) => e.surface === 'lab');
 export const MAKER_CATALOG = EXAMPLE_CATALOG.filter((e) => e.surface === 'maker');
+export const FPGA_CATALOG = EXAMPLE_CATALOG.filter((e) => e.surface === 'fpga');
 
 export const ENGINE_LABEL: Record<string, string> = {
   real: 'real sim',
   translated: 'translated example',
   demo: 'demo · planned',
   solver: 'circuit solver',
+  fabric: 'FPGA fabric sim',
 };

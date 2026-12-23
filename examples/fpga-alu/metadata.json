@@ -1,0 +1,26 @@
+{
+  "id": "fpga-alu",
+  "title": "FPGA fabric: ALU slice + DSP",
+  "label": "FPGA fabric: ALU slice + DSP",
+  "surface": "fpga",
+  "language": "verilog",
+  "board": "generic fabric 12x8",
+  "difficulty": "intermediate",
+  "tags": [
+    "fpga",
+    "alu",
+    "dsp",
+    "carry"
+  ],
+  "protocol": null,
+  "description": "Arithmetic in LUTs + carry chain, with a DSP slice hint: why hardened blocks exist.",
+  "expectedOutput": "Toggle a/b/op IO pins; sum and zero flag follow combinationally.",
+  "engine": "fabric",
+  "topModule": "alu",
+  "files": [
+    "alu.v"
+  ],
+  "translatedFile": null,
+  "href": "/fpga/?example=fpga-alu",
+  "order": 203
+}

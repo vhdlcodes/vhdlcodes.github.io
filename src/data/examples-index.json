@@ -1,6 +1,6 @@
 {
   "generated": "scripts/build-examples-index.mjs",
-  "count": 33,
+  "count": 37,
   "examples": [
     {
       "id": "led-counter",
@@ -921,6 +921,111 @@
       "robot": false,
       "mode": "grid",
       "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "fpga-counter",
+      "title": "FPGA fabric: 4-bit counter",
+      "label": "FPGA fabric: 4-bit counter",
+      "surface": "fpga",
+      "language": "verilog",
+      "board": "generic fabric 12x8",
+      "difficulty": "beginner",
+      "tags": [
+        "fpga",
+        "lut",
+        "counter",
+        "carry-chain",
+        "clb"
+      ],
+      "protocol": null,
+      "description": "A 4-bit counter mapped onto the fabric: one LUT + flip-flop per bit, carry chain between CLBs. Map/place/route/program/run it in the FPGA Explorer.",
+      "expectedOutput": "Count increments each clock step; probe q0..q3 on the fabric.",
+      "engine": "fabric",
+      "topModule": "counter",
+      "files": [
+        "counter.v"
+      ],
+      "translatedFile": null,
+      "href": "/fpga/?example=fpga-counter",
+      "order": 201
+    },
+    {
+      "id": "fpga-traffic",
+      "title": "FPGA fabric: traffic light FSM",
+      "label": "FPGA fabric: traffic light FSM",
+      "surface": "fpga",
+      "language": "verilog",
+      "board": "generic fabric 12x8",
+      "difficulty": "beginner",
+      "tags": [
+        "fpga",
+        "fsm",
+        "lut",
+        "flip-flop"
+      ],
+      "protocol": null,
+      "description": "Finite-state machine as LUT next-state logic + state flip-flops + lamp decode LUTs, live on the fabric.",
+      "expectedOutput": "Lamps cycle red/amber/green as the clock steps.",
+      "engine": "fabric",
+      "topModule": "traffic",
+      "files": [
+        "traffic.v"
+      ],
+      "translatedFile": null,
+      "href": "/fpga/?example=fpga-traffic",
+      "order": 202
+    },
+    {
+      "id": "fpga-alu",
+      "title": "FPGA fabric: ALU slice + DSP",
+      "label": "FPGA fabric: ALU slice + DSP",
+      "surface": "fpga",
+      "language": "verilog",
+      "board": "generic fabric 12x8",
+      "difficulty": "intermediate",
+      "tags": [
+        "fpga",
+        "alu",
+        "dsp",
+        "carry"
+      ],
+      "protocol": null,
+      "description": "Arithmetic in LUTs + carry chain, with a DSP slice hint: why hardened blocks exist.",
+      "expectedOutput": "Toggle a/b/op IO pins; sum and zero flag follow combinationally.",
+      "engine": "fabric",
+      "topModule": "alu",
+      "files": [
+        "alu.v"
+      ],
+      "translatedFile": null,
+      "href": "/fpga/?example=fpga-alu",
+      "order": 203
+    },
+    {
+      "id": "fpga-uart",
+      "title": "FPGA fabric: UART shift register",
+      "label": "FPGA fabric: UART shift register",
+      "surface": "fpga",
+      "language": "verilog",
+      "board": "generic fabric 12x8",
+      "difficulty": "intermediate",
+      "tags": [
+        "fpga",
+        "uart",
+        "shift-register",
+        "serial"
+      ],
+      "protocol": "UART",
+      "description": "Serial transmission as four flip-flops in four CLBs shifting bits to the TX pin.",
+      "expectedOutput": "Bits shift toward tx each clock step; probe b0..b3.",
+      "engine": "fabric",
+      "topModule": "uart_tx",
+      "files": [
+        "uart_tx.v"
+      ],
+      "translatedFile": null,
+      "href": "/fpga/?example=fpga-uart",
+      "order": 204
     }
   ]
 }

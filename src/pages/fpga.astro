@@ -1,0 +1,506 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { FPGA_EXAMPLES } from '../fpga/fabric';
+---
+
+<BaseLayout
+  title="FPGA Architecture Explorer — LUTs, CLBs, routing, programming · vhdlcodes"
+  description="See inside an FPGA: CLB grid with LUTs, flip-flops and carry chains, BRAM and DSP columns, IO ring, clock tree and switch-matrix routing. Map, place, route and program a counter/traffic-light/ALU/UART design, then step the clock and probe any LUT or net."
+>
+  <main class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">// fpga architecture explorer</p>
+      <h1>Inside an FPGA,<br /><span class="grad">live.</span></h1>
+      <p class="lede">
+        An FPGA is a city of tiny lookup tables wired by programmable
+        switches. Pick a design, watch it get mapped to LUTs, placed on
+        the fabric, routed through switch matrices, and programmed by
+        streaming configuration bits — then step the clock and probe
+        signals as they propagate. Generic architecture, honest
+        emulation: this teaches how FPGAs work, it does not produce a
+        bitstream for a physical board.
+      </p>
+      <div class="cta">
+        <a class="btn solid" href="/lab/">Write HDL in the Lab →</a>
+        <a class="btn" href="/learn/#hdl">HDL track</a>
+      </div>
+    </div>
+
+    <section class="block reveal" aria-label="FPGA fabric explorer" id="fabric">
+      <div class="chip-row" role="group" aria-label="Example design">
+        {FPGA_EXAMPLES.map((e) => (
+          <button type="button" class="fp-chip fp-example" data-example={e.id} aria-pressed={e.id === 'fpga-counter' ? 'true' : 'false'}>{e.title}</button>
+        ))}
+      </div>
+      <div class="fp-grid">
+        <div class="fp-main">
+          <canvas id="fp-canvas" width="860" height="560" aria-label="FPGA fabric: CLB grid, BRAM and DSP columns, IO ring, routing"></canvas>
+          <div class="chip-row" style="margin-top:12px" role="group" aria-label="Implementation flow">
+            <button type="button" class="fp-chip fp-stage" data-stage="0">1 Netlist</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="1">2 Map to LUTs</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="2">3 Place</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="3">4 Route</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="4">5 Program</button>
+            <button type="button" class="fp-chip fp-stage" data-stage="5">6 Run</button>
+            <button type="button" class="fp-chip" id="fp-play-flow">▶ Play flow</button>
+          </div>
+          <div class="chip-row" style="margin-top:10px" role="group" aria-label="Zoom and overlays">
+            <button type="button" class="fp-chip fp-zoom" data-zoom="chip" aria-pressed="true">Zoom: chip</button>
+            <button type="button" class="fp-chip fp-zoom" data-zoom="clb" aria-pressed="false">Zoom: CLB</button>
+            <button type="button" class="fp-chip fp-zoom" data-zoom="lut" aria-pressed="false">Zoom: inside LUT</button>
+            <label class="fp-switch"><input id="fp-congestion" type="checkbox" /> congestion heat</label>
+            <label class="fp-switch"><input id="fp-critical" type="checkbox" checked /> critical path</label>
+            <label class="fp-switch"><input id="fp-clocktree" type="checkbox" checked /> clock tree</label>
+          </div>
+          <p class="mono" id="fp-status" aria-live="polite"></p>
+          <p class="note" id="fp-teach"></p>
+        </div>
+        <div class="fp-side">
+          <h3>Verilog</h3>
+          <pre class="fp-code" id="fp-verilog"></pre>
+          <h3>Run</h3>
+          <div class="chip-row">
+            <button type="button" class="fp-chip" id="fp-step">Step clock ⏭</button>
+            <button type="button" class="fp-chip" id="fp-run" aria-pressed="false">▶ Run</button>
+            <button type="button" class="fp-chip" id="fp-reset">⟲ Reset</button>
+          </div>
+          <p class="mono" id="fp-state" aria-live="polite"></p>
+          <h3>IO pins (click inputs)</h3>
+          <div class="chip-row" id="fp-io"></div>
+          <h3>Probe</h3>
+          <p class="note">Click any highlighted CLB on the fabric, or pick a net:</p>
+          <div class="chip-row" id="fp-probes"></div>
+          <p class="mono" id="fp-probe-out" aria-live="polite">probe: —</p>
+          <h3>Utilization</h3>
+          <p class="mono" id="fp-util"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block reveal" style="padding-top:40px" aria-label="Inside a CLB and LUT" id="inside">
+      <div class="sec-head">
+        <span class="no">02</span><h2 style="font-size:30px">Inside a CLB, inside a LUT</h2>
+        <p>A CLB (configurable logic block) is a LUT plus a flip-flop, carry logic and muxes. A LUT is not gates — it is a tiny SRAM truth table: inputs select a stored bit through a mux tree. Edit the truth table bits and the function changes instantly; that is literally what programming an FPGA writes.</p>
+      </div>
+      <div class="fp-grid">
+        <div class="fp-main">
+          <canvas id="fp-lut-canvas" width="640" height="360" aria-label="Inside a LUT: SRAM truth table and input mux tree"></canvas>
+          <p class="note" id="fp-lut-teach">Select a LUT above (click a CLB). Toggle its config bits below — output follows the truth table, and the fabric sim uses your edited table.</p>
+        </div>
+        <div class="fp-side">
+          <h3 id="fp-lut-title">LUT truth table</h3>
+          <div id="fp-truth" class="fp-truth"></div>
+          <p class="mono" id="fp-lut-out" aria-live="polite"></p>
+          <h3>CLB anatomy</h3>
+          <p class="note"><b>LUT4/LUT6</b> combinational logic as stored truth table · <b>carry chain</b> dedicated fast path between CLBs for adders/counters · <b>flip-flop</b> registers the LUT output on the clock edge (or bypass mux for combinational) · <b>output mux</b> chooses registered vs direct. Clock arrives on a balanced clock tree so every FF sees the edge together.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block reveal" style="padding-top:40px" aria-label="BRAM and configuration technology" id="bram">
+      <div class="sec-head">
+        <span class="no">03</span><h2 style="font-size:30px">BRAM, DSP, and how configuration sticks</h2>
+        <p>Hardened blocks do the jobs LUTs are bad at: block RAM stores data, DSP slices multiply-accumulate. And the configuration itself has to live somewhere — SRAM that forgets, or antifuse that never forgets.</p>
+      </div>
+      <div class="fp-grid">
+        <div class="fp-main">
+          <h3>BRAM contents (16 × 8)</h3>
+          <div id="fp-bram" class="fp-bram"></div>
+          <div class="chip-row" style="margin-top:10px">
+            <label>Addr <input id="fp-bram-addr" type="number" min="0" max="15" value="3" aria-label="BRAM address" /></label>
+            <label>Data <input id="fp-bram-data" type="number" min="0" max="255" value="165" aria-label="BRAM data" /></label>
+            <button type="button" class="fp-chip" id="fp-bram-write">Write</button>
+            <button type="button" class="fp-chip" id="fp-bram-read">Read</button>
+          </div>
+          <p class="mono" id="fp-bram-out" aria-live="polite"></p>
+        </div>
+        <div class="fp-side">
+          <h3>Configuration technology</h3>
+          <div class="chip-row" role="group" aria-label="Configuration technology">
+            <button type="button" class="fp-chip fp-config" data-config="sram" aria-pressed="true">SRAM</button>
+            <button type="button" class="fp-chip fp-config" data-config="antifuse" aria-pressed="false">Antifuse / fuse</button>
+          </div>
+          <p class="note" id="fp-config-note"></p>
+          <h3>Interconnect, honestly</h3>
+          <p class="note">Routing channels run between CLB rows/columns; at each crossing a switch matrix of programmable interconnect points (PIPs) can connect wires. Congestion is when too many nets want the same channel — the router detours, delays grow, and the critical path (longest route, highlighted) sets your max clock. Utilization stats show how empty a teaching fabric is versus a real design at 70–90%.</p>
+        </div>
+      </div>
+    </section>
+    <div style="height:84px"></div>
+  </main>
+  <style>
+    .fp-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:24px;align-items:start}
+    @media(max-width:900px){.fp-grid{grid-template-columns:1fr}}
+    #fp-canvas,#fp-lut-canvas{width:100%;height:auto;border-radius:16px;background:#04090e;border:1px solid rgba(45,212,191,.3)}
+    .fp-side h3{font-size:16px;margin:16px 0 8px;color:var(--bright)}
+    .fp-side h3:first-child{margin-top:0}
+    .fp-code{background:#01030a;border:1px solid var(--line);border-radius:12px;padding:14px;
+      font-family:ui-monospace,monospace;font-size:13px;color:#5eead4;overflow:auto}
+    .chip-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .fp-chip{border:1px solid rgba(45,212,191,.45);background:rgba(45,212,191,.07);color:var(--text);
+      border-radius:999px;padding:8px 14px;font-size:13.5px;cursor:pointer}
+    .fp-chip:hover{border-color:#2dd4bf;box-shadow:0 0 14px rgba(45,212,191,.3)}
+    .fp-chip[aria-pressed="true"],.fp-chip.on{background:rgba(45,212,191,.85);color:#04211c;font-weight:700}
+    .fp-switch{display:flex;align-items:center;gap:7px;color:var(--faint);font-size:13.5px;cursor:pointer}
+    .fp-switch input{width:18px;height:18px;accent-color:#2dd4bf}
+    #fp-status,#fp-state,#fp-util,#fp-probe-out,#fp-lut-out,#fp-bram-out{color:#5eead4;font-size:14px;line-height:1.65;margin-top:12px}
+    .note{color:var(--faint);font-size:13.5px}
+    .fp-truth{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+    .fp-truth button{border:1px solid var(--line);border-radius:10px;padding:8px 4px;cursor:pointer;
+      background:#0b1220;color:var(--faint);font-family:ui-monospace,monospace;font-size:12px}
+    .fp-truth button.on{background:rgba(45,212,191,.85);color:#04211c;font-weight:700}
+    .fp-bram{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+    .fp-bram span{border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center;
+      font-family:ui-monospace,monospace;font-size:13px;color:var(--text);background:rgba(167,139,250,.07)}
+    .fp-bram span.hot{border-color:#a78bfa;box-shadow:0 0 14px rgba(167,139,250,.5)}
+    .fp-side input[type=number]{width:74px;background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px}
+  </style>
+  <script>
+    import {
+      FABRIC_COLS, FABRIC_ROWS, cellKind, createSim, stepClock, settle, probeNet,
+      Bram, CONFIG_TECH, type FabricSim, type PlacedLut,
+    } from '../fpga/fabric';
+
+    const $ = (id: string) => document.getElementById(id) as HTMLElement;
+    const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+    let sim: FabricSim = createSim('fpga-counter');
+    let stage = 5; // start running; flow buttons replay the journey
+    let zoom: 'chip' | 'clb' | 'lut' = 'chip';
+    let selectedLut: PlacedLut = sim.example.luts[0];
+    let programProgress = 1;
+    let running = false;
+    let runTimer: number | undefined;
+    const bram = new Bram();
+    bram.write(0, 0x48); bram.write(1, 0x49); bram.write(3, 0xa5);
+
+    const STAGE_TEXT = [
+      'Netlist: gates and flip-flops from your Verilog, before any FPGA exists.',
+      'Map: logic is packed into LUT truth tables (watch the LUT count — that is the real currency).',
+      'Place: each LUT+FF lands in a CLB; BRAM/DSP columns and IO ring frame the fabric.',
+      'Route: nets thread switch matrices (PIPs). Longest route = critical path = clock limit.',
+      'Program: configuration bits stream into config SRAM — every LUT table and switch setting. (Visualization; no bitstream download.)',
+      'Run: step the clock. Signals propagate through routed fabric; probe any LUT or net.',
+    ];
+
+    function drawFabric() {
+      const canvas = document.getElementById('fp-canvas') as HTMLCanvasElement;
+      const ctx = canvas.getContext('2d')!;
+      const W = canvas.width, H = canvas.height;
+      ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
+      const pad = 44;
+      const cw = (W - pad * 2) / FABRIC_COLS;
+      const ch = (H - pad * 2) / FABRIC_ROWS;
+      const cellXY = (col: number, row: number) => ({ x: pad + col * cw, y: pad + row * ch });
+      // IO ring pads
+      ctx.fillStyle = '#f59e0b';
+      for (let i = 0; i < FABRIC_COLS; i++) {
+        ctx.fillRect(pad + i * cw + cw / 2 - 5, 16, 10, 10);
+        ctx.fillRect(pad + i * cw + cw / 2 - 5, H - 26, 10, 10);
+      }
+      for (let i = 0; i < FABRIC_ROWS; i++) {
+        ctx.fillRect(16, pad + i * ch + ch / 2 - 5, 10, 10);
+        ctx.fillRect(W - 26, pad + i * ch + ch / 2 - 5, 10, 10);
+      }
+      ctx.fillStyle = 'rgba(207,234,240,.75)'; ctx.font = '12px ui-monospace, monospace';
+      ctx.fillText('IO ring', W / 2 - 24, 14);
+      // Cells
+      const lutByCell = new Map(sim.example.luts.map((l) => [`${l.col},${l.row}`, l]));
+      for (let col = 0; col < FABRIC_COLS; col++) {
+        for (let row = 0; row < FABRIC_ROWS; row++) {
+          const { x, y } = cellXY(col, row);
+          const kind = cellKind(col);
+          const lut = lutByCell.get(`${col},${row}`);
+          const programmed = stage < 4 || programProgress >= (col * FABRIC_ROWS + row) / (FABRIC_COLS * FABRIC_ROWS);
+          ctx.fillStyle = kind === 'bram' ? 'rgba(167,139,250,.20)'
+            : kind === 'dsp' ? 'rgba(245,158,11,.18)' : 'rgba(20,36,50,.85)';
+          if (lut && stage >= 2 && programmed) {
+            const out = sim.lutOut[lut.id] ?? 0;
+            ctx.fillStyle = stage >= 5 && out ? 'rgba(45,212,191,.75)' : 'rgba(45,212,191,.30)';
+          }
+          if (input('fp-congestion').checked) {
+            const heat = sim.congestion[`${col},${row}`] ?? 0;
+            if (heat >= 3) ctx.fillStyle = 'rgba(244,114,182,.55)';
+            else if (heat === 2) ctx.fillStyle = 'rgba(245,158,11,.45)';
+          }
+          ctx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+          ctx.strokeStyle = lut === selectedLut && stage >= 2 ? '#fbbf24' : 'rgba(148,197,216,.22)';
+          ctx.lineWidth = lut === selectedLut ? 2.6 : 1;
+          ctx.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
+          if (row === 0 && kind !== 'clb') {
+            ctx.fillStyle = kind === 'bram' ? '#c4b5fd' : '#fcd34d';
+            ctx.font = 'bold 11px ui-monospace, monospace';
+            ctx.fillText(kind.toUpperCase(), x + 6, y + 16);
+          }
+          if (lut && stage >= 2) {
+            ctx.fillStyle = '#04211c'; ctx.font = 'bold 10.5px ui-monospace, monospace';
+            ctx.fillText(lut.label.split(' ')[0], x + 5, y + ch - 8);
+          }
+        }
+      }
+      // Clock tree
+      if (input('fp-clocktree').checked && stage >= 2) {
+        ctx.strokeStyle = 'rgba(56,189,248,.5)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(W / 2, pad); ctx.lineTo(W / 2, H - pad); ctx.stroke();
+        for (let row = 0; row < FABRIC_ROWS; row++) {
+          const y = pad + row * ch + ch / 2;
+          ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+        }
+        ctx.fillStyle = '#38bdf8'; ctx.font = '11px ui-monospace, monospace';
+        ctx.fillText('clock tree', W / 2 + 8, pad + 14);
+      }
+      // Routes
+      if (stage >= 3) {
+        for (const route of sim.routes) {
+          const critical = route.critical && input('fp-critical').checked;
+          ctx.strokeStyle = critical ? '#f472b6' : 'rgba(94,234,212,.75)';
+          ctx.lineWidth = critical ? 3.4 : 2;
+          ctx.beginPath();
+          route.path.forEach((cell, i) => {
+            const { x, y } = cellXY(cell.col, cell.row);
+            const cx = x + cw / 2, cy = y + ch / 2;
+            if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+          });
+          ctx.stroke();
+          // PIP dots at switch matrices
+          ctx.fillStyle = critical ? '#f472b6' : '#5eead4';
+          for (const cell of route.path) {
+            const { x, y } = cellXY(cell.col, cell.row);
+            ctx.beginPath(); ctx.arc(x + cw / 2, y + ch / 2, 2.6, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+      if (stage === 4) {
+        ctx.fillStyle = 'rgba(4,9,14,.72)'; ctx.fillRect(0, H - 64, W, 64);
+        ctx.fillStyle = '#5eead4'; ctx.font = '14px ui-monospace, monospace';
+        const bits = Array.from({ length: 64 }, (_, i) =>
+          ((i * 2654435761) >> 13) & 1).join('');
+        ctx.fillText(`config stream ▸ ${bits.slice(0, Math.floor(programProgress * 64))}`, 28, H - 36);
+        ctx.fillText(`programming ${(programProgress * 100).toFixed(0)}%`, 28, H - 14);
+      }
+      if (zoom !== 'chip') {
+        ctx.fillStyle = 'rgba(4,9,14,.55)'; ctx.fillRect(0, 0, W, 40);
+        ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 15px ui-monospace, monospace';
+        ctx.fillText(zoom === 'clb'
+          ? `CLB zoom: ${selectedLut.label} — LUT + carry + FF + muxes (detail below)`
+          : `LUT zoom: ${selectedLut.label} — SRAM truth table + mux tree (detail below)`, 24, 26);
+      }
+    }
+
+    function drawLut() {
+      const canvas = document.getElementById('fp-lut-canvas') as HTMLCanvasElement;
+      const ctx = canvas.getContext('2d')!;
+      const W = canvas.width, H = canvas.height;
+      ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
+      const lut = selectedLut;
+      const nets = { ...sim.state, ...sim.inputs };
+      const ins = lut.inputs.map((n) => nets[n] ?? 0);
+      // SRAM cells column
+      ctx.font = '12px ui-monospace, monospace';
+      lut.config.forEach((bit, row) => {
+        const y = 26 + row * ((H - 52) / Math.max(1, lut.config.length));
+        const active = lut.inputs.every((_, i) => ((row >> i) & 1) === ins[i]);
+        ctx.fillStyle = active ? '#fbbf24' : bit ? 'rgba(45,212,191,.8)' : 'rgba(20,36,50,.9)';
+        ctx.fillRect(30, y, 54, 15);
+        ctx.fillStyle = active ? '#04211c' : 'rgba(207,234,240,.85)';
+        ctx.fillText(`${row.toString(2).padStart(lut.inputs.length, '0')} → ${bit}`, 36, y + 12);
+      });
+      ctx.fillStyle = 'rgba(207,234,240,.85)';
+      ctx.fillText('config SRAM (truth table)', 30, 18);
+      // Mux tree
+      const levels = lut.inputs.length;
+      for (let level = 0; level < levels; level++) {
+        const count = Math.pow(2, levels - level - 1);
+        for (let i = 0; i < count; i++) {
+          const x = 190 + level * 92;
+          const y = 40 + (i + 0.5) * ((H - 80) / count);
+          ctx.strokeStyle = ins[level] ? '#fbbf24' : 'rgba(148,197,216,.5)';
+          ctx.lineWidth = ins[level] ? 3 : 1.6;
+          ctx.strokeRect(x, y - 13, 46, 26);
+          ctx.fillStyle = 'rgba(207,234,240,.9)';
+          ctx.fillText(`mux`, x + 9, y + 4);
+        }
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`${lut.inputs[level]}=${ins[level]}`, 190 + level * 92, H - 12);
+      }
+      const out = sim.lutOut[lut.id] ?? 0;
+      ctx.fillStyle = out ? '#2dd4bf' : 'rgba(20,36,50,.9)';
+      ctx.beginPath(); ctx.arc(W - 52, H / 2, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = out ? '#04211c' : 'rgba(207,234,240,.9)';
+      ctx.font = 'bold 18px ui-monospace, monospace';
+      ctx.fillText(String(out), W - 58, H / 2 + 6);
+      ctx.font = '12px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(207,234,240,.85)';
+      ctx.fillText(lut.registered ? '→ FF (registered)' : '→ output mux', W - 128, H / 2 + 48);
+      $('fp-lut-title').textContent = `${lut.label} — LUT${lut.inputs.length} truth table (${lut.config.length} config bits)`;
+      $('fp-lut-out').textContent =
+        `inputs ${lut.inputs.map((n, i) => `${n}=${ins[i]}`).join(' ')} → LUT out ${out}` +
+        (lut.registered ? ` · FF state ${lut.stateBit}=${sim.state[lut.stateBit ?? ''] ?? 0}` : ' · combinational (mux bypass)');
+      // Truth table editor
+      const truth = $('fp-truth');
+      truth.innerHTML = '';
+      lut.config.forEach((bit, row) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = bit ? 'on' : '';
+        b.textContent = `${row.toString(2).padStart(lut.inputs.length, '0')}:${bit}`;
+        b.setAttribute('aria-label', `Toggle config bit row ${row}`);
+        b.addEventListener('click', () => {
+          lut.config[row] = bit ^ 1;
+          settle(sim); render();
+        });
+        truth.appendChild(b);
+      });
+    }
+
+    function render() {
+      drawFabric();
+      drawLut();
+      $('fp-verilog').textContent = sim.example.verilog;
+      $('fp-teach').textContent = sim.example.teach;
+      $('fp-status').textContent = STAGE_TEXT[stage];
+      document.querySelectorAll('.fp-stage').forEach((b) =>
+        b.classList.toggle('on', Number((b as HTMLElement).dataset.stage) === stage));
+      document.querySelectorAll('.fp-example').forEach((b) =>
+        b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.example === sim.example.id)));
+      document.querySelectorAll('.fp-zoom').forEach((b) =>
+        b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.zoom === zoom)));
+      const stateText = Object.entries(sim.state).map(([k, v]) => `${k}=${v}`).join(' ');
+      const outText = Object.entries(sim.outputs).map(([k, v]) => `${k}=${v}`).join(' ');
+      $('fp-state').innerHTML = `cycle ${sim.cycles} · state ${stateText || '—'}<br>outputs ${outText}`;
+      const u = sim.utilization;
+      const pips = sim.routes.reduce((sum, r) => sum + r.pips, 0);
+      $('fp-util').innerHTML =
+        `LUTs ${u.lutsUsed}/${u.lutsTotal} · FFs ${u.ffsUsed} · BRAM ${u.bramUsed} · DSP ${u.dspUsed}<br>` +
+        `routes ${sim.routes.length} nets · ${pips} PIPs · critical path ${Math.max(0, ...sim.routes.map((r) => r.path.length))} hops`;
+      // IO pins
+      const io = $('fp-io');
+      io.innerHTML = '';
+      for (const pin of sim.example.ioPins) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'fp-chip';
+        const val = probeNet(sim, pin.net) ?? sim.inputs[pin.net] ?? 0;
+        b.textContent = `${pin.name} ${pin.direction === 'in' ? '▸' : '◂'} ${val}`;
+        b.setAttribute('aria-label', `IO pin ${pin.name} ${pin.direction} value ${val}`);
+        if (pin.direction === 'in' && pin.net in sim.inputs) {
+          b.addEventListener('click', () => { sim.inputs[pin.net] ^= 1; settle(sim); render(); });
+        }
+        io.appendChild(b);
+      }
+      // Probe nets
+      const probes = $('fp-probes');
+      probes.innerHTML = '';
+      const nets = [...sim.example.stateBits, ...Object.keys(sim.outputs)];
+      for (const net of nets) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'fp-chip'; b.textContent = net;
+        b.addEventListener('click', () => {
+          $('fp-probe-out').textContent = `probe ${net} = ${probeNet(sim, net)} (cycle ${sim.cycles})`;
+        });
+        probes.appendChild(b);
+      }
+      // BRAM view
+      const bramEl = $('fp-bram');
+      bramEl.innerHTML = bram.words.map((w, i) =>
+        `<span data-bram="${i}">[${i}] ${w.toString(16).padStart(2, '0')}</span>`).join('');
+    }
+
+    function loadExample(id: string) {
+      sim = createSim(id);
+      selectedLut = sim.example.luts[0];
+      stage = 5; programProgress = 1;
+      render();
+    }
+    document.querySelectorAll('.fp-example').forEach((b) => b.addEventListener('click', () =>
+      loadExample((b as HTMLElement).dataset.example ?? 'fpga-counter')));
+    document.querySelectorAll('.fp-stage').forEach((b) => b.addEventListener('click', () => {
+      stage = Number((b as HTMLElement).dataset.stage);
+      if (stage === 4) {
+        programProgress = 0;
+        const tick = () => {
+          programProgress = Math.min(1, programProgress + 0.04);
+          render();
+          if (programProgress < 1) requestAnimationFrame(tick);
+        };
+        tick();
+      } else render();
+    }));
+    $('fp-play-flow').addEventListener('click', async () => {
+      for (let s = 0; s <= 5; s++) {
+        stage = s;
+        if (s === 4) {
+          programProgress = 0;
+          await new Promise<void>((resolve) => {
+            const tick = () => {
+              programProgress = Math.min(1, programProgress + 0.05);
+              render();
+              if (programProgress < 1) requestAnimationFrame(tick); else resolve();
+            };
+            tick();
+          });
+        } else {
+          render();
+          await new Promise((r) => setTimeout(r, 900));
+        }
+      }
+    });
+    document.querySelectorAll('.fp-zoom').forEach((b) => b.addEventListener('click', () => {
+      zoom = (b as HTMLElement).dataset.zoom as typeof zoom;
+      render();
+      if (zoom !== 'chip') document.getElementById('inside')?.scrollIntoView({ behavior: 'smooth' });
+    }));
+    ['fp-congestion', 'fp-critical', 'fp-clocktree'].forEach((id) =>
+      input(id).addEventListener('input', render));
+    $('fp-step').addEventListener('click', () => { stage = 5; stepClock(sim); render(); });
+    $('fp-reset').addEventListener('click', () => loadExample(sim.example.id));
+    $('fp-run').addEventListener('click', () => {
+      running = !running;
+      $('fp-run').setAttribute('aria-pressed', String(running));
+      $('fp-run').textContent = running ? '⏸ Pause' : '▶ Run';
+      if (running) {
+        stage = 5;
+        runTimer = window.setInterval(() => { stepClock(sim); render(); }, 650);
+      } else if (runTimer) clearInterval(runTimer);
+    });
+    (document.getElementById('fp-canvas') as HTMLCanvasElement).addEventListener('click', (ev) => {
+      const canvas = ev.currentTarget as HTMLCanvasElement;
+      const rect = canvas.getBoundingClientRect();
+      const pad = 44;
+      const cw = (canvas.width - pad * 2) / FABRIC_COLS;
+      const ch = (canvas.height - pad * 2) / FABRIC_ROWS;
+      const col = Math.floor(((ev.clientX - rect.left) / rect.width * canvas.width - pad) / cw);
+      const row = Math.floor(((ev.clientY - rect.top) / rect.height * canvas.height - pad) / ch);
+      const lut = sim.example.luts.find((l) => l.col === col && l.row === row);
+      if (lut) {
+        selectedLut = lut;
+        zoom = 'clb';
+        $('fp-probe-out').textContent =
+          `probe ${lut.label} @ CLB(${col},${row}) = ${sim.lutOut[lut.id]} · inputs ${lut.inputs.join(', ')}`;
+        render();
+      }
+    });
+    // BRAM controls
+    $('fp-bram-write').addEventListener('click', () => {
+      const addr = Number(input('fp-bram-addr').value);
+      const data = Number(input('fp-bram-data').value);
+      bram.write(addr, data);
+      render();
+      document.querySelector(`[data-bram="${addr & 15}"]`)?.classList.add('hot');
+      $('fp-bram-out').textContent = `BRAM write [${addr & 15}] = 0x${(data & 0xff).toString(16).padStart(2, '0')}`;
+    });
+    $('fp-bram-read').addEventListener('click', () => {
+      const addr = Number(input('fp-bram-addr').value);
+      render();
+      document.querySelector(`[data-bram="${addr & 15}"]`)?.classList.add('hot');
+      $('fp-bram-out').textContent = `BRAM read [${addr & 15}] = 0x${bram.read(addr).toString(16).padStart(2, '0')} (${bram.read(addr)})`;
+    });
+    document.querySelectorAll('.fp-config').forEach((b) => b.addEventListener('click', () => {
+      const key = (b as HTMLElement).dataset.config as keyof typeof CONFIG_TECH;
+      document.querySelectorAll('.fp-config').forEach((x) =>
+        x.setAttribute('aria-pressed', String(x === b)));
+      $('fp-config-note').textContent = `${CONFIG_TECH[key].label}: ${CONFIG_TECH[key].note}`;
+    }));
+    $('fp-config-note').textContent = `${CONFIG_TECH.sram.label}: ${CONFIG_TECH.sram.note}`;
+    const wanted = new URLSearchParams(location.search).get('example');
+    loadExample(wanted ?? 'fpga-counter');
+  </script>
+</BaseLayout>

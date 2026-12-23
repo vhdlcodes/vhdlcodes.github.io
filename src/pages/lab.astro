@@ -78,6 +78,7 @@ const boardOptions = Object.values(BOARDS);
             <option value="">Lab + Maker</option>
             <option value="lab">HDL Lab</option>
             <option value="maker">Maker</option>
+            <option value="fpga">FPGA Explorer</option>
           </select>
         </label>
       </div>
@@ -96,7 +97,7 @@ const boardOptions = Object.values(BOARDS);
             data-search={`${e.title} ${e.description} ${e.tags.join(' ')} ${e.language} ${e.board} ${e.protocol ?? ''}`.toLowerCase()}
           >
             <span class="catalog-tags">
-              <i>{e.surface === 'lab' ? 'HDL Lab' : 'Maker'}</i>
+              <i>{e.surface === 'lab' ? 'HDL Lab' : e.surface === 'fpga' ? 'FPGA' : 'Maker'}</i>
               <i>{e.language}</i>
               <i>{e.difficulty}</i>
               {e.protocol && <i>{e.protocol}</i>}

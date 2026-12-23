@@ -1,0 +1,26 @@
+{
+  "id": "fpga-uart",
+  "title": "FPGA fabric: UART shift register",
+  "label": "FPGA fabric: UART shift register",
+  "surface": "fpga",
+  "language": "verilog",
+  "board": "generic fabric 12x8",
+  "difficulty": "intermediate",
+  "tags": [
+    "fpga",
+    "uart",
+    "shift-register",
+    "serial"
+  ],
+  "protocol": "UART",
+  "description": "Serial transmission as four flip-flops in four CLBs shifting bits to the TX pin.",
+  "expectedOutput": "Bits shift toward tx each clock step; probe b0..b3.",
+  "engine": "fabric",
+  "topModule": "uart_tx",
+  "files": [
+    "uart_tx.v"
+  ],
+  "translatedFile": null,
+  "href": "/fpga/?example=fpga-uart",
+  "order": 204
+}
