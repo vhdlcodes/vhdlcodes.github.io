@@ -1,0 +1,153 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Wireless Lab — beamforming, Wi-Fi, Bluetooth, radio · vhdlcodes"
+  description="Interactive wireless: FM/AM resonance, antenna patterns, phased-array beamforming, how Wi-Fi shares the air, Bluetooth LE GATT, and building your own wireless protocol."
+>
+  <main class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">// wireless lab</p>
+      <h1>Radio you can<br /><span class="grad">see and steer.</span></h1>
+      <p class="lede">
+        Wireless is usually taught as equations. Here it is a bench: build the
+        FM tank on a breadboard, phase an antenna array and steer its beam,
+        watch Wi-Fi stations back off, scan Bluetooth advertisements — then
+        design your own protocol and measure its bit errors. Simplified
+        teaching models, labelled honestly; the resonance and array maths are exact.
+      </p>
+      <div class="cta">
+        <a class="btn solid" href="/maker/">Build radio in Maker →</a>
+        <a class="btn" href="/learn/#wireless">Wireless track</a>
+      </div>
+    </div>
+
+    <section class="block reveal" aria-label="Beamforming playground">
+      <div class="sec-head">
+        <span class="no">01</span><h2 style="font-size:30px">Beamforming playground</h2>
+        <p>A phased array: identical antennas, controlled phase delays. The waves add up in one direction and cancel elsewhere — that is the beam. Drag the phase step and steer it.</p>
+      </div>
+      <div class="wl-panel">
+        <canvas id="beam-canvas" width="860" height="420" aria-label="Antenna array radiation pattern"></canvas>
+        <div class="wl-controls">
+          <label>Elements <b id="beam-n-read">6</b>
+            <input id="beam-n" type="range" min="2" max="12" step="1" value="6" aria-label="Element count" /></label>
+          <label>Phase step <b id="beam-p-read">30°</b>
+            <input id="beam-p" type="range" min="-180" max="180" step="5" value="30" aria-label="Phase step degrees" /></label>
+          <label>Spacing <b id="beam-d-read">0.50 λ</b>
+            <input id="beam-d" type="range" min="0.25" max="1" step="0.05" value="0.5" aria-label="Element spacing in wavelengths" /></label>
+          <p class="mono" id="beam-out" aria-live="polite"></p>
+          <p class="note">Same maths steers Wi-Fi and 5G beams. Build it with placeable array elements on the Maker grid and drag each element’s phase dial.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block reveal" style="padding-top:44px" aria-label="Wi-Fi and Bluetooth">
+      <div class="sec-head">
+        <span class="no">02</span><h2 style="font-size:30px">Wi-Fi &amp; Bluetooth, hands-on</h2>
+        <p>Protocols are behaviours. Watch them behave.</p>
+      </div>
+      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+        <article class="card">
+          <span class="tag">Wi-Fi · 802.11</span>
+          <h3>How Wi-Fi shares the air</h3>
+          <p>Stations listen before talking (CSMA/CA), wait a random backoff when the channel is busy, and adapt rate to signal strength. In Maker: scan APs with RSSI, associate, serve a web LED, publish MQTT — and move the virtual router to feel the rate fall.</p>
+          <div class="meta"><a href="/maker/">RUN IN MAKER →</a><span>●</span></div>
+        </article>
+        <article class="card">
+          <span class="tag">Bluetooth LE</span>
+          <h3>Advertising &amp; GATT</h3>
+          <p>A beacon shouts its name on three advertising channels; a scanner listens, connects, and reads GATT characteristics. Build the beacon on the breadboard, or attach your real BLE device through the browser bridge.</p>
+          <div class="meta"><a href="/maker/">RUN IN MAKER →</a><span>●</span></div>
+        </article>
+        <article class="card">
+          <span class="tag">FM / AM radio</span>
+          <h3>Resonance is station selection</h3>
+          <p>An LC tank rings at f = 1/(2π√LC) and rejects everything else. Antenna → 100 nH + 25 pF tank (100.7 MHz) → receiver module → speaker, built part by part on the breadboard, spectrum and demodulated audio live.</p>
+          <div class="meta"><a href="/maker/">BUILD THE RADIO →</a><span>●</span></div>
+        </article>
+        <article class="card">
+          <span class="tag">Your protocol</span>
+          <h3>Build your own wireless protocol</h3>
+          <p>Choose preamble, sync word, packet format, CRC and modulation; push it through noise and interference; read BER vs SNR. Then implement the same protocol in RTL in the HDL Lab — software idea, hardware proof.</p>
+          <div class="meta"><a href="/maker/">PROTOCOL BUILDER →</a><span>●</span></div>
+        </article>
+        <article class="card">
+          <span class="tag">New tech showcases</span>
+          <h3>LoRa · UWB · NFC · GNSS</h3>
+          <p>Chirp spread spectrum, centimetre ranging, near-field coupling, satellite signals below the noise floor — the technologies rarely showcased, explained as runnable models. Planned in the wireless panel, labelled as such.</p>
+          <div class="meta"><span>PLANNED · LABELLED</span><span>○</span></div>
+        </article>
+        <article class="card">
+          <span class="tag">Real hardware</span>
+          <h3>Your actual Bluetooth</h3>
+          <p>Connect a real BLE device from the browser, browse its GATT services, and let your virtual ESP32-class board talk to it. Chrome/Edge desktop; capability matrix in Maker says plainly where it works.</p>
+          <div class="meta"><a href="/maker/">REAL-HARDWARE BRIDGE →</a><span>●</span></div>
+        </article>
+      </div>
+    </section>
+    <div style="height:84px"></div>
+  </main>
+  <style>
+    .wl-panel{display:flex;gap:24px;flex-wrap:wrap;padding:22px;border-radius:18px;
+      border:1px solid rgba(167,139,250,.35);background:linear-gradient(160deg,rgba(26,24,52,.65),rgba(8,14,24,.88))}
+    #beam-canvas{flex:1;min-width:300px;max-width:640px;width:100%;height:auto;border-radius:12px;background:#04090e}
+    .wl-controls{flex:1;min-width:250px;display:grid;gap:16px;align-content:start}
+    .wl-controls label{display:grid;gap:6px;color:var(--faint);font-size:14px}
+    .wl-controls input[type=range]{width:100%;accent-color:#a78bfa}
+    .wl-controls .note{color:var(--faint);font-size:13.5px}
+    #beam-out{color:#c4b5fd;font-size:15px}
+    .card .meta a{color:#2dd4bf;text-decoration:none}
+  </style>
+  <script>
+    const canvas = document.getElementById('beam-canvas') as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d')!;
+    const nEl = document.getElementById('beam-n') as HTMLInputElement;
+    const pEl = document.getElementById('beam-p') as HTMLInputElement;
+    const dEl = document.getElementById('beam-d') as HTMLInputElement;
+    const out = document.getElementById('beam-out') as HTMLElement;
+    // Array factor |AF(theta)| for a uniform linear array, exact maths.
+    const draw = () => {
+      const N = Number(nEl.value), phase = Number(pEl.value) * Math.PI / 180, d = Number(dEl.value);
+      (document.getElementById('beam-n-read') as HTMLElement).textContent = String(N);
+      (document.getElementById('beam-p-read') as HTMLElement).textContent = `${pEl.value}°`;
+      (document.getElementById('beam-d-read') as HTMLElement).textContent = `${d.toFixed(2)} λ`;
+      const W = canvas.width, H = canvas.height, cx = W / 2, cy = H - 56, R = Math.min(W / 2 - 30, H - 110);
+      ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(148,197,216,.16)';
+      for (const f of [0.33, 0.66, 1]) { ctx.beginPath(); ctx.arc(cx, cy, R * f, Math.PI, 2 * Math.PI); ctx.stroke(); }
+      let peak = -90, peakVal = 0;
+      const pts: [number, number][] = [];
+      for (let deg = -90; deg <= 90; deg += 0.5) {
+        const th = deg * Math.PI / 180;
+        const psi = 2 * Math.PI * d * Math.sin(th) + phase;
+        const af = Math.abs(Math.sin(N * psi / 2) / (N * Math.sin(psi / 2) || 1));
+        const v = Number.isFinite(af) ? Math.min(1, af) : 1;
+        if (v > peakVal) { peakVal = v; peak = deg; }
+        const rr = R * Math.pow(v, 0.6);
+        pts.push([cx + rr * Math.sin(th), cy - rr * Math.cos(th)]);
+      }
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      pts.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(167,139,250,.20)'; ctx.fill();
+      ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2.4;
+      ctx.shadowColor = 'rgba(167,139,250,.8)'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+      // Elements along the base.
+      for (let i = 0; i < N; i++) {
+        const x = cx + (i - (N - 1) / 2) * 34;
+        ctx.fillStyle = '#2dd4bf'; ctx.beginPath(); ctx.arc(x, cy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(45,212,191,.6)'; ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x, cy - 20); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = '13px ui-monospace, monospace';
+      ctx.fillText('-90°', cx - R - 6, cy + 22); ctx.fillText('0°', cx - 8, cy - R - 10); ctx.fillText('+90°', cx + R - 26, cy + 22);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`beam → ${peak.toFixed(0)}°`, cx + R * Math.sin(peak * Math.PI / 180) - 34, cy - R * Math.cos(peak * Math.PI / 180) - 14);
+      out.textContent = `${N} elements · phase step ${pEl.value}° · spacing ${d.toFixed(2)}λ → main beam at ${peak.toFixed(0)}°` +
+        (d > 0.5 ? ' · spacing > λ/2: watch grating lobes appear' : '');
+    };
+    [nEl, pEl, dEl].forEach((el) => el.addEventListener('input', draw));
+    draw();
+  </script>
+</BaseLayout>

@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="404 — signal not found · vhdlcodes"
+  description="That page is not on this bench. Head to the HDL Lab, Maker, Learn tracks, or search."
+>
+  <main class="wrap">
+    <div class="page-head" style="text-align:center">
+      <p class="eyebrow">// 404 · floating node</p>
+      <h1>Signal<br /><span class="grad">not found.</span></h1>
+      <p class="lede" style="margin-inline:auto">
+        This node isn’t connected to anything — in hardware that means it
+        floats and reads noise. Let’s tie it to something real:
+      </p>
+      <div class="cta" style="justify-content:center">
+        <a class="btn solid" href="/lab/">Open the HDL Lab →</a>
+        <a class="btn" href="/maker/">Maker bench</a>
+        <a class="btn" href="/learn/">Learn tracks</a>
+        <a class="btn" href="/search/">Search</a>
+      </div>
+      <p class="mono" style="margin-top:28px;color:var(--faint)">assign found = 1'bz; // high impedance</p>
+    </div>
+    <div style="height:84px"></div>
+  </main>
+</BaseLayout>

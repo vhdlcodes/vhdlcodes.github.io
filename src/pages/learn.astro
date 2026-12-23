@@ -1,0 +1,163 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const tracks = [
+  {
+    id: 'circuits', no: '01', title: 'Circuits 101', color: '#2dd4bf',
+    blurb: 'Voltage, current, resistance — then real components on a breadboard you can burn, repair, and measure.',
+    lessons: [
+      ['Ohm’s law, live', 'Turn the dials below; then build it in Maker and watch the current dots.', '/maker/'],
+      ['LEDs need resistors', 'Forward voltage, current limiting, and what happens without one (smoke).', '/maker/'],
+      ['Capacitors charge & drain', 'RC curves on the wave viewer, ESR and leakage included.', '/maker/'],
+      ['Transistors as switches', 'Drive a relay and a motor from a tiny GPIO current.', '/maker/'],
+      ['Switch bounce is real', 'See contact chatter on the scope, then debounce it in code and with a capacitor.', '/maker/'],
+    ],
+  },
+  {
+    id: 'pcb', no: '02', title: 'PCB Design', color: '#f59e0b',
+    blurb: 'From a working breadboard circuit to a board: footprints, routing, ground pour, DRC, stackup.',
+    lessons: [
+      ['Schematic → footprints', 'Every part gets a land pattern; pin 1 matters.', '/pcb/'],
+      ['Routing with 45° bends', 'Manhattan + diagonal routing, clearance, vias between layers.', '/pcb/'],
+      ['Ground pour & return paths', 'Why the copper flood is a component, not decoration.', '/pcb/'],
+      ['DRC: design rule check', 'Catch shorts and tight clearances before they catch you.', '/pcb/'],
+      ['Stackup & impedance', 'Trace width, dielectric height, and 50 Ω — calculated live.', '/pcb/'],
+    ],
+  },
+  {
+    id: 'embedded', no: '03', title: 'Embedded & IoT', color: '#38bdf8',
+    blurb: 'Arduino/ESP32-class controllers, sensors, motors, robots — and pairing the virtual board with your real one.',
+    lessons: [
+      ['Blink, then PWM fade', 'GPIO, duty cycle, and a speaker that sings.', '/maker/'],
+      ['Read the world: ADC', 'Voltage dividers, photoresistors, sensor loading.', '/maker/'],
+      ['Motors, relays, robots', 'H-bridges, flyback diodes, a line-follower in the arena.', '/maker/'],
+      ['Wi-Fi & MQTT', 'Scan, connect, publish — with RSSI you can play with.', '/wireless/'],
+      ['Virtual ⇄ real hardware', 'Mirror, co-simulate, and hardware-in-the-loop against your actual board.', '/maker/'],
+    ],
+  },
+  {
+    id: 'wireless', no: '04', title: 'Wireless', color: '#a78bfa',
+    blurb: 'Radio from first principles: resonance, antennas, beamforming, Wi-Fi, Bluetooth — then build your own protocol.',
+    lessons: [
+      ['LC resonance = station selection', 'Build the FM tank on the breadboard; dial L and C.', '/maker/'],
+      ['Antennas & field strength', 'Quarter-wave whips, wavefronts, 1/distance falloff.', '/wireless/'],
+      ['Beamforming', 'Phase an array, steer the beam, place a null.', '/wireless/'],
+      ['How Wi-Fi shares the air', 'Association, CSMA/CA backoff, channels, RSSI vs rate.', '/wireless/'],
+      ['Bluetooth LE & GATT', 'Advertising, scanning, services and characteristics.', '/wireless/'],
+      ['Build your own protocol', 'Preamble, sync, CRC, modulation — measure BER vs SNR.', '/maker/'],
+    ],
+  },
+  {
+    id: 'hdl', no: '05', title: 'HDL & Chip Design', color: '#f472b6',
+    blurb: 'VHDL, Verilog and SystemVerilog on emulated boards, waveforms, protocols, processors, RTL to GDSII.',
+    lessons: [
+      ['Clock divider (VHDL)', 'The 2016 tutorial, running live in the Lab.', '/post/clockdivider/'],
+      ['7-segment decoder', 'Combinational logic driving a real display model.', '/post/decoder_7_seg_vhdl/'],
+      ['UART echo on a board', 'Serial in, serial out, terminal + VGA tee.', '/lab/'],
+      ['Waveform craft', 'Select signals, analog-step counters, cursors and deltas.', '/lab/'],
+      ['Protocols in RTL', 'UART/SPI/I2C and ten more proven interfaces.', '/ips/'],
+      ['RISC-V Linux in a tab', 'Boot a real kernel; then ask how the core itself is built.', '/processors/'],
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title="Learn — circuits, PCB, embedded, wireless, HDL · vhdlcodes"
+  description="Guided learning tracks where every concept is a runnable simulation: circuits, PCB design, embedded/IoT, wireless and beamforming, VHDL/Verilog chip design."
+>
+  <main class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">// learn · every lesson runs</p>
+      <h1>Learn by<br /><span class="grad">building it live.</span></h1>
+      <p class="lede">
+        Five tracks, one bench. No concept is just text — each lesson opens a
+        simulation you can poke, break, burn, and fix. Start anywhere; the
+        tracks connect: circuit → PCB → controller → wireless → chip.
+      </p>
+      <div class="cta">
+        <a class="btn solid" href="/maker/">Open Maker →</a>
+        <a class="btn" href="/lab/">Open the HDL Lab</a>
+        <a class="btn" href="/search/">Search lessons</a>
+      </div>
+    </div>
+
+    <section class="block reveal" aria-label="Interactive Ohm law demo">
+      <div class="sec-head">
+        <span class="no">▶</span><h2 style="font-size:30px">Try it right here: Ohm’s law</h2>
+        <p>Drag the dials. The LED brightness and current follow V = I·R — the same solver that runs the Maker bench.</p>
+      </div>
+      <div class="ohm-demo">
+        <div class="ohm-led" id="ohm-led" aria-hidden="true"></div>
+        <div class="ohm-controls">
+          <label>Supply <b id="ohm-v-read">5.0 V</b>
+            <input id="ohm-v" type="range" min="0" max="12" step="0.1" value="5" aria-label="Supply voltage" /></label>
+          <label>Resistor <b id="ohm-r-read">220 Ω</b>
+            <input id="ohm-r" type="range" min="10" max="2000" step="10" value="220" aria-label="Resistance" /></label>
+          <p class="mono" id="ohm-out" aria-live="polite"></p>
+          <p class="note">LED forward drop ≈ 2.0 V. Above ~30 mA a real LED complains — in Maker, it smokes. <a href="/maker/">Build it there →</a></p>
+        </div>
+      </div>
+    </section>
+
+    {tracks.map((track) => (
+      <section class="block reveal" id={track.id} style="padding-top:44px">
+        <div class="sec-head">
+          <span class="no" style={`color:${track.color}`}>{track.no}</span>
+          <h2 style="font-size:30px">{track.title}</h2>
+          <p>{track.blurb}</p>
+        </div>
+        <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
+          {track.lessons.map(([title, body, href], i) => (
+            <a class="card" href={href}>
+              <span class="tag" style={`color:${track.color}`}>{track.title} · lesson {i + 1}</span>
+              <h3 style="font-size:20px">{title}</h3>
+              <p>{body}</p>
+              <div class="meta"><span>RUN IT →</span><span>●</span></div>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))}
+
+    <section class="block reveal" style="padding-top:44px">
+      <div class="sec-head">
+        <span class="no">✎</span><h2 style="font-size:30px">Writing archive</h2>
+        <p>The original tutorials (2016–present) live in Read, URLs preserved, each with a Markdown twin for AI agents.</p>
+      </div>
+      <div class="cta"><a class="btn" href="/blog/">Read the archive →</a></div>
+    </section>
+    <div style="height:84px"></div>
+  </main>
+  <style>
+    .ohm-demo{display:flex;gap:28px;flex-wrap:wrap;align-items:center;padding:24px;border-radius:18px;
+      border:1px solid rgba(45,212,191,.3);background:linear-gradient(160deg,rgba(20,36,50,.7),rgba(8,16,24,.85))}
+    .ohm-led{width:92px;height:92px;border-radius:50%;flex:none;
+      background:radial-gradient(circle at 38% 34%,#fecaca,#ef4444 55%,#7f1d1d);
+      box-shadow:0 0 44px rgba(239,68,68,.75);transition:box-shadow .12s,filter .12s}
+    .ohm-controls{flex:1;min-width:260px;display:grid;gap:14px}
+    .ohm-controls label{display:grid;gap:6px;color:var(--faint);font-size:14px}
+    .ohm-controls input[type=range]{width:100%;accent-color:#2dd4bf}
+    .ohm-controls .note{color:var(--faint);font-size:13.5px}
+    .ohm-controls .note a{color:#2dd4bf}
+    #ohm-out{color:#5eead4;font-size:15px}
+  </style>
+  <script>
+    const v = document.getElementById('ohm-v') as HTMLInputElement;
+    const r = document.getElementById('ohm-r') as HTMLInputElement;
+    const led = document.getElementById('ohm-led') as HTMLElement;
+    const out = document.getElementById('ohm-out') as HTMLElement;
+    const paint = () => {
+      const V = Number(v.value), R = Number(r.value);
+      const I = Math.max(0, (V - 2.0) / R);
+      (document.getElementById('ohm-v-read') as HTMLElement).textContent = `${V.toFixed(1)} V`;
+      (document.getElementById('ohm-r-read') as HTMLElement).textContent = `${R} Ω`;
+      const glow = Math.min(1, I / 0.02);
+      led.style.filter = `brightness(${0.25 + glow * 1.15})`;
+      led.style.boxShadow = `0 0 ${10 + glow * 60}px rgba(239,68,68,${0.15 + glow * 0.75})`;
+      out.textContent = `I = (V − Vf) / R = (${V.toFixed(1)} − 2.0) / ${R} = ${(I * 1000).toFixed(1)} mA` +
+        (I > 0.03 ? '  ⚠ over 30 mA — this LED would burn in Maker' : I > 0.001 ? '  ✓ happy LED' : '  · below forward voltage, LED off');
+    };
+    v.addEventListener('input', paint); r.addEventListener('input', paint); paint();
+  </script>
+</BaseLayout>

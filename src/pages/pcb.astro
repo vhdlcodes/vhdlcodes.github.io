@@ -1,0 +1,364 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="PCB Design Studio — layout, routing, DRC, stackup · vhdlcodes"
+  description="Interactive PCB design teaching studio: footprints, 45-degree routing, ground pour, vias, silkscreen, DRC lessons, stackup and impedance — emulation-first, no fabrication promise."
+>
+  <main class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">// pcb design studio · v1</p>
+      <h1>Breadboard worked?<br /><span class="grad">Now lay out the board.</span></h1>
+      <p class="lede">
+        The Maker blink circuit, promoted to a PCB. Drag footprints, route
+        copper at 45°, drop vias, flood the ground pour, run DRC, and check
+        your stackup impedance. Teaching-first and emulation-first: this
+        studio teaches layout and previews layers — it does not promise
+        fabrication files for a fab house.
+      </p>
+      <div class="cta">
+        <a class="btn solid" href="#studio">Open the studio ↓</a>
+        <a class="btn" href="/maker/">Back to Maker</a>
+        <a class="btn" href="/learn/#pcb">PCB track</a>
+      </div>
+    </div>
+
+    <section class="block reveal" id="studio" aria-label="PCB layout studio">
+      <div class="pcb-toolbar" role="toolbar" aria-label="PCB tools">
+        <button type="button" class="chip-btn pcb-tool active" data-tool="move">✋ Move parts</button>
+        <button type="button" class="chip-btn pcb-tool" data-tool="route">〰 Route</button>
+        <button type="button" class="chip-btn pcb-tool" data-tool="via">◎ Via</button>
+        <span class="pcb-sep"></span>
+        <button type="button" class="chip-btn" id="pcb-layer">Layer: TOP</button>
+        <button type="button" class="chip-btn" id="pcb-pour" aria-pressed="true">Ground pour: on</button>
+        <button type="button" class="chip-btn" id="pcb-silk" aria-pressed="true">Silkscreen: on</button>
+        <button type="button" class="chip-btn" id="pcb-drc">✓ Run DRC</button>
+        <button type="button" class="chip-btn" id="pcb-undo">↩ Undo trace</button>
+        <button type="button" class="chip-btn" id="pcb-reset">Reset board</button>
+      </div>
+      <div class="pcb-shell">
+        <canvas id="pcb-canvas" width="980" height="560" aria-label="PCB layout canvas. Drag footprints in Move mode; click pads to route in Route mode."></canvas>
+      </div>
+      <p class="mono" id="pcb-status" aria-live="polite">Move mode: drag U1, R1, D1, J1. Then Route: click a pad, click waypoints (45° snap), click the target pad.</p>
+      <div class="pcb-nets" id="pcb-nets" aria-label="Net list"></div>
+    </section>
+
+    <section class="block reveal" style="padding-top:44px" aria-label="Stackup and impedance">
+      <div class="sec-head">
+        <span class="no">01</span><h2 style="font-size:30px">Stackup &amp; impedance</h2>
+        <p>A trace over a ground plane is a transmission line. Width and dielectric height set its impedance — calculate it before it calculates you.</p>
+      </div>
+      <div class="pcb-panel">
+        <div class="pcb-stack" aria-hidden="true">
+          <div class="layer cu">TOP copper — signals</div>
+          <div class="layer di">prepreg dielectric</div>
+          <div class="layer cu gnd">GND plane — pour</div>
+          <div class="layer di">core</div>
+          <div class="layer cu pwr">PWR plane</div>
+          <div class="layer di">prepreg dielectric</div>
+          <div class="layer cu">BOTTOM copper — signals</div>
+        </div>
+        <div class="pcb-controls">
+          <label>Trace width <b id="imp-w-read">0.30 mm</b>
+            <input id="imp-w" type="range" min="0.1" max="1" step="0.02" value="0.3" aria-label="Trace width millimetres" /></label>
+          <label>Dielectric height <b id="imp-h-read">0.20 mm</b>
+            <input id="imp-h" type="range" min="0.05" max="0.6" step="0.01" value="0.2" aria-label="Dielectric height millimetres" /></label>
+          <label>Copper thickness <b id="imp-t-read">35 µm (1 oz)</b>
+            <input id="imp-t" type="range" min="18" max="70" step="1" value="35" aria-label="Copper thickness micrometres" /></label>
+          <p class="mono" id="imp-out" aria-live="polite"></p>
+          <p class="note">Microstrip approximation (FR-4, εr≈4.2). 50 Ω is the RF/USB-class target; wider trace or thinner dielectric lowers impedance.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block reveal" style="padding-top:44px" aria-label="Layer viewer">
+      <div class="sec-head">
+        <span class="no">02</span><h2 style="font-size:30px">Layer viewer (Gerber-style)</h2>
+        <p>What a fab would see, layer by layer. Preview only — teaching model, not fabrication output.</p>
+      </div>
+      <div class="pcb-toolbar" role="tablist" aria-label="Layers">
+        <button type="button" class="chip-btn gerber-tab active" data-layer="top">Top copper</button>
+        <button type="button" class="chip-btn gerber-tab" data-layer="bottom">Bottom copper</button>
+        <button type="button" class="chip-btn gerber-tab" data-layer="silk">Silkscreen</button>
+        <button type="button" class="chip-btn gerber-tab" data-layer="drill">Drill</button>
+      </div>
+      <div class="pcb-shell"><canvas id="gerber-canvas" width="980" height="420" aria-label="Gerber-style layer preview"></canvas></div>
+    </section>
+
+    <section class="block reveal" style="padding-top:44px">
+      <div class="sec-head">
+        <span class="no">03</span><h2 style="font-size:30px">Layout lessons</h2>
+        <p>The rules behind the DRC button.</p>
+      </div>
+      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
+        <article class="card"><span class="tag">Clearance</span><h3 style="font-size:20px">Copper needs elbow room</h3><p>Traces too close to pads or each other short during etching. DRC flags anything under the clearance rule — route around, not through.</p></article>
+        <article class="card"><span class="tag">Return path</span><h3 style="font-size:20px">Ground pour is a component</h3><p>Every signal current returns through ground. A solid pour under your traces keeps loops small, noise low, and impedance predictable.</p></article>
+        <article class="card"><span class="tag">45° bends</span><h3 style="font-size:20px">No sharp corners</h3><p>Acute angles trap etchant and reflect fast edges. Manhattan + 45° routing is the house style — the router snaps for you.</p></article>
+        <article class="card"><span class="tag">Vias</span><h3 style="font-size:20px">Change layers deliberately</h3><p>A via is a plated hole: useful, but each one adds inductance. Cross layers where you must, stitch ground pours generously.</p></article>
+        <article class="card"><span class="tag">Silkscreen</span><h3 style="font-size:20px">Label for the human</h3><p>Reference designators, pin-1 dots, polarity marks. The person assembling at 2 a.m. is future you.</p></article>
+        <article class="card"><span class="tag">From Maker</span><h3 style="font-size:20px">Schematic first</h3><p>This board starts as the Maker blink circuit (controller → 220 Ω → LED). Prove it on the breadboard, then lay it out here.</p><div class="meta"><a href="/maker/">OPEN MAKER →</a><span>●</span></div></article>
+      </div>
+    </section>
+    <div style="height:84px"></div>
+  </main>
+  <style>
+    .pcb-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+    .pcb-sep{width:14px}
+    .chip-btn{padding:8px 14px;border-radius:999px;border:1px solid rgba(148,197,216,.35);
+      background:rgba(16,30,42,.8);color:#cfeaf0;cursor:pointer;font:inherit;font-size:14px}
+    .chip-btn.active{background:rgba(45,212,191,.2);border-color:rgba(45,212,191,.8);color:#5eead4}
+    .pcb-shell{border-radius:16px;overflow:hidden;border:1px solid rgba(45,212,191,.3);
+      box-shadow:0 18px 44px rgba(0,0,0,.45)}
+    .pcb-shell canvas{display:block;width:100%;height:auto;touch-action:none;background:#06231c}
+    #pcb-status{color:#5eead4;margin:12px 2px;font-size:14px}
+    .pcb-nets{display:flex;flex-wrap:wrap;gap:8px}
+    .pcb-nets span{font-family:ui-monospace,monospace;font-size:12.5px;padding:5px 11px;border-radius:999px;
+      border:1px solid rgba(148,197,216,.3);color:#cfeaf0}
+    .pcb-nets span.done{border-color:rgba(45,212,191,.8);color:#5eead4}
+    .pcb-panel{display:flex;gap:26px;flex-wrap:wrap;padding:22px;border-radius:18px;
+      border:1px solid rgba(245,158,11,.3);background:linear-gradient(160deg,rgba(36,28,12,.55),rgba(8,14,24,.88))}
+    .pcb-stack{flex:1;min-width:260px;display:grid;gap:3px;align-content:start}
+    .pcb-stack .layer{padding:9px 14px;border-radius:6px;font-family:ui-monospace,monospace;font-size:13px}
+    .pcb-stack .cu{background:linear-gradient(90deg,#b45309,#f59e0b);color:#1c1005;font-weight:700}
+    .pcb-stack .cu.gnd{background:linear-gradient(90deg,#0f766e,#2dd4bf)}
+    .pcb-stack .cu.pwr{background:linear-gradient(90deg,#7c3aed,#a78bfa)}
+    .pcb-stack .di{background:rgba(148,197,216,.14);color:var(--faint)}
+    .pcb-controls{flex:1;min-width:260px;display:grid;gap:16px;align-content:start}
+    .pcb-controls label{display:grid;gap:6px;color:var(--faint);font-size:14px}
+    .pcb-controls input[type=range]{width:100%;accent-color:#f59e0b}
+    .pcb-controls .note{color:var(--faint);font-size:13.5px}
+    #imp-out{color:#fbbf24;font-size:15px}
+    .card .meta a{color:#2dd4bf;text-decoration:none}
+  </style>
+  <script>
+    interface Pad { id: string; net: string; dx: number; dy: number }
+    interface Part { ref: string; label: string; x: number; y: number; w: number; h: number; color: string; pads: Pad[] }
+    interface Trace { net: string; layer: 'top' | 'bottom'; pts: [number, number][] }
+    const canvas = document.getElementById('pcb-canvas') as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d')!;
+    const status = document.getElementById('pcb-status') as HTMLElement;
+    const netsEl = document.getElementById('pcb-nets') as HTMLElement;
+    const NET_COLORS: Record<string, string> = { 'D13': '#f59e0b', 'LED_A': '#f472b6', 'GND': '#2dd4bf', '5V': '#ef4444' };
+    const freshParts = (): Part[] => [
+      { ref: 'U1', label: 'controller', x: 170, y: 250, w: 190, h: 150, color: '#123c33', pads: [
+        { id: 'U1.D13', net: 'D13', dx: 95, dy: -40 }, { id: 'U1.5V', net: '5V', dx: 95, dy: 0 }, { id: 'U1.GND', net: 'GND', dx: 95, dy: 40 }] },
+      { ref: 'R1', label: '220 Ω', x: 500, y: 210, w: 120, h: 54, color: '#3b2f16', pads: [
+        { id: 'R1.1', net: 'D13', dx: -60, dy: 0 }, { id: 'R1.2', net: 'LED_A', dx: 60, dy: 0 }] },
+      { ref: 'D1', label: 'LED', x: 720, y: 210, w: 84, h: 64, color: '#3d1420', pads: [
+        { id: 'D1.A', net: 'LED_A', dx: -42, dy: 0 }, { id: 'D1.K', net: 'GND', dx: 42, dy: 0 }] },
+      { ref: 'J1', label: 'power in', x: 500, y: 400, w: 130, h: 64, color: '#16283d', pads: [
+        { id: 'J1.5V', net: '5V', dx: -40, dy: -32 }, { id: 'J1.GND', net: 'GND', dx: 40, dy: -32 }] },
+    ];
+    let parts = freshParts();
+    let traces: Trace[] = [];
+    let vias: [number, number][] = [];
+    let tool: 'move' | 'route' | 'via' = 'move';
+    let layer: 'top' | 'bottom' = 'top';
+    let pour = true, silk = true;
+    let routing: Trace | null = null;
+    let drag: { part: Part; dx: number; dy: number } | null = null;
+    const padPos = (part: Part, pad: Pad): [number, number] => [part.x + pad.dx, part.y + pad.dy];
+    const allPads = () => parts.flatMap((part) => part.pads.map((pad) => ({ part, pad, pos: padPos(part, pad) })));
+    const netDone = (net: string) => {
+      const pads = allPads().filter((p) => p.pad.net === net);
+      return pads.every((p) => traces.some((t) => t.net === net &&
+        t.pts.some(([x, y]) => Math.hypot(x - p.pos[0], y - p.pos[1]) < 14)));
+    };
+    const renderNets = () => {
+      netsEl.innerHTML = Object.keys(NET_COLORS).map((net) =>
+        `<span class="${netDone(net) ? 'done' : ''}">${netDone(net) ? '✓' : '○'} net ${net}</span>`).join('');
+    };
+    const drawBoard = (c: CanvasRenderingContext2D, W: number, H: number, mode: string) => {
+      c.fillStyle = mode === 'silk' ? '#0a0f14' : '#06231c'; c.fillRect(0, 0, W, H);
+      if (pour && mode === 'main') {
+        c.fillStyle = 'rgba(45,212,191,.10)';
+        c.fillRect(24, 24, W - 48, H - 48);
+        c.strokeStyle = 'rgba(45,212,191,.35)'; c.setLineDash([6, 5]);
+        c.strokeRect(24, 24, W - 48, H - 48); c.setLineDash([]);
+        c.fillStyle = 'rgba(94,234,212,.65)'; c.font = '12px ui-monospace, monospace';
+        c.fillText('GND POUR', 34, 44);
+      }
+      c.strokeStyle = 'rgba(94,234,212,.5)'; c.lineWidth = 2; c.strokeRect(16, 16, W - 32, H - 32);
+      const drawTrace = (t: Trace) => {
+        if (mode === 'top' && t.layer !== 'top') return;
+        if (mode === 'bottom' && t.layer !== 'bottom') return;
+        if (mode === 'silk' || mode === 'drill') return;
+        c.strokeStyle = mode === 'main'
+          ? (t.layer === 'top' ? (NET_COLORS[t.net] ?? '#f59e0b') : '#38bdf8')
+          : '#e8f6f8';
+        c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+        c.beginPath(); t.pts.forEach(([x, y], i) => i === 0 ? c.moveTo(x, y) : c.lineTo(x, y)); c.stroke();
+      };
+      traces.forEach(drawTrace);
+      if (routing && mode === 'main') drawTrace(routing);
+      for (const [x, y] of vias) {
+        if (mode === 'silk') continue;
+        c.fillStyle = '#fbbf24'; c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#06231c'; c.beginPath(); c.arc(x, y, 3.4, 0, Math.PI * 2); c.fill();
+      }
+      for (const part of parts) {
+        if (mode === 'main') {
+          c.fillStyle = part.color;
+          c.strokeStyle = 'rgba(207,234,240,.55)'; c.lineWidth = 1.6;
+          c.beginPath(); c.roundRect(part.x - part.w / 2, part.y - part.h / 2, part.w, part.h, 10); c.fill(); c.stroke();
+          c.fillStyle = 'rgba(10,18,26,.85)';
+          c.beginPath(); c.roundRect(part.x - 34, part.y - 22, 68, 44, 6); c.fill();
+        }
+        if (silk && (mode === 'main' || mode === 'silk')) {
+          c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4;
+          c.strokeRect(part.x - part.w / 2 - 5, part.y - part.h / 2 - 5, part.w + 10, part.h + 10);
+          c.fillStyle = '#fff'; c.font = 'bold 15px ui-monospace, monospace';
+          c.fillText(part.ref, part.x - part.w / 2, part.y - part.h / 2 - 12);
+          c.font = '12px ui-monospace, monospace'; c.fillText(part.label, part.x - 30, part.y + 4);
+          c.beginPath(); c.arc(part.x - part.w / 2 + 12, part.y - part.h / 2 + 12, 4, 0, Math.PI * 2); c.fill();
+        }
+        for (const pad of part.pads) {
+          const [x, y] = padPos(part, pad);
+          if (mode === 'silk') continue;
+          c.fillStyle = mode === 'main' ? (NET_COLORS[pad.net] ?? '#fbbf24') : '#e8f6f8';
+          c.beginPath(); c.arc(x, y, 10, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#06231c'; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
+          if (mode === 'main') {
+            c.fillStyle = 'rgba(207,234,240,.92)'; c.font = '11px ui-monospace, monospace';
+            c.fillText(pad.net, x - 12, y - 16);
+          }
+        }
+      }
+    };
+    let gerberLayer = 'top';
+    const draw = () => {
+      drawBoard(ctx, canvas.width, canvas.height, 'main');
+      const g = document.getElementById('gerber-canvas') as HTMLCanvasElement;
+      drawBoard(g.getContext('2d')!, g.width, g.height, gerberLayer);
+      renderNets();
+    };
+    const pos = (e: PointerEvent): [number, number] => {
+      const rect = canvas.getBoundingClientRect();
+      return [((e.clientX - rect.left) / rect.width) * canvas.width,
+              ((e.clientY - rect.top) / rect.height) * canvas.height];
+    };
+    // Snap a segment to Manhattan/45 degrees from the previous point.
+    const snap45 = (from: [number, number], to: [number, number]): [number, number] => {
+      const dx = to[0] - from[0], dy = to[1] - from[1];
+      const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      const len = Math.max(Math.abs(dx), Math.abs(dy));
+      return [from[0] + Math.cos(ang) * len * (Math.abs(Math.cos(ang)) > 0.9 || Math.abs(Math.sin(ang)) > 0.9 ? 1 : Math.SQRT1_2 * 1.414),
+              from[1] + Math.sin(ang) * len * (Math.abs(Math.cos(ang)) > 0.9 || Math.abs(Math.sin(ang)) > 0.9 ? 1 : Math.SQRT1_2 * 1.414)];
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      const [x, y] = pos(e);
+      if (tool === 'via') { vias.push([x, y]); status.textContent = `Via placed (${vias.length}). Vias stitch layers and ground pours.`; draw(); return; }
+      if (tool === 'route') {
+        const hit = allPads().find((p) => Math.hypot(x - p.pos[0], y - p.pos[1]) < 18);
+        if (!routing) {
+          if (!hit) { status.textContent = 'Route: start by clicking a pad — its net colour follows you.'; return; }
+          routing = { net: hit.pad.net, layer, pts: [hit.pos] };
+          status.textContent = `Routing net ${hit.pad.net} on ${layer}. Click waypoints (45° snap), finish on a ${hit.pad.net} pad.`;
+        } else if (hit && hit.pad.net === routing.net && routing.pts.length >= 1) {
+          routing.pts.push(snap45(routing.pts[routing.pts.length - 1], hit.pos), hit.pos);
+          traces.push(routing);
+          status.textContent = `✓ Net ${routing.net} routed on ${routing.layer}. ${Object.keys(NET_COLORS).filter(netDone).length}/4 nets complete.`;
+          routing = null;
+        } else if (hit) {
+          status.textContent = `⚠ That pad is net ${hit.pad.net} — connecting it to ${routing.net} would short them. DRC would flag this.`;
+          return;
+        } else {
+          routing.pts.push(snap45(routing.pts[routing.pts.length - 1], [x, y]));
+        }
+        draw(); return;
+      }
+      const part = [...parts].reverse().find((p) =>
+        Math.abs(x - p.x) <= p.w / 2 && Math.abs(y - p.y) <= p.h / 2);
+      if (part) { drag = { part, dx: x - part.x, dy: y - part.y }; canvas.setPointerCapture(e.pointerId); }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const [x, y] = pos(e);
+      drag.part.x = Math.max(80, Math.min(canvas.width - 80, x - drag.dx));
+      drag.part.y = Math.max(70, Math.min(canvas.height - 70, y - drag.dy));
+      draw();
+    });
+    canvas.addEventListener('pointerup', () => { drag = null; });
+    document.querySelectorAll<HTMLButtonElement>('.pcb-tool').forEach((b) =>
+      b.addEventListener('click', () => {
+        tool = b.dataset.tool as typeof tool; routing = null;
+        document.querySelectorAll('.pcb-tool').forEach((x) => x.classList.toggle('active', x === b));
+        status.textContent = tool === 'move' ? 'Move mode: drag footprints. Keep decoupling close, connectors at the edge.'
+          : tool === 'route' ? 'Route mode: click a pad, click 45° waypoints, click the matching pad.'
+          : 'Via mode: click anywhere to drop a via.';
+        draw();
+      }));
+    (document.getElementById('pcb-layer') as HTMLButtonElement).addEventListener('click', (e) => {
+      layer = layer === 'top' ? 'bottom' : 'top';
+      (e.currentTarget as HTMLButtonElement).textContent = `Layer: ${layer.toUpperCase()}`;
+      status.textContent = `Routing layer: ${layer}. Bottom traces draw blue.`;
+    });
+    const toggle = (id: string, fn: () => boolean, label: string) => {
+      (document.getElementById(id) as HTMLButtonElement).addEventListener('click', (e) => {
+        const on = fn();
+        (e.currentTarget as HTMLButtonElement).textContent = `${label}: ${on ? 'on' : 'off'}`;
+        (e.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(on));
+        draw();
+      });
+    };
+    toggle('pcb-pour', () => (pour = !pour), 'Ground pour');
+    toggle('pcb-silk', () => (silk = !silk), 'Silkscreen');
+    (document.getElementById('pcb-undo') as HTMLButtonElement).addEventListener('click', () => {
+      traces.pop(); status.textContent = 'Last trace removed.'; draw();
+    });
+    (document.getElementById('pcb-reset') as HTMLButtonElement).addEventListener('click', () => {
+      parts = freshParts(); traces = []; vias = []; routing = null;
+      status.textContent = 'Board reset to the Maker blink circuit.'; draw();
+    });
+    (document.getElementById('pcb-drc') as HTMLButtonElement).addEventListener('click', () => {
+      const issues: string[] = [];
+      const segDist = (p: [number, number], a: [number, number], b: [number, number]) => {
+        const vx = b[0] - a[0], vy = b[1] - a[1];
+        const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1)));
+        return Math.hypot(p[0] - (a[0] + t * vx), p[1] - (a[1] + t * vy));
+      };
+      for (const t of traces) {
+        for (const { pad, pos: pp } of allPads()) {
+          if (pad.net === t.net) continue;
+          for (let i = 1; i < t.pts.length; i++) {
+            if (segDist(pp, t.pts[i - 1], t.pts[i]) < 22) {
+              issues.push(`clearance: ${t.net} trace passes within rule distance of ${pad.id} (${pad.net})`);
+            }
+          }
+        }
+      }
+      for (const net of Object.keys(NET_COLORS)) if (!netDone(net)) issues.push(`unrouted net ${net}`);
+      if (!pour) issues.push('ground pour off — return paths will suffer');
+      status.textContent = issues.length
+        ? `DRC: ${issues.length} issue(s) — ${[...new Set(issues)].join(' · ')}`
+        : 'DRC: ✓ clean — all nets routed, clearances respected, pour on. This board is ready to preview layer by layer below.';
+    });
+    document.querySelectorAll<HTMLButtonElement>('.gerber-tab').forEach((b) =>
+      b.addEventListener('click', () => {
+        gerberLayer = b.dataset.layer!;
+        document.querySelectorAll('.gerber-tab').forEach((x) => x.classList.toggle('active', x === b));
+        draw();
+      }));
+    // Impedance calculator (microstrip approximation, FR-4).
+    const imp = () => {
+      const w = Number((document.getElementById('imp-w') as HTMLInputElement).value);
+      const h = Number((document.getElementById('imp-h') as HTMLInputElement).value);
+      const t = Number((document.getElementById('imp-t') as HTMLInputElement).value) / 1000;
+      (document.getElementById('imp-w-read') as HTMLElement).textContent = `${w.toFixed(2)} mm`;
+      (document.getElementById('imp-h-read') as HTMLElement).textContent = `${h.toFixed(2)} mm`;
+      (document.getElementById('imp-t-read') as HTMLElement).textContent = `${Math.round(t * 1000)} µm`;
+      const er = 4.2;
+      const weff = w + (t / Math.PI) * Math.log(4 * Math.E / Math.sqrt((t / h) ** 2 + (1 / Math.PI) / (w / t + 1.1) ** 2));
+      const eeff = (er + 1) / 2 + (er - 1) / 2 / Math.sqrt(1 + 12 * h / weff);
+      const z0 = weff / h <= 1
+        ? 60 / Math.sqrt(eeff) * Math.log(8 * h / weff + weff / (4 * h))
+        : 120 * Math.PI / (Math.sqrt(eeff) * (weff / h + 1.393 + 0.667 * Math.log(weff / h + 1.444)));
+      (document.getElementById('imp-out') as HTMLElement).textContent =
+        `Z₀ ≈ ${z0.toFixed(1)} Ω` + (Math.abs(z0 - 50) < 5 ? '  ✓ in the 50 Ω window' : z0 > 50 ? '  · widen trace or thin dielectric to approach 50 Ω' : '  · narrow trace or thicken dielectric to approach 50 Ω');
+    };
+    ['imp-w', 'imp-h', 'imp-t'].forEach((id) =>
+      (document.getElementById(id) as HTMLInputElement).addEventListener('input', imp));
+    imp(); draw();
+  </script>
+</BaseLayout>
