@@ -126,8 +126,8 @@ await goto('/maker/');
 await sleep(1200);
 const popup = await evaluate(`(async () => {
   const c = document.getElementById('bench-canvas'); const r = c.getBoundingClientRect();
-  for (let gy = 60; gy < 560 && !document.getElementById('knob-popup'); gy += 24) {
-    for (let gx = 180; gx < 940 && !document.getElementById('knob-popup'); gx += 24) {
+  for (let gy = 60; gy < 560 && !document.querySelector('#knob-popup .dial-readout'); gy += 24) {
+    for (let gx = 180; gx < 940 && !document.querySelector('#knob-popup .dial-readout'); gx += 24) {
       c.dispatchEvent(new PointerEvent('pointerdown', {
         clientX: r.left + gx / c.width * r.width, clientY: r.top + gy / c.height * r.height, bubbles: true }));
     }

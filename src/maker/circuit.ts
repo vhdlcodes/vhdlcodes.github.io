@@ -1105,7 +1105,7 @@ export function solveLinear(A: number[][], b: number[]): number[] | null {
 export function voltageColor(v: number, vmax = 5): [number, number, number] {
   const stops: [number, [number, number, number]][] = [
     [-1, [124, 58, 237]],
-    [0, [30, 48, 66]],
+    [0, [82, 100, 110]],
     [0.25, [13, 148, 136]],
     [0.5, [34, 197, 94]],
     [0.75, [245, 158, 11]],

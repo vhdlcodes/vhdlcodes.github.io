@@ -4,70 +4,16 @@ import '../styles/maker.css';
 ---
 
 <BaseLayout
-  title="Maker — virtual Arduino, Giga R1 + ESP32 breadboard | vhdlcodes"
-  description="Build circuits on a virtual breadboard or free grid: Arduino-class and ESP32-class controllers, real MNA circuit simulation with parasitics, animated voltage/current, wireless lab, and a permission-gated real-hardware bridge. 100% in your browser."
+  title="Breadboard: virtual Arduino and ESP32 bench | vhdlcodes"
+  description="Build circuits on a virtual breadboard with Arduino and ESP32 boards. Write the sketch, plug in the wires, press Run and watch the voltage and current. Runs entirely in your browser."
   wide
 >
-  <div class="maker-wrap">
-    <div class="maker-head">
-      <p class="eyebrow">Maker window</p>
-      <h1>Build it. Wire it. <span class="grad">Watch it live.</span></h1>
-      <p class="lede">
-        A virtual breadboard with a real circuit solver. Pick an example, press Run,
-        then change things and watch the voltages and currents react. Everything runs
-        in this page — no account, no server.
-      </p>
-      <details class="maker-intro" id="maker-intro">
-        <summary>New here? What am I looking at?</summary>
-        <div class="intro-cols">
-          <div>
-            <h3>What am I looking at?</h3>
-            <p>The <b>Bench</b> is a pretend electronics workbench: a small computer
-            board (the controller), a breadboard for plugging parts in without
-            soldering, and wires between them. Colours on the wires show voltage —
-            brighter means higher — and moving dots show electric current flowing.
-            Below it, the <b>Sketch</b> is the little program the board runs.</p>
-          </div>
-          <div>
-            <h3>What can I play with?</h3>
-            <p>Open <b>Examples</b> (top of the Bench) and load one, then press
-            <b>Run</b>. Click any part to turn its dial, flip switches in the strip
-            under the canvas, add parts from the palette, and tap the canvas with a
-            probe to read a voltage. Every slider, knob and switch has a small
-            <span class="info-dot-static" aria-hidden="true">i</span> button that
-            explains it in plain words. Nothing here can break for real.</p>
-          </div>
-          <div>
-            <h3>What should I notice?</h3>
-            <p>Whether the LED lights and how brightly, how the wire colours change
-            when you turn a dial, and what the <b>Teach me</b> note under the Bench
-            says to try. Extra tools — instruments, wave viewer, robot, wireless,
-            real-hardware bridge, catalog — sit collapsed below; open one only when
-            you want it.</p>
-          </div>
-        </div>
-      </details>
-      <p class="maker-honesty">Real circuit solver + Arduino API-subset interpreter (not compiled C++) ·
-        wireless/robot are simplified teaching models, labelled ·
-        <span id="pack-size">maker pack lazy-loaded</span></p>
-    </div>
-
-    <div class="panel-grid" id="panel-grid">
-      <!-- ============ BENCH ============ -->
-      <section class="panel span-12" data-panel="bench" aria-label="Bench">
-        <div class="panel-head" draggable="true">
-          <h2>Bench</h2><span class="sub" id="bench-sub">breadboard · 830 tie-points</span>
-          <div class="panel-tools">
-            <button type="button" data-act="min" aria-label="Minimize bench panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize bench panel">⛶</button>
-          </div>
-        </div>
-        <div class="panel-body">
-          <div class="toolbar bench-toolbar">
+  <div class="mk">
+    <div class="mk-bar">
+      <h1>Breadboard</h1>
             <div class="ex-menu-wrap">
               <button type="button" class="ex-menu-btn" id="example-menu-btn"
                 aria-haspopup="true" aria-expanded="false" aria-controls="example-menu">
-                <span class="ex-menu-kicker">Examples</span>
                 <span class="ex-menu-current" id="example-current">Pick an example</span>
                 <span class="ex-menu-meta" id="example-current-meta"></span>
                 <span class="ex-menu-caret" aria-hidden="true">▾</span>
@@ -77,147 +23,109 @@ import '../styles/maker.css';
                 <div class="ex-menu-head">
                   <label class="ex-search">
                     <span class="visually-hidden">Search examples</span>
-                    <input id="example-search" type="search" placeholder="Search examples — LED, motor, radio, 555…"
+                    <input id="example-search" type="search" placeholder="Search: LED, motor, radio, 555"
                       autocomplete="off" aria-label="Search examples" />
                   </label>
                   <span class="ex-count" id="example-count" aria-live="polite"></span>
                 </div>
                 <div class="ex-chips" id="example-chips" role="group" aria-label="Filter by board and voltage"></div>
                 <div class="ex-list" id="example-list"></div>
-                <p class="ex-menu-foot">One click loads the circuit + sketch — remix freely.
-                  Dots show difficulty (●○○ first evening · ●●● multi-part).
+                <p class="ex-menu-foot">Loads the circuit and its sketch. Change anything you like.
                   <span class="ex-keys">↑ ↓ move · Enter load · Esc close</span></p>
               </div>
             </div>
-            <span class="spacer"></span>
-            <div class="ctl-group" role="group" aria-label="Canvas">
-              <div class="seg" role="group" aria-label="Canvas mode">
-                <button type="button" id="mode-breadboard" aria-pressed="true"
-                  data-info="Breadboard mode: parts plug into the pretend solderless board, like the real thing. Rows of holes are already connected inside, so where you plug in matters.">Breadboard</button>
-                <button type="button" id="mode-grid" aria-pressed="false"
-                  data-info="Grid / schematic mode: parts sit on a free grid and you draw the connections yourself. Better for big circuits like antenna arrays; the electricity behaves exactly the same.">Grid / schematic</button>
-              </div>
-            </div>
-            <div class="ctl-group" role="group" aria-label="Run controls">
-              <button type="button" class="run-btn" id="run-btn"
-                data-info="Run starts the board's program and the circuit simulation together: pins switch, current flows, LEDs light. Press again to stop. Nothing runs until you press this.">▶ Run</button>
-              <button type="button" class="neu-btn" id="pause-btn" aria-pressed="false"
-                data-info="Pause freezes time so you can read voltages and probe nodes at one instant. The circuit keeps its state; press Resume to let time flow again.">Pause</button>
-              <label class="field field-inline">sim speed
-                <input type="range" id="speed" min="-2" max="1" step="0.25" value="0" aria-label="Simulation speed"
-                  data-info="How fast pretend time flows. Slide left for slow motion — handy for watching a capacitor charge or a button bounce — right for up to 2× real time. Watch the LED blink rate and the sim-time meter change." />
-              </label>
-              <span class="readout" id="speed-read">1×</span>
-            </div>
-          </div>
+      <div class="mk-run" role="group" aria-label="Run controls">
+        <button type="button" class="neu-btn" id="undo-btn">Undo</button>
+        <label class="field field-inline">Speed
+          <input type="range" id="speed" min="-2" max="1" step="0.25" value="0" aria-label="Simulation speed"
+            data-info="How fast pretend time flows. Slide left for slow motion — handy for watching a capacitor charge or a button bounce — right for up to 2× real time. Watch the LED blink rate and the sim-time meter change." />
+          <span class="readout" id="speed-read">1×</span>
+        </label>
+        <button type="button" class="neu-btn" id="pause-btn" aria-pressed="false"
+          data-info="Pause freezes time so you can read voltages and probe nodes at one instant. The circuit keeps its state; press Resume to let time flow again.">Pause</button>
+        <button type="button" class="run-btn" id="run-btn"
+          data-info="Run starts the board's program and the circuit simulation together: pins switch, current flows, LEDs light. Press again to stop. Nothing runs until you press this.">Run</button>
+      </div>
+    </div>
 
-          <p class="group-label" id="board-group-label">Virtual board
-            <span class="group-label-note">the little computer that runs your sketch — 5 V and 3.3 V boards behave differently</span></p>
-          <div class="board-selector" id="board-selector" role="group" aria-labelledby="board-group-label"></div>
-          <div class="board-art" id="board-art">
-            <div class="board-art-head">
-              <h3 id="board-name">Virtual board</h3>
-              <p class="sub" id="board-notes"></p>
-            </div>
-            <div class="board-stage" id="board-stage"></div>
+    <div class="mk-work">
+      <section class="mk-bench" data-panel="bench" aria-label="Bench">
+        <div class="mk-row">
+          <div class="board-selector" id="board-selector" role="group" aria-label="Controller board"></div>
+          <div class="seg" role="group" aria-label="Canvas mode">
+            <button type="button" id="mode-breadboard" aria-pressed="true"
+              data-info="Parts plug into a solderless board. Each column of five holes is joined inside, and so is each rail along the edge, so where you plug in matters.">Breadboard</button>
+            <button type="button" id="mode-grid" aria-pressed="false"
+              data-info="Parts sit on a free grid. Better for large arrangements such as antenna arrays; the electricity behaves exactly the same.">Free grid</button>
           </div>
-          <div class="bench-layout">
-            <div class="palette-wrap">
-              <p class="group-label">Parts</p>
-              <label class="field">find a part
-                <input id="palette-search" type="search" placeholder="resistor, op-amp, 555, logic, antenna…" autocomplete="off"
-                  data-info="Type to filter the parts list — try resistor, LED, motor or sensor. Click a part, then click the canvas to place it. Placing a part does not wire it up; click a board pin, then a node, to add a jumper wire." />
-              </label>
-              <div class="palette" id="palette" aria-label="Component palette"></div>
-            </div>
-            <div>
-              <div class="canvas-shell">
-                <canvas id="bench-canvas" width="980" height="600" aria-label="Circuit canvas. Use the control strip below for keyboard operation of switches and buttons."></canvas>
-                <div id="probe-hover" class="probe-hover" hidden></div>
-              </div>
-              <div class="probe-bar" aria-label="Tap probing">
-                <span class="probe-title">Tap probe</span>
-                <button type="button" class="neu-btn probe-arm" id="probe-arm-a" aria-pressed="false"
-                  data-info="Probe A is a pretend voltmeter lead. Arm it, then tap any wire, node or pin on the canvas to read the voltage there, live. Use A and B together to see the voltage across one part.">Probe A</button>
-                <button type="button" class="neu-btn probe-arm" id="probe-arm-b" aria-pressed="false"
-                  data-info="Probe B is the second voltmeter lead. With A on one side of a part and B on the other, the readout shows the voltage drop across that part — the number that decides how much current flows.">Probe B</button>
-                <button type="button" class="chip-btn" id="probe-wave-a"
-                  data-info="Sends probe A's voltage to the wave viewer below, so you can watch it change over time as a graph instead of a single number.">＋ wave A</button>
-                <button type="button" class="chip-btn" id="probe-wave-b"
-                  data-info="Sends probe B's voltage to the wave viewer below, so you can watch it change over time as a graph instead of a single number.">＋ wave B</button>
-                <button type="button" class="chip-btn" id="probe-clear"
-                  data-info="Removes both probe markers from the canvas. The circuit itself is untouched.">clear probes</button>
-                <span class="note" id="probe-hint">arm A or B, then tap the canvas · hover previews · values are live from the solver</span>
-                <div class="probe-read" id="probe-read" aria-live="off"></div>
-              </div>
-              <div class="legend-bar">
-                <span>0 V</span><div class="legend-grad" aria-hidden="true"></div><span id="legend-max">5 V</span>
-                <span>· dots = conventional current (speed ∝ current)</span>
-                <span class="readout" id="frame-read"></span>
-              </div>
-              <div class="inspector" id="inspector">
-                <span class="note">Click a component to dial its value live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper.</span>
-              </div>
-              <div class="control-strip" id="control-strip" aria-label="Tactile controls (keyboard operable)"></div>
-            </div>
-          </div>
-          <div class="teach teach-compact" id="teach"><b>Teach me:</b> pick an example.</div>
         </div>
+        <div class="bench-scroll" id="bench-scroll">
+          <div class="canvas-shell">
+            <div class="board-stage" id="board-stage"></div>
+            <canvas id="bench-canvas" width="1060" height="548" aria-label="Breadboard. Drag parts to move them, drag from a hole to wire it. The controls below work from the keyboard."></canvas>
+            <div id="probe-hover" class="probe-hover" hidden></div>
+          </div>
+        </div>
+        <div class="control-strip" id="control-strip" aria-label="Switches and controls on the bench"></div>
+        <div class="teach" id="teach">Pick an example.</div>
+        <div class="inspector" id="inspector"></div>
+        <div class="probe-bar" aria-label="Voltage probes">
+          <button type="button" class="neu-btn probe-arm" id="probe-arm-a" aria-pressed="false"
+            data-info="Probe A is a pretend voltmeter lead. Arm it, then tap any wire, node or pin on the canvas to read the voltage there, live. Use A and B together to see the voltage across one part.">Probe A</button>
+          <button type="button" class="neu-btn probe-arm" id="probe-arm-b" aria-pressed="false"
+            data-info="Probe B is the second voltmeter lead. With A on one side of a part and B on the other, the readout shows the voltage drop across that part — the number that decides how much current flows.">Probe B</button>
+          <button type="button" class="chip-btn" id="probe-wave-a" data-info="Sends probe A's voltage to the wave viewer below, so you can watch it change over time as a graph instead of a single number.">Plot A</button>
+          <button type="button" class="chip-btn" id="probe-wave-b" data-info="Sends probe B's voltage to the wave viewer below, so you can watch it change over time as a graph instead of a single number.">Plot B</button>
+          <button type="button" class="chip-btn" id="probe-clear" data-info="Removes both probe markers from the canvas. The circuit itself is untouched.">Clear</button>
+          <span class="note" id="probe-hint">Choose a probe, then click a hole or a part.</span>
+          <div class="legend-bar"><span>0 V</span><div class="legend-grad" aria-hidden="true"></div><span id="legend-max">5 V</span></div>
+          <div class="probe-read" id="probe-read" aria-live="off"></div>
+        </div>
+        <p class="mk-about"><b id="board-name">Virtual board</b> <span id="board-notes"></span></p>
       </section>
 
-      <!-- ============ CODE + SERIAL ============ -->
-      <section class="panel span-12" data-panel="code" aria-label="Sketch and serial">
-        <div class="panel-head" draggable="true">
-          <h2>Sketch</h2><span class="sub">setup / loop · API subset</span>
-          <div class="panel-tools">
-            <button type="button" data-act="min" aria-label="Minimize sketch panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize sketch panel">⛶</button>
-          </div>
+      <section class="mk-side" data-panel="code" aria-label="Sketch, parts and serial">
+        <div class="mk-tabs" role="tablist" aria-label="Side panel">
+          <button type="button" role="tab" id="tab-sketch" aria-controls="pane-sketch" aria-selected="true">Sketch</button>
+          <button type="button" role="tab" id="tab-parts" aria-controls="pane-parts" aria-selected="false" tabindex="-1">Parts</button>
         </div>
-        <div class="panel-body">
+        <div class="mk-pane" id="pane-sketch" role="tabpanel" aria-labelledby="tab-sketch">
           <div class="code-shell">
             <pre id="code-highlight" aria-hidden="true"></pre>
             <textarea id="code-editor" spellcheck="false" aria-label="Arduino sketch editor"></textarea>
           </div>
-          <details class="serial-details" id="serial-details">
-            <summary>Serial terminal · sound
-              <span class="readout" id="serial-transport">transport: uart (virtual)</span></summary>
-            <p class="note">The serial terminal is the board's text window: your sketch prints
-              messages here with Serial.println, and you can type back to it. Sound plays
-              buzzers and speakers in the circuit — off until you turn it on.</p>
-            <div class="toolbar" style="margin-top:12px">
-              <button type="button" class="neu-btn" id="sound-btn" aria-pressed="false"
-                data-info="Turns on sound for buzzers and speakers in the circuit. Browsers require your click before any page may make noise, and the volume is capped to stay hearing-safe.">🔇 Sound off</button>
-              <label class="field field-inline">volume
-                <input type="range" id="volume" min="0" max="100" value="40" aria-label="Volume (hearing-safe cap)"
-                  data-info="How loud the pretend buzzer or speaker plays through your real speakers. It does not change the circuit — only what you hear. The cap is deliberate, so a square wave cannot blast you." />
-              </label>
-              <button type="button" class="neu-btn" id="click-btn" aria-pressed="false"
-                data-info="Adds a soft mechanical click when switches and relays in the circuit snap over, like the real parts. Purely for feel; the electricity does not care.">click sounds</button>
-            </div>
+          <div class="mk-serial">
+            <div class="mk-serial-head"><h2>Serial monitor</h2><span class="readout" id="serial-transport"></span></div>
             <div class="serial" id="serial" aria-live="polite"></div>
-            <form class="form-row" id="serial-form" style="margin-top:10px">
-              <label class="field" style="flex:1">send to board
-                <input id="serial-input" type="text" placeholder="type + Enter" autocomplete="off"
-                  data-info="Type a message and press Enter to send it to the board, as if over a USB cable. Your sketch can read it with Serial.read. Most examples only print, so an empty reply is normal." />
-              </label>
+            <form id="serial-form">
+              <input id="serial-input" type="text" placeholder="Send to the board" autocomplete="off" aria-label="Send to the board"
+                data-info="Type a message and press Enter to send it to the board, as if over a USB cable. Your sketch can read it with Serial.read. Most examples only print, so an empty reply is normal." />
               <button type="submit" class="neu-btn">Send</button>
             </form>
-          </details>
+            <div class="mk-sound">
+              <button type="button" class="neu-btn" id="sound-btn" aria-pressed="false" data-info="Turns on sound for buzzers and speakers in the circuit. Browsers require your click before any page may make noise, and the volume is capped to stay hearing-safe.">Sound off</button>
+              <label class="field field-inline">Volume
+                <input type="range" id="volume" min="0" max="100" value="40" aria-label="Volume (hearing-safe cap)" data-info="How loud the pretend buzzer or speaker plays through your real speakers. It does not change the circuit — only what you hear. The cap is deliberate, so a square wave cannot blast you." /></label>
+              <button type="button" class="neu-btn" id="click-btn" aria-pressed="false" data-info="Adds a soft mechanical click when switches and relays in the circuit snap over, like the real parts. Purely for feel; the electricity does not care.">Switch clicks</button>
+            </div>
+          </div>
+        </div>
+        <div class="mk-pane" id="pane-parts" role="tabpanel" aria-labelledby="tab-parts" hidden>
+          <input id="palette-search" type="search" placeholder="Find a part" aria-label="Find a part" autocomplete="off"
+            data-info="Type to filter the parts, for example resistor, LED, motor or sensor. Click a part, then click the board to plug it in." />
+          <div class="palette" id="palette" aria-label="Parts"></div>
         </div>
       </section>
+    </div>
 
-      <div class="more-tools" aria-hidden="true">
-        <span>More tools</span><span class="more-tools-note">collapsed on purpose — open only what you need; your choices are remembered on this device</span>
-      </div>
-
+    <h2 class="mk-more">Instruments and tools</h2>
+    <div class="panel-grid" id="panel-grid">
       <!-- ============ INSTRUMENTS ============ -->
-      <section class="panel span-7 minimized" data-panel="instruments" data-secondary="true" aria-label="Instruments">
-        <div class="panel-head" draggable="true">
-          <h2>Instruments</h2><span class="sub">scope · multimeter · supply</span>
+      <section class="panel minimized" data-panel="instruments" aria-label="Instruments">
+        <div class="panel-head">
+          <h2>Instruments</h2><span class="sub">Oscilloscope, meters and supply</span>
           <div class="panel-tools">
             <button type="button" data-act="min" aria-label="Minimize instruments panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize instruments panel">⛶</button>
           </div>
         </div>
         <div class="panel-body">
@@ -243,12 +151,11 @@ import '../styles/maker.css';
       </section>
 
       <!-- ============ ROBOT ============ -->
-      <section class="panel span-5 minimized" data-panel="robot" data-secondary="true" aria-label="Robot arena">
-        <div class="panel-head" draggable="true">
-          <h2>Robot arena</h2><span class="sub">2-wheel differential · physics-lite</span>
+      <section class="panel minimized" data-panel="robot" aria-label="Robot arena">
+        <div class="panel-head">
+          <h2>Robot arena</h2><span class="sub">A two-wheeled robot your sketch can drive</span>
           <div class="panel-tools">
             <button type="button" data-act="min" aria-label="Minimize robot panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize robot panel">⛶</button>
           </div>
         </div>
         <div class="panel-body">
@@ -264,12 +171,11 @@ import '../styles/maker.css';
       </section>
 
       <!-- ============ WAVE VIEWER ============ -->
-      <section class="panel span-12 minimized" data-panel="wave" data-secondary="true" aria-label="Maker wave viewer">
-        <div class="panel-head" draggable="true">
-          <h2>Wave viewer</h2><span class="sub">component / node / pin signals · cursors A/B · Alt-click a node to add it</span>
+      <section class="panel minimized" data-panel="wave" aria-label="Maker wave viewer">
+        <div class="panel-head">
+          <h2>Wave viewer</h2><span class="sub">Plot any voltage or current over time. Alt-click a hole to add it.</span>
           <div class="panel-tools">
             <button type="button" data-act="min" aria-label="Minimize wave viewer panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize wave viewer panel">⛶</button>
           </div>
         </div>
         <div class="panel-body">
@@ -297,12 +203,11 @@ import '../styles/maker.css';
       </section>
 
       <!-- ============ WIRELESS ============ -->
-      <section class="panel span-12 minimized" data-panel="wireless" data-secondary="true" aria-label="Wireless lab">
-        <div class="panel-head" draggable="true">
-          <h2>Wireless lab</h2><span class="sub">radio · Wi-Fi · BLE · beamforming · your own protocol — simplified models, labelled</span>
+      <section class="panel minimized" data-panel="wireless" aria-label="Wireless lab">
+        <div class="panel-head">
+          <h2>Wireless lab</h2><span class="sub">Radio, Wi-Fi, Bluetooth, beamforming and your own protocol, as simplified models</span>
           <div class="panel-tools">
             <button type="button" data-act="min" aria-label="Minimize wireless panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize wireless panel">⛶</button>
           </div>
         </div>
         <div class="panel-body">
@@ -318,12 +223,11 @@ import '../styles/maker.css';
       </section>
 
       <!-- ============ REAL HARDWARE ============ -->
-      <section class="panel span-12 minimized" data-panel="bridge" data-secondary="true" aria-label="Real hardware bridge">
-        <div class="panel-head" draggable="true">
-          <h2>Real hardware bridge</h2><span class="sub">permission-gated · data stays in this page · disconnect any time</span>
+      <section class="panel minimized" data-panel="bridge" aria-label="Real hardware bridge">
+        <div class="panel-head">
+          <h2>Real hardware bridge</h2><span class="sub">Connect a real board over USB or Bluetooth. Asks first, and data stays in this page.</span>
           <div class="panel-tools">
             <button type="button" data-act="min" aria-label="Minimize bridge panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize bridge panel">⛶</button>
           </div>
         </div>
         <div class="panel-body">
@@ -341,12 +245,11 @@ import '../styles/maker.css';
       </section>
 
       <!-- ============ CATALOG ============ -->
-      <section class="panel span-12 minimized" data-panel="catalog" data-secondary="true" aria-label="Component catalog">
-        <div class="panel-head" draggable="true">
-          <h2>Component catalog</h2><span class="sub">working today vs honestly planned</span>
+      <section class="panel minimized" data-panel="catalog" aria-label="Component catalog">
+        <div class="panel-head">
+          <h2>Component catalog</h2><span class="sub">Every part, and which ones work today</span>
           <div class="panel-tools">
             <button type="button" data-act="min" aria-label="Minimize catalog panel">–</button>
-            <button type="button" data-act="max" aria-label="Maximize catalog panel">⛶</button>
           </div>
         </div>
         <div class="panel-body">

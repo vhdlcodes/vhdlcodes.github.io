@@ -261,60 +261,55 @@ export function boardThumbnail(kind: BoardKind): string {
     <circle cx="${x + w - 8}" cy="35" r="2.6" fill="#34d399"/><circle cx="${x + w - 16}" cy="35" r="2.6" fill="#f59e0b"/>`);
 }
 
+/** Drawing size of a board and where each header hole sits in it. */
+export function boardLayout(kind: BoardKind): { w: number; h: number; pins: Record<string, [number, number]> } {
+  const w = BOARD_ART[kind].wide ? 640 : 520, h = 210, pins: Record<string, [number, number]> = {};
+  const row = (names: string[], y: number) => names.forEach((n, k) => { pins[n] ??= [136 + k * Math.min(34, (w - 178) / Math.max(1, names.length - 1)), y]; });
+  row(BOARDS[kind].digitalPins, 40); row(BOARDS[kind].analogPins, h - 46);
+  return { w, h, pins };
+}
+
+/** Board, copper and silkscreen colours, close to the real ones. */
+const SKIN: Record<BoardKind, [string, string, string]> = {
+  uno: ['#0b6b73', '#0f7f88', '#e9f3f3'], giga: ['#0b5560', '#0f6a77', '#e9f3f3'], esp32: ['#1b1f22', '#2a3034', '#dfe5e8'],
+  nano: ['#14508a', '#1a62a6', '#e8eff6'], pico: ['#16713f', '#1b864b', '#e8f4ec'],
+};
+
 /**
  * Large board render. Pin header holes carry data-pin so the UI can
  * glow live pin states and wire clicks; power LED id=board-power-led.
  */
 export function boardSvg(kind: BoardKind): string {
-  const spec = BOARDS[kind];
-  const a = BOARD_ART[kind];
-  const W = a.wide ? 640 : 520;
-  const H = 210;
-  const digital = spec.digitalPins;
-  const analog = spec.analogPins;
-  const header = (pins: string[], y: number, label: string) => {
-    const x0 = 136;
-    const step = Math.min(34, (W - x0 - 26) / Math.max(1, pins.length - 1));
-    return `<rect x="${x0 - 14}" y="${y - 13}" width="${step * (pins.length - 1) + 28}" height="26" rx="5" fill="#0a0f14" stroke="#33465a"/>
-      <text x="${x0 - 20}" y="${y + 4}" text-anchor="end" font-size="10" fill="#8fa6b4" font-family="IBM Plex Mono,monospace">${label}</text>` +
+  const spec = BOARDS[kind], a = BOARD_ART[kind], [pcb, copper, silk] = SKIN[kind], { w: W, h: H } = boardLayout(kind);
+  const text = (x: number, y: number, t: string, size = 10, extra = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${silk}" ${extra}>${t}</text>`;
+  const x0 = 136;
+  const header = (pins: string[], y: number) => {
+    const step = Math.min(34, (W - x0 - 42) / Math.max(1, pins.length - 1));
+    return `<rect x="${x0 - 12}" y="${y - 11}" width="${step * (pins.length - 1) + 24}" height="22" rx="2" fill="#14181a"/>` +
       pins.map((pin, k) => `<g class="hdr-pin" data-pin="${pin}" tabindex="0" role="button" aria-label="Wire ${pin} to a node">
-        <circle cx="${x0 + k * step}" cy="${y}" r="6.5" fill="#101a24" stroke="#d9a441" stroke-width="1.6"/>
-        <circle class="hdr-glow" cx="${x0 + k * step}" cy="${y}" r="3" fill="#243140"/>
-        <text x="${x0 + k * step}" y="${y < H / 2 ? y - 19 : y + 27}" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">${pin.replace('GPIO', '')}</text></g>`).join('');
+        <circle cx="${x0 + k * step}" cy="${y}" r="7" fill="#2b3236" stroke="#8c9599" stroke-width="1"/>
+        <circle class="hdr-glow" cx="${x0 + k * step}" cy="${y}" r="3" fill="#0a0d0f"/>
+        ${text(x0 + k * step, y < H / 2 ? y - 17 : y + 25, pin.replace('GPIO', ''), 10, 'font-weight="500"')}</g>`).join('');
   };
-  const traces = Array.from({ length: 9 }, (_, k) => {
-    const y = 44 + k * 15;
-    return `<path d="M150 ${y}h${90 + (k % 4) * 42}l26 22h${120 + (k % 3) * 38}" fill="none" stroke="rgba(94,234,212,.16)" stroke-width="2"/>`;
-  }).join('');
-  return `<svg class="board-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${a.short} virtual board">
-    <defs><linearGradient id="pcb-${kind}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#123a32"/><stop offset=".55" stop-color="#0a2420"/><stop offset="1" stop-color="#061511"/>
-    </linearGradient></defs>
-    <rect x="3" y="3" width="${W - 6}" height="${H - 6}" rx="16" fill="url(#pcb-${kind})" stroke="${a.accent}" stroke-width="1.6"/>
-    ${traces}
-    <circle cx="22" cy="22" r="7" fill="#0a0f14" stroke="#5b7183"/><circle cx="${W - 22}" cy="22" r="7" fill="#0a0f14" stroke="#5b7183"/>
-    <circle cx="22" cy="${H - 22}" r="7" fill="#0a0f14" stroke="#5b7183"/><circle cx="${W - 22}" cy="${H - 22}" r="7" fill="#0a0f14" stroke="#5b7183"/>
-    ${header(digital, 40, 'DIGITAL')}
-    ${header(analog, H - 46, 'ANALOG')}
-    <rect x="18" y="74" width="52" height="40" rx="6" fill="#c7d2dc" stroke="#7d97a6"/>
-    <rect x="26" y="82" width="36" height="24" rx="3" fill="#8fa6b4"/>
-    <text x="44" y="130" text-anchor="middle" font-size="10" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">USB</text>
-    <rect x="18" y="140" width="52" height="30" rx="6" fill="#141a21" stroke="#5b7183"/>
-    <text x="44" y="159" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">PWR</text>
-    <rect x="${W / 2 - 62}" y="72" width="124" height="66" rx="7" fill="#11161d" stroke="#5b7183"/>
-    ${Array.from({ length: 10 }, (_, k) => `<path d="M${W / 2 - 52 + k * 11.5} 72v-8M${W / 2 - 52 + k * 11.5} 138v8" stroke="#c8d6de" stroke-width="2"/>`).join('')}
-    <text x="${W / 2}" y="102" text-anchor="middle" font-size="13" font-weight="bold" fill="#e8f6f8">${a.short}</text>
-    <text x="${W / 2}" y="121" text-anchor="middle" font-size="10.5" fill="#9fb3c0">${a.chip}</text>
-    ${a.radio !== 'no radio' ? `<g><rect x="${W - 118}" y="66" width="86" height="58" rx="6" fill="#0d2b26" stroke="${a.accent}"/>
-      <path d="M${W - 106} 80h62M${W - 106} 92h62M${W - 106} 104h62" stroke="${a.accent}" stroke-width="3" stroke-linecap="round"/>
-      <text x="${W - 75}" y="140" text-anchor="middle" font-size="10" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">antenna · ${a.radio}</text></g>`
-      : `<text x="${W - 75}" y="100" text-anchor="middle" font-size="10.5" fill="#7d97a6" font-family="IBM Plex Mono,monospace">${a.radio}</text>`}
-    <circle id="board-power-led" cx="96" cy="88" r="6" fill="#1d3a2e" stroke="#34d399"/>
-    <text x="96" y="110" text-anchor="middle" font-size="9.5" fill="#9fb3c0" font-family="IBM Plex Mono,monospace">POWER</text>
-    <circle id="board-user-led" cx="96" cy="128" r="6" fill="#3a2c14" stroke="#f59e0b"/>
-    <text x="96" y="150" text-anchor="middle" font-size="9.5" fill="#9fb3c0" font-family="IBM Plex Mono,monospace">USER</text>
+  const mx = W / 2, hole = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="6.5" fill="#14191c" stroke="${copper}" stroke-width="3"/>`;
+  const legs = (x: number, y: number, w: number, h: number, n: number) => Array.from({ length: n }, (_, k) => { const p = x + 9 + (k * (w - 18)) / (n - 1); return `M${p} ${y - 5}v5M${p} ${y + h}v5`; }).join('');
+  const chip = kind === 'esp32'
+    ? `<rect x="${mx - 66}" y="66" width="132" height="74" rx="3" fill="#c3c9cc"/><rect x="${mx - 61}" y="71" width="122" height="64" rx="2" fill="#aeb5b9"/>
+       <text x="${mx}" y="100" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2023">${a.short}</text><text x="${mx}" y="117" text-anchor="middle" font-size="10.5" fill="#363e42">${a.chip}</text>`
+    : `<path d="${legs(mx - 62, 74, 124, 60, 12)}" stroke="#b9c0c3" stroke-width="2.4"/><rect x="${mx - 62}" y="74" width="124" height="60" rx="3" fill="#1a1e20"/><circle cx="${mx - 53}" cy="125" r="2.6" fill="#34393c"/>
+       <text x="${mx}" y="101" text-anchor="middle" font-size="12.5" font-weight="600" fill="#eef2f3">${a.short}</text><text x="${mx}" y="117" text-anchor="middle" font-size="10.5" fill="#a9b2b6">${a.chip}</text>`;
+  const radio = a.radio.startsWith('no radio') ? ''
+    : `<path d="M${W - 112} 118V72h12v38h12V72h12v38h12V72h12v38h12V72" fill="none" stroke="#d5b45c" stroke-width="3.4"/>${text(W - 75, 134, a.radio, 10)}`;
+  return `<svg class="board-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${a.short} virtual board" font-family="IBM Plex Sans Variable,IBM Plex Sans,sans-serif">
+    <rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="10" fill="${pcb}"/><rect x="2.75" y="2.75" width="${W - 5.5}" height="${H - 5.5}" rx="9.3" fill="none" stroke="${copper}" stroke-width="1.5"/>
+    ${hole(20, 20)}${hole(W - 20, 20)}${hole(20, H - 20)}${hole(W - 20, H - 20)}
+    ${header(spec.digitalPins, 40)}${header(spec.analogPins, H - 46)}
+    <rect x="-1" y="66" width="56" height="42" rx="3" fill="#c3c9cc"/><path d="M-1 76h50M-1 98h50" stroke="#9aa2a6" stroke-width="1.5"/>${text(27, 121, 'USB')}
+    <rect x="0" y="134" width="50" height="28" rx="3" fill="#1a1e20"/><circle cx="12" cy="148" r="6" fill="#0a0d0f" stroke="#8c9599"/><text x="33" y="152" text-anchor="middle" font-size="10" fill="#dfe5e8">5 V</text>
+    ${chip}${radio}
+    <rect x="82" y="84" width="13" height="8" rx="1.5" fill="#e6e2d4"/><circle id="board-power-led" cx="88.5" cy="88" r="3.6" fill="#1d3a2e"/>${text(112, 92, 'ON')}
+    <rect x="82" y="106" width="13" height="8" rx="1.5" fill="#e6e2d4"/><circle id="board-user-led" cx="88.5" cy="110" r="3.6" fill="#3a2c14"/>${text(112, 114, 'L')}
     <g id="board-reset" tabindex="0" role="button" aria-label="Reset board">
-      <rect x="${W - 104}" y="148" width="52" height="26" rx="6" fill="#1b2430" stroke="#8fa6b4"/>
-      <circle cx="${W - 78}" cy="161" r="7" fill="#ef4444"/><text x="${W - 78}" y="190" text-anchor="middle" font-size="9.5" fill="#cfe0ea" font-family="IBM Plex Mono,monospace">RESET</text></g>
+      <rect x="${W - 92}" y="150" width="34" height="26" rx="3" fill="#c3c9cc"/><circle cx="${W - 75}" cy="163" r="8" fill="#c8452f"/>${text(W - 75, 189, 'RESET')}</g>
   </svg>`;
 }

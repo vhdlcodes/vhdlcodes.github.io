@@ -77,4 +77,13 @@ body.app footer.site,body.app #ai-toggle,body.app #ai-panel{display:none}
   .info-tip:not(:focus-visible){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;opacity:0;pointer-events:none}
   label:has(>.info-tip){padding-right:0}
 }
-#ai-toggle{background:var(--panel);color:var(--bright);border:1px solid var(--line);box-shadow:var(--lift);font-weight:550;border-radius:10px;padding:10px 16px}
+#ai-toggle{position:static;height:34px;padding:0 12px;margin-right:4px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);font-weight:500;font-size:14px;box-shadow:none;white-space:nowrap}
+#ai-toggle:hover{filter:none;color:var(--bright);border-color:var(--faint)}
+#ai-panel{top:66px;bottom:auto;max-height:calc(100dvh - 84px);border-radius:12px;background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:var(--lift);backdrop-filter:none;-webkit-backdrop-filter:none}
+#ai-panel :is(b,summary,#ai-close,.ai-notes){color:var(--bright)}#ai-panel :is(.ai-note a,.ai-status){color:var(--teal)}
+#ai-panel :is(textarea,select){background:var(--bg);color:var(--bright);border:1px solid var(--line);border-radius:8px}
+.ai-primary{background:var(--teal)!important;color:#04211c!important;border-color:transparent!important;font-weight:600}
+.ai-tier-badge{font-family:var(--sans);border:0;padding:0;color:var(--faint);font-size:13px}
+@media(max-width:640px){#ai-toggle{height:30px;padding:0 8px;font-size:13px;margin:0}#ai-panel{bottom:auto}.nav nav>a[href="/learn/"]{display:flex}}
+@media(min-width:641px){body:has(.mk) .nav{max-width:1720px;padding:0 20px}}
+@media(max-width:640px){#ai-toggle span{display:none}.nav nav>a,.menu>summary{padding:7px 4px}.nav-actions .icon-btn{width:30px}.nav,body.app .nav{padding:0 8px 0 12px;gap:4px}.logo{font-size:15.5px}.menu>summary svg{display:none}#ai-toggle{border:0;padding:0 5px;height:34px}}

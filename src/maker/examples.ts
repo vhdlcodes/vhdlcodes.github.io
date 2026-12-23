@@ -16,6 +16,8 @@ export interface UiComp {
   y: number;
   x2?: number;
   y2?: number;
+  /** First hole on the breadboard: [column, row]. */
+  at?: [number, number];
   rot?: number;
   value: number;
   label: string;
@@ -73,7 +75,7 @@ export function buildExamples(): Example[] {
 
   examples.push({
     id: 'blink', title: 'Blink — your first circuit', board: 'uno',
-    teach: 'Pin D13 drives an LED through a 220 Ω resistor. The resistor sets the current: (5 − 2) V / 220 Ω ≈ 14 mA. Delete the resistor and watch it burn — that lesson is free here, expensive on a real bench.',
+    teach: 'Pin D13 drives an LED through a 220 Ω resistor. The resistor sets the current: (5 − 2) V / 220 Ω ≈ 14 mA, and the pin’s own 28 Ω brings it down to about 12 mA. Swap the resistor for a plain wire and the LED burns out, which is a lesson best learned here.',
     code: `// Blink: LED on D13 through 220 ohms
 void setup() {
   pinMode(13, OUTPUT);
@@ -406,7 +408,7 @@ void loop() {
 
   examples.push({
     id: 'esp32-web-led', title: 'ESP32 web LED (3.3 V lesson)', board: 'esp32', wireless: 'wifi',
-    teach: 'Same LED, 3.3 V logic: (3.3 − 2)/220 ≈ 6 mA — dimmer than the 5 V board, and a 5 V signal into this pin could damage it. Level matters; the solver shows both.',
+    teach: 'Same LED, 3.3 V logic: (3.3 − 2) V / 220 Ω ≈ 6 mA, or about 5 mA once the pin’s own 40 Ω counts. That is dimmer than on the 5 V board, and a 5 V signal into this pin could damage it. Level matters; the solver shows both.',
     code: `// ESP32-class: 3.3 V logic, virtual Wi-Fi
 void setup() {
   pinMode(2, OUTPUT);

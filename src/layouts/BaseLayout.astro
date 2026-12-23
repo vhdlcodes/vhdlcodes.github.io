@@ -130,6 +130,7 @@ const jsonLd = {
           <a href="/about/" aria-current={here('/about/')}>About</a>
         </nav>
         <div class="nav-actions">
+          <button id="ai-toggle" type="button" aria-expanded="false" aria-controls="ai-panel" data-info="Opens the build-with-AI helper. It can explain what you are looking at or draft code for the benches. No API key; on-device where your browser supports it, otherwise copy-paste links to your own AI account." aria-label="Ask AI"><span>Ask </span>AI</button>
           <a class="icon-btn" href="/search/" aria-label="Search" title="Search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></svg></a>
           <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch between dark and light" title="Dark or light"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" /></svg></button>
         </div>
@@ -327,10 +328,9 @@ const jsonLd = {
 
     <!-- AI assistant: Chrome built-in AI + deep-link prompt copy.
          No local-model download in this build. No API keys. -->
-    <button id="ai-toggle" type="button" aria-expanded="false" aria-controls="ai-panel" data-info="Opens the build-with-AI helper. It can explain what you are looking at or draft code for the benches. No API key; on-device where your browser supports it, otherwise copy-paste links to your own AI account.">✦ Ask AI</button>
     <section id="ai-panel" hidden aria-label="AI assistant">
       <div class="ai-head">
-        <b>✦ Build with AI</b>
+        <b>Build with AI</b>
         <span class="ai-sub">free · no key · on-device where possible</span>
         <button id="ai-close" data-info="Closes the AI helper panel. Nothing you typed is sent anywhere by closing." type="button" aria-label="Close AI assistant">✕</button>
       </div>

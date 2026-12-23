@@ -21,7 +21,8 @@ import {
   type PairMode, type PairTransport,
 } from './bridge';
 import { ConsoleBus } from '../lab/console-bus';
-import { partThumbnail, boardSvg, BOARD_ART } from './art';
+import * as bb from './board';
+import { partThumbnail, boardLayout, boardSvg, BOARD_ART } from './art';
 import {
   DIAL_SPECS, STANDARD_VALUES, SUPPLY_V_SPEC, SUPPLY_I_SPEC, ANTENNA_LEN_SPEC, CRYSTAL_FREQ_SPEC,
   ZENER_SPEC, DIODE_TYPES, diodeType, ivCurve, formatEng, parseEng, snapE,
@@ -140,7 +141,6 @@ function initWorker(): void {
       worker = null;
       state.solverMode = 'main thread (worker unavailable)';
       loadSolver();
-      updateBenchSub();
     };
     state.solverMode = 'worker';
   } catch {
@@ -363,6 +363,7 @@ function renderPalette(): void {
       btn.addEventListener('click', () => {
         state.placingType = state.placingType === item.name ? null : item.name;
         renderPalette();
+        if (state.placingType && innerWidth < 1000) $('bench-scroll').scrollIntoView({ block: 'center' });
       });
       btn.dataset.place = item.name;
       grid.append(btn);
@@ -372,7 +373,7 @@ function renderPalette(): void {
   if (!shown) pal.innerHTML = '<p class="note">No parts match that search.</p>';
   const note = document.createElement('p');
   note.className = 'note';
-  note.textContent = 'Click a part, then click the board to place it. Full catalog is collapsed under More tools.';
+  note.textContent = 'Click a part, then click the board to plug it in.';
   pal.append(note);
 }
 
@@ -385,12 +386,14 @@ function loadExample(ex: Example): void {
   state.example = ex;
   state.board = ex.board;
   state.comps = ex.comps.map((c) => ({ ...c, pins: [...c.pins], params: { ...(c.params ?? {}) } }));
-  state.selectedId = null;
+  state.selectedId = null; selectedLink = null; wireDrag = null; benchUndo.length = 0;
+  setMode(ex.mode ?? 'breadboard');
   controller.stop();
   controller = makeController();
+  scrollToCircuit();
   $('code-editor') && (($('code-editor') as HTMLTextAreaElement).value = ex.code);
   highlightCode();
-  $('teach').innerHTML = `<b>Teach me — ${escapeHtml(ex.title)}:</b> ${escapeHtml(ex.teach)}`;
+  $('teach').innerHTML = `${escapeHtml(ex.teach)}`;
   const catLabel = EXAMPLE_CATEGORIES.find((c) => c.id === ex.category)?.label ?? '';
   $('example-current').textContent = ex.title;
   $('example-current-meta').textContent =
@@ -412,8 +415,7 @@ function loadExample(ex: Example): void {
   restoreWaveSelection();
   renderInspector();
   bus.clear();
-  bus.write(`[example loaded: ${ex.title} — press Run]\n`);
-  if (ex.mode) setMode(ex.mode);
+  bus.write(`[${ex.title}: press Run]\n`);
   if (ex.wireless) switchWirelessTab(ex.wireless);
   robot.reset();
 }
@@ -555,8 +557,7 @@ function renderBoardSelector(): void {
       'Swapping the board changes the pin voltages and which pins exist — ' +
       'watch the legend under the canvas and the board picture below. ' +
       'A 3.3 V board lights the same LED dimmer than a 5 V board.';
-    btn.innerHTML = `<span class="board-card-name">${a.short}</span>
-      <span class="board-card-sub">${BOARDS[kind].vcc} V · ${a.radio}</span>`;
+    btn.textContent = a.short;
     btn.addEventListener('click', () => setBoard(kind));
     host.append(btn);
   });
@@ -567,17 +568,12 @@ function syncBoardButtons(): void {
     el.setAttribute('aria-pressed', String(el.dataset.board === state.board));
   });
   $('legend-max').textContent = `${BOARDS[state.board].vcc} V`;
-  updateBenchSub();
-}
-
-function updateBenchSub(): void {
-  $('bench-sub').textContent =
-    `${state.mode === 'breadboard' ? 'breadboard · 830 tie-points' : 'free grid / schematic'} · ${BOARD_ART[state.board].short} · solver in ${state.solverMode}`;
 }
 
 function renderBoardArt(): void {
   const spec = BOARDS[state.board];
   $('board-stage').innerHTML = boardSvg(state.board);
+  placeStage();
   $('board-name').textContent = spec.name;
   $('board-notes').textContent = spec.notes;
   document.querySelectorAll<SVGGElement>('.hdr-pin').forEach((g) => {
@@ -634,8 +630,45 @@ const OX = 150;
 const OY = 64;
 function px(x: number): number { return OX + x * UNIT; }
 function py(y: number): number { return OY + y * UNIT; }
+/** Size of the bench picture in its own units, whatever the screen. */
+const viewH = (): number => (state.mode === 'breadboard' ? bb.VIEW.h : 600);
+const VIEW_W = bb.VIEW.w;
+
+/* The controller sits below the breadboard, its digital pins facing it. */
+const STAGE_Y = 352, STAGE_S = 0.9;
+function stageRect(): { x: number; y: number; w: number; h: number } {
+  const { w, h } = boardLayout(state.board);
+  return { x: (VIEW_W - w * STAGE_S) / 2, y: STAGE_Y, w: w * STAGE_S, h: h * STAGE_S };
+}
+function headerXY(pin: string): [number, number] | null {
+  const at = boardLayout(state.board).pins[pin]; if (!at) return null;
+  const r = stageRect(); return [r.x + at[0] * STAGE_S, r.y + at[1] * STAGE_S];
+}
+let linkCache: { key: string; links: bb.Link[] } = { key: '', links: [] };
+function benchLinks(): bb.Link[] {
+  if (state.mode !== 'breadboard') return [];
+  const key = state.board + state.comps.map((c) => `${c.id}:${c.at}:${c.rot}:${c.pins}`).join(';');
+  if (key !== linkCache.key) { bb.placeAll(state.comps); linkCache = { key: state.board + state.comps.map((c) => `${c.id}:${c.at}:${c.rot}:${c.pins}`).join(';'), links: bb.links(state.comps, headerXY) }; }
+  return linkCache.links;
+}
+function centre(c: UiComp): [number, number] {
+  if (state.mode !== 'breadboard') return [px(c.x), py(c.y)];
+  if (c.type === 'wire') { const l = benchLinks().find((q) => q.wire === c.id); return l ? linkMid(l) : [-999, -999]; }
+  return c.at ? bb.centreOf(c) : [-999, -999];
+}
+/** Jumpers bow a little so parallel ones can be told apart. */
+function linkCtrl(l: bb.Link): [number, number] {
+  const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], bow = Math.min(34, Math.hypot(dx, dy) * 0.16);
+  const side = Math.abs(dx) > Math.abs(dy) ? [0, -1] : [dx >= 0 ? 1 : -1, 0];
+  return [(l.a[0] + l.b[0]) / 2 + side[0] * bow, (l.a[1] + l.b[1]) / 2 + side[1] * bow];
+}
+function linkMid(l: bb.Link): [number, number] { const c = linkCtrl(l); return [(l.a[0] + 2 * c[0] + l.b[0]) / 4, (l.a[1] + 2 * c[1] + l.b[1]) / 4]; }
 
 function pinPos(c: UiComp, k: number): [number, number] {
+  if (state.mode === 'breadboard') {
+    if (c.type === 'wire') { const l = benchLinks().find((q) => q.wire === c.id); return l ? (k ? l.b : l.a) : [-999, -999]; }
+    return c.at ? bb.holeXY(bb.holesOf(c)[k] ?? [0, 0]) : [-999, -999];
+  }
   if (c.type === 'wire') return k === 0 ? [px(c.x), py(c.y)] : [px(c.x2 ?? c.x + 2), py(c.y2 ?? c.y)];
   const offsets: Record<number, [number, number][]> = {
     2: [[-1.1, 0], [1.1, 0]],
@@ -672,7 +705,7 @@ const smoke: Smoke[] = [];
 function spawnSmoke(compId: string): void {
   const c = state.comps.find((x) => x.id === compId);
   if (!c || reducedMotion) return;
-  for (let i = 0; i < 26; i++) smoke.push({ x: px(c.x), y: py(c.y), t: Math.random() * 0.4, seed: Math.random() });
+  for (let i = 0; i < 26; i++) smoke.push({ x: centre(c)[0], y: centre(c)[1], t: Math.random() * 0.4, seed: Math.random() });
 }
 
 let dotPhase = 0;
@@ -680,99 +713,116 @@ let dotPhase = 0;
 function drawBench(now: number): void {
   const canvas = $('bench-canvas') as HTMLCanvasElement;
   const ctx = canvas.getContext('2d')!;
-  const W = canvas.width;
-  const H = canvas.height;
+  const W = VIEW_W;
+  const H = viewH();
+  // Draw at the screen's own resolution so text and lines stay sharp.
+  const sharp = Math.max(1, Math.min(3, (canvas.clientWidth / W) * (window.devicePixelRatio || 1)));
+  if (canvas.width !== Math.round(W * sharp) || canvas.height !== Math.round(H * sharp)) { canvas.width = Math.round(W * sharp); canvas.height = Math.round(H * sharp); }
+  ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  if (state.mode === 'breadboard') drawBreadboard(ctx, W, H);
+  if (state.mode === 'breadboard') drawBreadboard(ctx);
   else drawGrid(ctx, W, H);
 
   const vmax = BOARDS[state.board].vcc;
   // Wires first (under bodies), voltage-gradient + current dots.
-  for (const c of state.comps) if (c.type === 'wire') drawWire(ctx, c, vmax);
-  for (const c of state.comps) if (c.type !== 'wire') drawComp(ctx, c, vmax, now);
+  if (state.mode === 'breadboard') {
+    for (const c of state.comps) if (c.type !== 'wire') drawComp(ctx, c, vmax, now);
+    drawLinks(ctx, vmax);
+  } else {
+    for (const c of state.comps) if (c.type === 'wire') drawWire(ctx, c, vmax);
+    for (const c of state.comps) if (c.type !== 'wire') drawComp(ctx, c, vmax, now);
+  }
+  drawLabels(ctx);
   drawWirelessOverlay(ctx, now);
   drawProbeMarkers(ctx);
   drawSmoke(ctx);
   void now;
 }
 
-function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): void {
-  // Realistic 830-point board: 63 columns × (5+5) + 4×50 rail points.
-  const bx = 96;
-  const by = 26;
-  const bw = W - 130;
-  const bh = H - 52;
-  ctx.save();
-  ctx.fillStyle = '#18242f';
-  ctx.strokeStyle = '#33465a';
-  ctx.lineWidth = 2;
-  roundRect(ctx, bx, by, bw, bh, 14);
-  ctx.fill();
-  ctx.stroke();
-  const cols = 63;
-  const colW = (bw - 70) / cols;
-  const railRows = [by + 34, by + 52, by + bh - 52, by + bh - 34];
-  // Rail stripes.
-  ctx.fillStyle = 'rgba(220,60,50,.75)';
-  ctx.fillRect(bx + 30, railRows[0] - 9, bw - 60, 3);
-  ctx.fillRect(bx + 30, railRows[3] - 9, bw - 60, 3);
-  ctx.fillStyle = 'rgba(40,90,200,.75)';
-  ctx.fillRect(bx + 30, railRows[1] + 6, bw - 60, 3);
-  ctx.fillRect(bx + 30, railRows[2] + 6, bw - 60, 3);
-  ctx.font = 'bold 13px "IBM Plex Mono", monospace';
-  ctx.fillStyle = '#c0392b';
-  ctx.fillText('+', bx + 12, railRows[0] + 4);
-  ctx.fillText('+', bx + 12, railRows[3] + 4);
-  ctx.fillStyle = '#2456a6';
-  ctx.fillText('−', bx + 12, railRows[1] + 4);
-  ctx.fillText('−', bx + 12, railRows[2] + 4);
-  const hole = (x: number, y: number) => {
-    ctx.fillStyle = '#3d5266';
-    ctx.beginPath();
-    ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#05090e';
-    ctx.beginPath();
-    ctx.arc(x, y, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  for (let col = 0; col < cols; col++) {
-    const x = bx + 42 + col * colW;
-    if (col % 5 === 0) {
-      ctx.fillStyle = '#7d97a6';
-      ctx.font = '9px "IBM Plex Mono", monospace';
-      ctx.fillText(String(col + 1), x - 4, by + 18);
-      ctx.fillText(String(col + 1), x - 4, by + bh - 8);
+let boardImage: HTMLCanvasElement | null = null;
+void document.fonts?.load('500 12px "IBM Plex Sans Variable"').then(() => { boardImage = null; });
+/** The empty board never changes, so it is drawn once and reused. */
+function drawBreadboard(ctx: CanvasRenderingContext2D): void {
+  const [bx, by, bw, bh] = bb.BOARD_BOX;
+  if (!boardImage) {
+    boardImage = document.createElement('canvas'); boardImage.width = VIEW_W * 2; boardImage.height = 356 * 2;
+    const g = boardImage.getContext('2d')!; g.scale(2, 2);
+    g.fillStyle = '#d9d5ca'; roundRect(g, bx, by, bw, bh, 9); g.fill();
+    g.fillStyle = '#cbc6b9'; g.fillRect(bx, 170, bw, 16); g.fillStyle = '#bdb8aa'; g.fillRect(bx, 170, bw, 1.5);
+    g.fillStyle = '#c5c0b3'; g.fillRect(bx, 66, bw, 1); g.fillRect(bx, 289, bw, 1);
+    const [topPlus, topMinus, botMinus, botPlus] = bb.ROWS.slice(10);
+    for (const [y, css] of [[topPlus - 9, '#c8452f'], [topMinus + 8, '#3566ad'], [botMinus - 9, '#3566ad'], [botPlus + 8, '#c8452f']] as [number, string][]) { g.fillStyle = css; g.fillRect(bx + 14, y, bw - 28, 1.5); }
+    g.font = '600 13px "IBM Plex Sans Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [y, t, css] of [[topPlus, '+', '#b33a26'], [topMinus, '−', '#2c579a'], [botMinus, '−', '#2c579a'], [botPlus, '+', '#b33a26']] as [number, string, string][]) { g.fillStyle = css; g.fillText(t, bx + 9, y); g.fillText(t, bx + bw - 9, y); }
+    g.font = '500 9px "IBM Plex Sans Variable", sans-serif'; g.fillStyle = '#7d786b';
+    for (let r = 0; r < 10; r++) { g.fillText('abcdefghij'[r], bx + 9, bb.ROWS[r]); g.fillText('abcdefghij'[r], bx + bw - 9, bb.ROWS[r]); }
+    for (let col = 0; col < 63; col++) {
+      const x = bb.holeXY([col, 0])[0];
+      if (col % 5 === 4 || col === 0) { g.fillText(String(col + 1), x, 75); g.fillText(String(col + 1), x, 281); }
+      for (let r = 0; r < 14; r++) {
+        if (r >= 10 && col % 6 === 5) continue;
+        const y = bb.ROWS[r]; g.fillStyle = '#efece4'; roundRect(g, x - 3.6, y - 3, 7.2, 7.2, 1.5); g.fill(); g.fillStyle = '#4b483f'; roundRect(g, x - 3, y - 3, 6, 6, 1.2); g.fill(); g.fillStyle = '#7d786b';
+      }
     }
-    if (col % 6 !== 5) for (const ry of railRows) hole(x, ry);
-    const topY = by + 92;
-    const rowH = (bh - 184) / 11;
-    for (let r = 0; r < 5; r++) hole(x, topY + r * rowH);
-    for (let r = 0; r < 5; r++) hole(x, topY + (r + 6) * rowH);
   }
-  // Centre channel.
-  const chanY = by + 92 + 5.5 * ((bh - 184) / 11);
-  ctx.fillStyle = '#0d1721';
-  ctx.fillRect(bx + 24, chanY - 9, bw - 48, 18);
-  ctx.strokeStyle = '#33465a';
-  ctx.strokeRect(bx + 24, chanY - 9, bw - 48, 18);
-  // Row letters a–j.
-  ctx.fillStyle = '#7d97a6';
-  ctx.font = '10px "IBM Plex Mono", monospace';
-  const letters = 'abcdefghij';
-  const topY = by + 92;
-  const rowH = (bh - 184) / 11;
-  for (let r = 0; r < 10; r++) {
-    const y = topY + (r < 5 ? r : r + 1) * rowH + 3;
-    ctx.fillText(letters[r], bx + 26, y);
-    ctx.fillText(letters[r], bx + bw - 34, y);
+  ctx.drawImage(boardImage, 0, 0, VIEW_W, 356);
+  // The five holes joined to the one under the pointer.
+  if (benchHover) {
+    ctx.fillStyle = 'rgba(0,150,130,.28)';
+    const [c, r] = benchHover;
+    if (r >= 10) for (const y of bb.groupOf(benchHover) === 'rail' ? [bb.ROWS[10], bb.ROWS[13]] : [bb.ROWS[11], bb.ROWS[12]]) { roundRect(ctx, 26, y - 6, VIEW_W - 60, 12, 5); ctx.fill(); }
+    else { const x = bb.holeXY(benchHover)[0], y0 = bb.ROWS[r < 5 ? 0 : 5]; roundRect(ctx, x - 6, y0 - 6, 12, 76, 5); ctx.fill(); void c; }
   }
-  ctx.restore();
+  // Power leads from the controller, when the circuit uses the rails.
+  const rect = stageRect(), used = new Set(state.comps.flatMap((c) => c.pins));
+  const lead = (x: number, y: number, css: string, off: number) => { ctx.lineWidth = 5.5; ctx.strokeStyle = 'rgba(0,0,0,.35)'; for (const [w, s] of [[5.5, 'rgba(0,0,0,.35)'], [3.6, css]] as [number, string][]) { ctx.lineWidth = w; ctx.strokeStyle = s; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(rect.x + 18, rect.y + 142 + off); ctx.bezierCurveTo(rect.x - 90 + off * 2, rect.y + 146 + off, x, rect.y + 60, x, y); ctx.stroke(); } };
+  if (used.has('gnd') || used.size) lead(bb.holeXY([1, 12])[0], bb.ROWS[12], '#2f3a40', 8);
+  if (used.has('rail')) lead(bb.holeXY([3, 13])[0], bb.ROWS[13], '#d14b34', -4);
+}
+
+let benchHover: bb.Hole | null = null;
+let selectedLink: string | null = null;
+let wireDrag: { node: string; from: [number, number]; to: [number, number]; moved: boolean } | null = null;
+const linkId = (l: bb.Link) => `${l.wire ?? l.node}|${l.ga}|${l.gb}`;
+const JUMPERS = ['#2f8f5b', '#c98a1b', '#3a78c2', '#8a5bc4', '#c05a86', '#1f8d92', '#b35a2c'];
+function linkColour(l: bb.Link): string {
+  const node = l.wire ? state.comps.find((c) => c.id === l.wire)?.pins.find((p) => !bb.special(p)) ?? l.node : l.node;
+  if (node === 'gnd') return '#2f3a40'; if (node === 'rail') return '#d14b34';
+  let h = 7; for (const ch of node) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return JUMPERS[h % JUMPERS.length];
+}
+/** Current from end a to end b of a jumper: what the parts beyond b draw. */
+function linkCurrent(l: bb.Link): number | null {
+  const r = state.result; if (!r) return null; if (l.wire) return r.currents[l.wire] ?? 0;
+  const sum = (legs: { c: UiComp; k: number }[]): number | null => {
+    let s = 0; for (const { c, k } of legs) { const i = r.pinCurrents?.[c.id]?.[k]; if (i === undefined) return null; s += i; } return s;
+  };
+  const [near, far] = linkSides(l), b = sum(far); if (b !== null) return b; const a = sum(near); return a === null ? null : -a;
+}
+const sideCache = new WeakMap<bb.Link, { c: UiComp; k: number }[][]>();
+function linkSides(l: bb.Link): { c: UiComp; k: number }[][] { let s = sideCache.get(l); if (!s) { s = bb.sidesOf(state.comps, benchLinks(), l); sideCache.set(l, s); } return s; }
+
+function drawLinks(ctx: CanvasRenderingContext2D, vmax: number): void {
+  ctx.save(); ctx.lineCap = 'round';
+  for (const l of benchLinks()) {
+    const [cx, cy] = linkCtrl(l), on = selectedLink === linkId(l) || (l.wire && state.selectedId === l.wire);
+    const path = () => { ctx.beginPath(); ctx.moveTo(...l.a); ctx.quadraticCurveTo(cx, cy, ...l.b); ctx.stroke(); };
+    ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 5; ctx.save(); ctx.translate(1.5, 2.5); path(); ctx.restore();
+    if (on) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7.5; path(); }
+    ctx.strokeStyle = linkColour(l); ctx.lineWidth = 4; path();
+    if (l.gb.startsWith('pin:') || l.ga.startsWith('pin:')) { ctx.fillStyle = '#1a2023'; for (const [g, p] of [[l.ga, l.a], [l.gb, l.b]] as [string, [number, number]][]) if (g.startsWith('pin:')) { roundRect(ctx, p[0] - 4, p[1] - 5, 8, 10, 2); ctx.fill(); } }
+    const i = state.running ? linkCurrent(l) : null; if (i === null) continue;
+    const dot = currentDot(i); if (!dot.visible || reducedMotion) continue;
+    const len = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) * 1.05, n = Math.max(1, Math.round(len / 20));
+    ctx.fillStyle = '#ffe2a0';
+    for (let k = 0; k < n; k++) { let t = ((dotPhase * dot.speed * dot.direction) / Math.max(40, len) + k / n) % 1; if (t < 0) t += 1; const m = 1 - t; ctx.beginPath(); ctx.arc(m * m * l.a[0] + 2 * m * t * cx + t * t * l.b[0], m * m * l.a[1] + 2 * m * t * cy + t * t * l.b[1], 1.7, 0, 7); ctx.fill(); }
+  }
+  if (wireDrag) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(...wireDrag.from); ctx.lineTo(...wireDrag.to); ctx.stroke(); }
+  ctx.restore(); void vmax;
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, W: number, H: number): void {
   ctx.save();
-  ctx.strokeStyle = 'rgba(94,234,212,.09)';
+  ctx.strokeStyle = '#1f272b';
   ctx.lineWidth = 1;
   for (let x = OX % UNIT; x < W; x += UNIT) {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
@@ -780,9 +830,6 @@ function drawGrid(ctx: CanvasRenderingContext2D, W: number, H: number): void {
   for (let y = OY % UNIT; y < H; y += UNIT) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(159,179,192,.55)';
-  ctx.font = '11px "IBM Plex Mono", monospace';
-  ctx.fillText('free grid — place anywhere, wire pin to pin', 18, 24);
   ctx.restore();
 }
 
@@ -841,19 +888,12 @@ function drawWire(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number): void 
       ctx.shadowBlur = 0;
     }
   }
-  // Endpoint voltage labels.
-  ctx.font = '10px "IBM Plex Mono", monospace';
-  ctx.fillStyle = 'rgba(215,227,234,.85)';
-  if (state.running) {
-    ctx.fillText(`${v1.toFixed(1)}V`, x1 - 8, y1 - 8);
-    ctx.fillText(`${v2.toFixed(1)}V`, x2 - 8, y2 - 8);
-  }
   ctx.restore();
 }
 
 function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: number): void {
-  const x = px(c.x);
-  const y = py(c.y);
+  const [x, y] = centre(c);
+  const onBoard = state.mode === 'breadboard';
   const i = state.result?.currents[c.id] ?? 0;
   const p = state.result?.powers[c.id] ?? 0;
   const st = state.result?.states[c.id] ?? {};
@@ -862,28 +902,27 @@ function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: n
   // Leads coloured by node voltage.
   c.pins.forEach((node, k) => {
     const [lx, ly] = pinPos(c, k);
-    ctx.strokeStyle = state.running ? rgbCss(voltageColor(nodeVoltage(node), vmax)) : '#9fb3c0';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = onBoard ? '#8b9296' : state.running ? rgbCss(voltageColor(nodeVoltage(node), vmax)) : '#9fb3c0';
+    ctx.lineWidth = onBoard ? 2.4 : 3;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(lx, ly);
+    if (onBoard && c.pins.length > 2) { ctx.moveTo(x + Math.max(-18, Math.min(18, lx - x)), y); ctx.lineTo(lx, ly); } else { ctx.moveTo(x, y); ctx.lineTo(lx, ly); }
     ctx.stroke();
-    ctx.fillStyle = '#d7e3ea';
-    ctx.beginPath();
-    ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
-    ctx.fill();
+    if (!onBoard) {
+      ctx.fillStyle = '#d7e3ea';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   });
   if (state.selectedId === c.id) {
-    ctx.strokeStyle = 'rgba(45,212,191,.9)';
-    ctx.setLineDash([5, 4]);
-    ctx.lineWidth = 1.6;
-    roundRect(ctx, x - 40, y - 30, 80, 60, 10);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.fillStyle = onBoard ? 'rgba(0,128,111,.22)' : 'rgba(255,255,255,.07)';
+    roundRect(ctx, x - 38, y - 27, 76, 54, 9);
+    ctx.fill();
   }
   ctx.translate(x, y);
-  ctx.rotate(((c.rot ?? 0) * Math.PI) / 180);
+  if (!onBoard) ctx.rotate(((c.rot ?? 0) * Math.PI) / 180);
+  else if (c.rot === 180 && c.pins.length === 2) ctx.rotate(Math.PI);
   switch (c.type) {
     case 'resistor': {
       const heat = Math.min(1, p / 0.25);
@@ -910,13 +949,11 @@ function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: n
         ctx.beginPath(); ctx.arc(0, 0, 34 + glow * 26, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = burnt ? '#26221e' : col;
-      ctx.globalAlpha = burnt ? 1 : 0.45 + glow * 0.55;
       ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = 'rgba(255,255,255,.55)';
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.8)';
-      ctx.beginPath(); ctx.arc(-4, -4, 3, 0, Math.PI * 2); ctx.fill();
+      if (!burnt) { ctx.fillStyle = `rgba(20,8,8,${0.42 * (1 - glow)})`; ctx.fill(); ctx.fillStyle = `rgba(255,255,255,${0.6 * glow})`; ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.7)';
+      ctx.beginPath(); ctx.arc(-4, -4, 2.2, 0, Math.PI * 2); ctx.fill();
       break;
     }
     case 'capacitor': {
@@ -1350,15 +1387,27 @@ function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: n
     ctx.fillText('💀', 0, 6);
   }
   ctx.restore();
-  // Label + live readout under the part.
-  ctx.save();
-  ctx.font = '10.5px "IBM Plex Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(207,224,234,.92)';
-  ctx.fillText(c.label, x, y + 34);
-  if (state.running) {
-    ctx.fillStyle = 'rgba(94,234,212,.95)';
-    ctx.fillText(fmtCurrent(i), x, y + 47);
+}
+
+/** Names go on last, each in the first clear spot around its part. */
+function drawLabels(ctx: CanvasRenderingContext2D): void {
+  const onBoard = state.mode === 'breadboard', taken: [number, number, number, number][] = [];
+  const list = state.comps.filter((c) => c.type !== 'wire');
+  if (onBoard) for (const c of list) { const [x, y] = centre(c); taken.push([x - 17, y - 14, x + 17, y + 14]); }
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '500 11.5px "IBM Plex Sans Variable", sans-serif';
+  for (const c of [...list].sort((a, b) => Number(b.id === state.selectedId) - Number(a.id === state.selectedId))) {
+    const [x, y] = centre(c), chosen = c.id === state.selectedId; let words = c.label;
+    if (words.length > 20 && !chosen) words = `${words.slice(0, 19).trimEnd()}…`;
+    if (chosen && state.running) words += `  ${fmtCurrent(state.result?.currents[c.id] ?? 0)}`;
+    const w = ctx.measureText(words).width + 10;
+    const spots = onBoard ? (c.pins.length > 3 ? [28, -28, 44] : [25, -25, 40, -40]) : [36, 50, -36];
+    const hit = (dy: number) => taken.filter((t) => x - w / 2 < t[2] && t[0] < x + w / 2 && y + dy - 8 < t[3] && t[1] < y + dy + 8).length;
+    const dy = [...spots].sort((p, q) => hit(p) - hit(q))[0], ly = y + dy;
+    if (hit(dy) && !chosen && onBoard) continue; // no clear spot: the name shows on hover and when selected
+    taken.push([x - w / 2, ly - 8, x + w / 2, ly + 8]);
+    if (onBoard) { ctx.fillStyle = chosen ? '#11181b' : 'rgba(250,248,243,.96)'; roundRect(ctx, x - w / 2, ly - 8, w, 16, 4); ctx.fill(); }
+    ctx.fillStyle = onBoard && !chosen ? '#22292c' : chosen ? '#ffffff' : '#c3cdd1'; ctx.fillText(words, x, ly + 0.5);
   }
   ctx.restore();
 }
@@ -1373,12 +1422,12 @@ function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
     for (const c of emitters) {
       const powered = c.type === 'antenna' || nodeVoltage(c.pins[0]) - nodeVoltage(c.pins[1]) > 2.4;
       if (!powered) continue;
-      const x = px(c.x); const y = py(c.y) - 8;
-      const col = c.type === 'ble-module' ? '167,139,250' : c.type === 'rf-module' ? '245,158,11' : '56,189,248';
+      const x = centre(c)[0]; const y = centre(c)[1] - 8;
+      const col = state.mode === 'breadboard' ? (c.type === 'ble-module' ? '94,67,199' : c.type === 'rf-module' ? '150,84,0' : '16,92,160') : c.type === 'ble-module' ? '167,139,250' : c.type === 'rf-module' ? '245,158,11' : '56,189,248';
       for (let k = 0; k < 4; k++) {
         const r = ((now / 14 + k * 26) % 104) + 14;
         ctx.strokeStyle = `rgba(${col},${Math.max(0, 0.65 - r / 170)})`;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(x, y, r, -2.5, -0.65); ctx.stroke();
       }
     }
@@ -1390,8 +1439,8 @@ function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
     const step = phases.length > 1 ? (phases[phases.length - 1] - phases[0]) / (phases.length - 1) : 0;
     const spacingLambda = 0.5;
     const steer = Math.max(-80, Math.min(80, Math.asin(Math.max(-1, Math.min(1, (step * Math.PI / 180) / (2 * Math.PI * spacingLambda)))) * 180 / Math.PI));
-    const cx = px(sorted.reduce((a, c) => a + c.x, 0) / sorted.length);
-    const cy = py(Math.min(...sorted.map((c) => c.y))) - 26;
+    const cx = sorted.reduce((a, c) => a + centre(c)[0], 0) / sorted.length;
+    const cy = Math.min(...sorted.map((c) => centre(c)[1])) - 26;
     const R = 150;
     const cfg = { elements: sorted.length, spacingLambda, steerDeg: steer, taper: 'uniform' as const };
     ctx.beginPath();
@@ -1408,20 +1457,20 @@ function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = 'rgba(167,243,234,.95)';
-    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.font = '500 13px "IBM Plex Sans Variable", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`beam → ${steer.toFixed(0)}° (${sorted.length} elements, phase step ${step.toFixed(0)}°)`, cx, cy - R - 8);
+    ctx.fillText(`Beam at ${steer.toFixed(0)}°, phase step ${step.toFixed(0)}°`, cx, cy - R - 8);
   }
   // Tank resonance readout near L+C pairs sharing a node.
   const tankL = state.comps.find((c) => c.type === 'inductor' && c.value < 1e-5);
   const tankC = tankL && state.comps.find((c) => c.type === 'capacitor' && c.value < 1e-9 && c.pins.some((n) => tankL.pins.includes(n)));
   if (tankL && tankC) {
     const f = lcResonanceHz(tankL.value, tankC.value);
-    ctx.fillStyle = 'rgba(251,191,36,.95)';
-    ctx.font = '12px "IBM Plex Mono", monospace';
-    ctx.textAlign = 'center';
+    ctx.font = '500 12px "IBM Plex Sans Variable", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const label = f >= 1e6 ? `${(f / 1e6).toFixed(1)} MHz` : `${(f / 1e3).toFixed(1)} kHz`;
-    ctx.fillText(`tank f = ${label}`, px((tankL.x + tankC.x) / 2), py(Math.min(tankL.y, tankC.y)) - 34);
+    const words = `Tuned to ${label}`, w = ctx.measureText(words).width + 14, x = (centre(tankL)[0] + centre(tankC)[0]) / 2, y = state.mode === 'breadboard' ? 178 : Math.min(centre(tankL)[1], centre(tankC)[1]) - 30;
+    ctx.fillStyle = '#ffc24d'; roundRect(ctx, x - w / 2, y - 9, w, 18, 5); ctx.fill(); ctx.fillStyle = '#1d1503'; ctx.fillText(words, x, y + 0.5);
   }
   ctx.restore();
 }
@@ -1450,7 +1499,7 @@ function fmtCurrent(i: number): string {
   if (a < 1) return `${(i * 1000).toFixed(1)} mA`;
   return `${i.toFixed(2)} A`;
 }
-function fmtVolts(v: number): string { return `${v.toFixed(2)} V`; }
+function fmtVolts(v: number): string { return `${(Math.abs(v) < 0.005 ? 0 : v).toFixed(2)} V`; }
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 }
@@ -1489,7 +1538,7 @@ function drawProbeMarkers(ctx: CanvasRenderingContext2D): void {
     const label = `${probe.node} ${fmtVolts(nodeVoltage(probe.node))}`;
     ctx.font = '11px "IBM Plex Mono", monospace';
     const w = ctx.measureText(label).width + 12;
-    const lx = Math.max(4, Math.min(980 - w - 4, probe.x - w / 2));
+    const lx = Math.max(4, Math.min(VIEW_W - w - 4, probe.x - w / 2));
     const ly = probe.y > 70 ? probe.y - 44 : probe.y + 20;
     ctx.fillStyle = 'rgba(6,14,20,.88)';
     roundRect(ctx, lx, ly, w, 19, 6); ctx.fill();
@@ -1556,7 +1605,7 @@ function updateProbeReadout(): void {
   const r = state.result;
   const line = (key: 'A' | 'B'): string => {
     const probe = tapProbes[key];
-    if (!probe) return `<span class="probe-key ${key.toLowerCase()}">${key}</span> not placed — arm ${key}, tap a node / wire / pin`;
+    if (!probe) return '';
     if (!r) return `<span class="probe-key ${key.toLowerCase()}">${key}</span> ${escapeHtml(probe.node)} — press Run`;
     const reading = probeReading(r, state.comps, probe.node);
     const branches = reading.branches.slice(0, 4)
@@ -1602,20 +1651,20 @@ function initProbeBar(): void {
 
 /* ---------------- interaction ---------------- */
 
-function canvasPos(e: PointerEvent): [number, number] {
+function canvasPos(e: { clientX: number; clientY: number }): [number, number] {
   const canvas = $('bench-canvas') as HTMLCanvasElement;
   const rect = canvas.getBoundingClientRect();
   return [
-    ((e.clientX - rect.left) / rect.width) * canvas.width,
-    ((e.clientY - rect.top) / rect.height) * canvas.height,
+    ((e.clientX - rect.left) / rect.width) * VIEW_W,
+    ((e.clientY - rect.top) / rect.height) * viewH(),
   ];
 }
 
 function compAt(x: number, y: number): UiComp | null {
   let best: UiComp | null = null;
-  let bestD = 46;
+  let bestD = state.mode === 'breadboard' ? 34 : 46;
   for (const c of state.comps) {
-    const d = Math.hypot(px(c.x) - x, py(c.y) - y);
+    const d = Math.hypot(centre(c)[0] - x, centre(c)[1] - y);
     if (d < bestD) { bestD = d; best = c; }
     if (c.type === 'wire') {
       const [x1, y1] = pinPos(c, 0);
@@ -1645,23 +1694,88 @@ function updateHover(e: PointerEvent): void {
   const tip = document.getElementById('probe-hover');
   if (!tip) return;
   const [x, y] = canvasPos(e);
-  const target = probeTargetAt(x, y);
+  const target = state.mode === 'breadboard' && !spotAt(x, y)?.node && !compAt(x, y) ? null : probeTargetAt(x, y);
   const shell = document.querySelector('.canvas-shell') as HTMLElement | null;
-  if (!target || !shell) { tip.hidden = true; return; }
+  if (!target || !shell || (target.compId === state.selectedId && document.getElementById('knob-popup'))) { tip.hidden = true; return; }
   const comp = state.comps.find((c) => c.id === target.compId);
   const r = state.result;
   tip.innerHTML = `<b>${escapeHtml(target.node)}</b> ${fmtVolts(nodeVoltage(target.node))}` +
     (comp ? `<br>${escapeHtml(comp.label)} · ${fmtCurrent(r?.currents[comp.id] ?? 0)} · ${fmtPower(r?.powers[comp.id] ?? 0)}` : '');
   const rect = ($('bench-canvas') as HTMLCanvasElement).getBoundingClientRect();
   const shellRect = shell.getBoundingClientRect();
-  const left = ((x / 980) * rect.width) + (rect.left - shellRect.left);
-  const top = ((y / 600) * rect.height) + (rect.top - shellRect.top);
+  const left = ((x / VIEW_W) * rect.width) + (rect.left - shellRect.left);
+  const top = ((y / viewH()) * rect.height) + (rect.top - shellRect.top);
   tip.style.left = `${Math.max(4, Math.min(shellRect.width - 190, left + 14))}px`;
   tip.style.top = `${Math.max(4, top - 52)}px`;
   tip.hidden = false;
 }
 
 let dragComp: UiComp | null = null;
+
+/* ---- working on the breadboard ---- */
+const benchUndo: string[] = [];
+const newWire = () => `wire-${++uid}`;
+function rememberBench(): void { benchUndo.push(JSON.stringify(state.comps)); if (benchUndo.length > 60) benchUndo.shift(); }
+function afterEdit(): void { loadSolver(); renderControlStrip(); renderInspector(); refreshPinArt(); }
+function undoBench(): void { const s = benchUndo.pop(); if (!s) return; state.comps = JSON.parse(s) as UiComp[]; state.selectedId = null; selectedLink = null; afterEdit(); }
+function pullJumper(): void {
+  const l = benchLinks().find((q) => linkId(q) === selectedLink); if (!l) return;
+  rememberBench(); bb.pull(state.comps, benchLinks(), l, `n-${++uid}`); selectedLink = null; state.selectedId = null; afterEdit();
+}
+/** The hole or board pin under a point, and the node there if any. */
+function spotAt(x: number, y: number): { hole?: bb.Hole; pin?: string; node?: string; at: [number, number] } | null {
+  for (const pin of Object.keys(boardLayout(state.board).pins)) { const h = headerXY(pin)!; if (Math.hypot(h[0] - x, h[1] - y) < 11) return { pin, node: `pin:${pin}`, at: h }; }
+  const col = Math.round((x - bb.holeXY([0, 0])[0]) / bb.PITCH); if (col < 0 || col > 62) return null;
+  let row = -1, low = 8.5; bb.ROWS.forEach((ry, r) => { if (Math.abs(ry - y) < low) { low = Math.abs(ry - y); row = r; } });
+  if (row < 0) return null;
+  const hole: bb.Hole = [col, row]; return { hole, node: bb.nodesByGroup(state.comps).get(bb.groupOf(hole)) ?? linkNode(bb.groupOf(hole)), at: bb.holeXY(hole) };
+}
+const linkNode = (g: string): string | undefined => { const l = benchLinks().find((q) => q.ga === g || q.gb === g); return !l ? undefined : l.wire ? state.comps.find((c) => c.id === l.wire)?.pins[l.ga === g ? 0 : 1] : l.node; };
+function linkAt(x: number, y: number): bb.Link | null {
+  let best: bb.Link | null = null, low = 6;
+  for (const l of benchLinks()) { const [cx, cy] = linkCtrl(l); for (let k = 0; k <= 30; k++) { const t = k / 30, m = 1 - t, d = Math.hypot(m * m * l.a[0] + 2 * m * t * cx + t * t * l.b[0] - x, m * m * l.a[1] + 2 * m * t * cy + t * t * l.b[1] - y); if (d < low) { low = d; best = l; } } }
+  return best;
+}
+let dragFrom: { at: bb.Hole; x: number; y: number; before: string; moved: boolean } | null = null;
+function benchDown(e: PointerEvent, x: number, y: number): void {
+  const spot = spotAt(x, y), part = state.comps.filter((c) => c.type !== 'wire').find((c) => { const [cx, cy] = centre(c); return Math.abs(cx - x) < 26 && Math.abs(cy - y) < 24; });
+  if (wireDrag) { finishWire(spot); return; }
+  if (state.wireFromPin) { const pin = state.wireFromPin; state.wireFromPin = null; refreshPinArt(); if (spot?.node && spot.node !== `pin:${pin}`) { rememberBench(); bb.connect(state.comps, `pin:${pin}`, spot.node, newWire()); afterEdit(); } return; }
+  selectedLink = null;
+  if (part) {
+    state.selectedId = part.id; dragComp = part; dragFrom = { at: [...(part.at ?? [0, 2])] as bb.Hole, x, y, before: JSON.stringify(state.comps), moved: false };
+    try { ($('bench-canvas') as HTMLCanvasElement).setPointerCapture(e.pointerId); } catch { /* synthetic events have no pointer */ }
+    renderInspector(); if (part.type === 'switch' || part.type === 'button') actuate(part, true); return;
+  }
+  const link = spot?.pin || (spot?.node && benchLinks().every((l) => Math.hypot(l.a[0] - x, l.a[1] - y) > 7 && Math.hypot(l.b[0] - x, l.b[1] - y) > 7)) ? null : linkAt(x, y);
+  if (spot?.node && !link) { wireDrag = { node: spot.node, from: spot.at, to: [x, y], moved: false }; state.selectedId = null; renderInspector(); return; }
+  const l = link ?? linkAt(x, y); state.selectedId = l?.wire ?? null; if (l) selectedLink = linkId(l); renderInspector();
+}
+function finishWire(spot: ReturnType<typeof spotAt>): void {
+  const w = wireDrag; wireDrag = null; if (!w || !spot?.node || spot.node === w.node) return;
+  rememberBench(); bb.connect(state.comps, w.node, spot.node, newWire()); afterEdit();
+}
+function benchMove(e: PointerEvent): void {
+  const [x, y] = canvasPos(e), canvas = $('bench-canvas');
+  if (wireDrag) { wireDrag.to = [x, y]; if (Math.hypot(x - wireDrag.from[0], y - wireDrag.from[1]) > 12) wireDrag.moved = true; }
+  if (dragComp && dragFrom) {
+    if (!dragFrom.moved && Math.hypot(x - dragFrom.x, y - dragFrom.y) < 7) return;
+    const others = state.comps.filter((c) => c.type !== 'wire' && c !== dragComp && c.at);
+    const rows = bb.ROWS.slice(0, 10), wantY = rows[dragFrom.at[1]] + y - dragFrom.y; const col = dragFrom.at[0] + Math.round((x - dragFrom.x) / bb.PITCH);
+    const row = rows.map((ry, r) => [Math.abs(ry - wantY), r]).sort((a, b) => a[0] - b[0]).map(([, r]) => r).find((r) => bb.fits(dragComp!, [col, r], others));
+    if (row !== undefined && (col !== dragComp.at![0] || row !== dragComp.at![1])) { dragComp.at = [col, row]; dragFrom.moved = true; hideKnobPopup(); }
+    canvas.style.cursor = 'grabbing'; return;
+  }
+  const spot = spotAt(x, y); benchHover = spot?.hole ?? null;
+  canvas.style.cursor = spot?.node ? 'crosshair' : compAt(x, y) || linkAt(x, y) ? 'pointer' : 'default';
+  if (e.pointerType === 'mouse') updateHover(e);
+}
+function benchUp(e: PointerEvent): void {
+  const [x, y] = canvasPos(e);
+  if (wireDrag?.moved) finishWire(spotAt(x, y));
+  if (dragComp && dragFrom?.moved) { benchUndo.push(dragFrom.before); bb.plugIn(state.comps, dragComp, newWire); afterEdit(); }
+  dragFrom = null;
+}
 
 function initCanvas(): void {
   const canvas = $('bench-canvas') as HTMLCanvasElement;
@@ -1670,9 +1784,10 @@ function initCanvas(): void {
     const gx = Math.round((x - OX) / UNIT);
     const gy = Math.round((y - OY) / UNIT);
     if (state.placingType) {
-      placeComp(state.placingType, gx, gy);
+      placeComp(state.placingType, gx, gy, [x, y]);
       return;
     }
+    if (state.mode === 'breadboard' && !probeArm && !e.altKey) { benchDown(e, x, y); return; }
     if (state.wireFromPin) {
       const target = nearestNode(x, y);
       if (target) {
@@ -1725,18 +1840,24 @@ function initCanvas(): void {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (state.mode === 'breadboard') { benchMove(e); return; }
     if (e.pointerType === 'mouse' && !dragComp) updateHover(e);
     if (!dragComp || dragComp.type === 'switch' || dragComp.type === 'button') return;
     const [x, y] = canvasPos(e);
     dragComp.x = Math.max(0, Math.round((x - OX) / UNIT));
     dragComp.y = Math.max(0, Math.round((y - OY) / UNIT));
   });
+  canvas.addEventListener('touchstart', (e) => {
+    const t = e.touches[0], [x, y] = canvasPos(t);
+    if (state.placingType || wireDrag || spotAt(x, y)?.node || compAt(x, y)) e.preventDefault();
+  }, { passive: false });
   const release = () => {
     if (dragComp && (dragComp.type === 'button') && dragComp.params?.momentary) actuate(dragComp, false);
     dragComp = null;
   };
-  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointerup', (e) => { if (state.mode === 'breadboard') benchUp(e); release(); });
   canvas.addEventListener('pointerleave', () => {
+    benchHover = null;
     release();
     const tip = document.getElementById('probe-hover');
     if (tip) tip.hidden = true;
@@ -1745,11 +1866,16 @@ function initCanvas(): void {
     const target = e.target as HTMLElement;
     if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT') return;
     const c = state.comps.find((x) => x.id === state.selectedId);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { undoBench(); e.preventDefault(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selectedLink) { pullJumper(); return; }
     if (!c) return;
     if (e.key === 'r' || e.key === 'R') {
-      c.rot = ((c.rot ?? 0) + 90) % 360;
+      if (state.mode === 'breadboard') { if (c.type !== 'wire') { rememberBench(); c.rot = c.rot === 180 ? 0 : 180; bb.plugIn(state.comps, c, newWire); loadSolver(); renderControlStrip(); } }
+      else c.rot = ((c.rot ?? 0) + 90) % 360;
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      state.comps = state.comps.filter((x) => x.id !== c.id);
+      rememberBench();
+      rememberBench();
+    state.comps = state.comps.filter((x) => x.id !== c.id);
       state.selectedId = null;
       loadSolver();
       renderControlStrip();
@@ -1758,14 +1884,11 @@ function initCanvas(): void {
   });
 }
 
-function placeComp(name: string, gx: number, gy: number): void {
+function placeComp(name: string, gx: number, gy: number, spot?: [number, number]): void {
   const item = paletteItem(name);
   if (!item) return;
   const id = `${item.type}-${++uid}`;
-  // Breadboard: pins land in a column group node; grid: fresh nodes.
-  const nodeFor = (k: number) => state.mode === 'breadboard'
-    ? `bb-${gx + k}-${gy < 6 ? 'top' : 'bot'}`
-    : `n-${id}-${k}`;
+  const nodeFor = (k: number) => `n-${id}-${k}`;
   const pins = item.pins.map((_, k) => nodeFor(k));
   if (item.type === 'servo' || item.type.endsWith('-module')) pins[0] = 'rail', pins[1] = 'gnd';
   if (item.type === 'opamp' || item.type === 'comparator') { pins[3] = 'rail'; pins[4] = 'gnd'; }
@@ -1779,7 +1902,16 @@ function placeComp(name: string, gx: number, gy: number): void {
     x2: gx + 3, y2: gy, value: item.value, label: item.name,
     color: item.color, pins, params: { ...(item.params ?? {}) },
   };
+  rememberBench();
+  if (state.mode === 'breadboard' && spot) {
+    // The free place nearest the click, then whatever shares its columns.
+    const others = state.comps.filter((c) => c.type !== 'wire' && c.at); let best: bb.Hole | null = null, low = Infinity;
+    for (let r = 0; r < 10; r++) for (let c = 0; c < 63; c++) { const [mx, my] = bb.centreOf({ ...comp, at: [c, r] }); const d = Math.hypot(mx - spot[0], my - spot[1]); if (d < low && bb.fits(comp, [c, r], others)) { low = d; best = [c, r]; } }
+    if (!best) { benchUndo.pop(); state.placingType = null; renderPalette(); bus.write('[bench] no free place left on the breadboard\n'); return; }
+    comp.at = best;
+  }
   state.comps.push(comp);
+  if (comp.at) bb.plugIn(state.comps, comp, newWire);
   state.selectedId = id;
   state.placingType = null;
   renderPalette();
@@ -2004,13 +2136,11 @@ function renderKnobPopup(c: UiComp): void {
   // Anchor near the component, clamped inside the shell so it never
   // covers the part itself: prefer above, flip below near the top.
   const rect = canvas.getBoundingClientRect();
-  const cx = (px(c.x) / canvas.width) * rect.width;
-  const cy = (py(c.y) / canvas.height) * rect.height;
+  const cx = (centre(c)[0] / VIEW_W) * rect.width;
   const cardW = 300;
-  const left = Math.max(8, Math.min(rect.width - cardW - 8, cx - cardW / 2));
-  card.style.left = `${left}px`;
-  if (cy > 330) { card.style.bottom = `${rect.height - cy + 26}px`; }
-  else { card.style.top = `${cy + 30}px`; }
+  // Beside the part, on the side with more room, so the circuit stays in view.
+  card.style.left = `${cx < rect.width / 2 ? Math.min(rect.width - cardW - 8, Math.max(cx + 220, rect.width - cardW - 24)) : Math.max(8, Math.min(24, cx - cardW - 60))}px`;
+  card.style.top = '20px';
 
   const head = document.createElement('div');
   head.className = 'knob-popup-head';
@@ -2220,7 +2350,7 @@ function renderInspector(): void {
   el.innerHTML = '';
   if (!c) {
     hideKnobPopup();
-    el.innerHTML = '<span class="note">Click a component — a pop-up knob appears so you can dial its value live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper. Bench supply decade dials live in Instruments.</span>';
+    el.innerHTML = '<span class="note">Drag a part to move it. Drag from a hole or a board pin to wire it. Select anything, then <kbd>R</kbd> turns it and <kbd>Del</kbd> removes it.</span>';
     return;
   }
   const burnt = state.burntIds.has(c.id);
@@ -2578,7 +2708,7 @@ function renderControlStrip(): void {
     wrap.className = 'ctl';
     const bits = dips.map((d) => (d.params?.closed ? '1' : '0')).join('');
     wrap.innerHTML = `<label>DIP switch</label><div class="dip" role="group" aria-label="DIP switch bits"></div>
-      <span class="val">binary ${bits} = ${parseInt(bits.split('').reverse().join(''), 2) || 0}</span>`;
+      <span class="val">binary ${bits.split('').reverse().join('')} = ${parseInt(bits.split('').reverse().join(''), 2) || 0}</span>`;
     const dipEl = wrap.querySelector('.dip')!;
     for (const d of dips) {
       const btn = document.createElement('button');
@@ -2592,9 +2722,6 @@ function renderControlStrip(): void {
     }
     strip.append(wrap);
   }
-  if (!strip.children.length) {
-    strip.innerHTML = '<span class="note">Switches, buttons, knobs and encoders in the circuit appear here as tactile, keyboard-operable controls.</span>';
-  }
 }
 
 /* ---------------- code editor + serial ---------------- */
@@ -2602,13 +2729,13 @@ function renderControlStrip(): void {
 function highlightCode(): void {
   const editor = $('code-editor') as HTMLTextAreaElement;
   const pre = $('code-highlight');
-  let html = escapeHtml(editor.value);
-  html = html
-    .replace(/(\/\/[^\n]*)/g, '<span class="tok-com">$1</span>')
-    .replace(/(&quot;[^&]*?&quot;)/g, '<span class="tok-str">$1</span>')
-    .replace(/\b(void|int|float|bool|long|const|for|if|else|while|return|true|false)\b/g, '<span class="tok-kw">$1</span>')
-    .replace(/\b(pinMode|digitalWrite|digitalRead|analogWrite|analogRead|delay|millis|tone|noTone|Serial|WiFi|Servo|attach|write|begin|print|println)\b/g, '<span class="tok-fn">$1</span>')
-    .replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+  const token = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|\b(void|int|float|double|bool|byte|char|long|unsigned|const|for|if|else|while|do|switch|case|break|return|true|false|String)\b|\b(pinMode|digitalWrite|digitalRead|analogWrite|analogRead|delay|millis|micros|tone|noTone|map|constrain|Serial|WiFi|Servo|attach|write|begin|print|println)\b|\b(\d+\.?\d*)\b/g;
+  let html = '', at = 0;
+  for (const m of editor.value.matchAll(token)) {
+    const kind = ['com', 'str', 'kw', 'fn', 'num'][m.slice(1).findIndex((g) => g !== undefined)];
+    html += `${escapeHtml(editor.value.slice(at, m.index))}<span class="tok-${kind}">${escapeHtml(m[0])}</span>`; at = m.index + m[0].length;
+  }
+  html += escapeHtml(editor.value.slice(at));
   pre.innerHTML = html + '\n';
   pre.scrollTop = editor.scrollTop;
   pre.scrollLeft = editor.scrollLeft;
@@ -3196,7 +3323,6 @@ function loop(now: number): void {
   refreshPinArt();
   updateMeters();
   updateAudio();
-  $('frame-read').textContent = `${frameMsAvg.toFixed(1)} ms/frame`;
   for (const tick of animTicks) tick(now);
 }
 
@@ -3207,7 +3333,7 @@ async function toggleRun(): Promise<void> {
   if (state.running) {
     state.running = false;
     controller.stop();
-    btn.textContent = '▶ Run';
+    btn.textContent = 'Run';
     btn.classList.remove('stop');
     bus.write('[stopped]\n');
     return;
@@ -3215,12 +3341,12 @@ async function toggleRun(): Promise<void> {
   state.running = true;
   state.paused = false;
   $('pause-btn').setAttribute('aria-pressed', 'false');
-  btn.textContent = '■ Stop';
+  btn.textContent = 'Stop';
   btn.classList.add('stop');
   loadSolver();
   controller = makeController();
   const code = ($('code-editor') as HTMLTextAreaElement).value;
-  bus.write('[running sketch on simulated controller — API subset]\n');
+  bus.write('[sketch running]\n');
   const err = await controller.run(code);
   if (err && state.running) {
     bus.write(`[error] ${err}\n`);
@@ -3907,7 +4033,7 @@ function renderSerialBridge(body: HTMLElement): void {
       <button type="button" class="neu-btn" id="ser-connect">Connect real board (Serial)…</button>
       <button type="button" class="neu-btn" id="ser-disconnect">Disconnect</button>
       <button type="button" class="neu-btn" id="ser-reset">Pulse DTR/RTS (reset)</button>
-      <span class="readout" id="ser-status">${serialSession ? 'connected — terminal transport: real-uart' : 'not connected'}</span>
+      <span class="readout" id="ser-status">${serialSession ? 'connected; the serial monitor shows the real board' : 'not connected'}</span>
     </div>
     <p class="note">Bytes from the real board land in the serial terminal above (transport
     <b>real-uart</b> on the same ConsoleBus the Lab uses); typing there sends to the board.
@@ -3919,12 +4045,12 @@ function renderSerialBridge(body: HTMLElement): void {
         (text) => bus.write(text),
         () => {
           serialSession = null;
-          $('serial-transport').textContent = 'transport: uart (virtual)';
+          $('serial-transport').textContent = '';
           const st = document.getElementById('ser-status');
           if (st) st.textContent = 'disconnected';
         });
-      $('serial-transport').textContent = `transport: real-uart @ ${baud}`;
-      $('ser-status').textContent = 'connected — terminal transport: real-uart';
+      $('serial-transport').textContent = `real board, ${baud} baud`;
+      $('ser-status').textContent = 'connected; the serial monitor shows the real board';
       bus.write(`[real board connected @ ${baud} baud]\n`);
     } catch (e) {
       $('ser-status').textContent = (e as Error).message;
@@ -3933,7 +4059,7 @@ function renderSerialBridge(body: HTMLElement): void {
   $('ser-disconnect').addEventListener('click', async () => {
     await serialSession?.close();
     serialSession = null;
-    $('serial-transport').textContent = 'transport: uart (virtual)';
+    $('serial-transport').textContent = '';
     $('ser-status').textContent = 'disconnected';
   });
   $('ser-reset').addEventListener('click', async () => {
@@ -4075,7 +4201,7 @@ function renderSpeaker(body: HTMLElement): void {
   });
 }
 
-/* ---------------- panels: reorder / minimize / maximize ---------------- */
+/* ---------------- panels: open and close ---------------- */
 
 const PANEL_STORE_KEY = 'vhdlcodes-maker-panels-v1';
 
@@ -4116,35 +4242,14 @@ function expandPanel(name: string): void {
 function initPanels(): void {
   const grid = $('panel-grid');
   const remembered = panelState();
-  let dragPanel: HTMLElement | null = null;
   grid.querySelectorAll<HTMLElement>('.panel').forEach((panel) => {
     // Default focus is bench + circuit + code: secondary panels ship
     // collapsed in the markup; a remembered choice wins over the default.
     const name = panel.dataset.panel ?? '';
     if (name in remembered) panel.classList.toggle('minimized', remembered[name]);
     syncPanelButton(panel);
-    const head = panel.querySelector('.panel-head') as HTMLElement;
-    head.addEventListener('dragstart', (e) => {
-      dragPanel = panel;
-      panel.classList.add('dragging');
-      e.dataTransfer?.setData('text/plain', panel.dataset.panel ?? '');
-    });
-    head.addEventListener('dragend', () => {
-      panel.classList.remove('dragging');
-      dragPanel = null;
-    });
-    panel.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      if (!dragPanel || dragPanel === panel) return;
-      const rect = panel.getBoundingClientRect();
-      const after = e.clientY > rect.top + rect.height / 2;
-      grid.insertBefore(dragPanel, after ? panel.nextSibling : panel);
-    });
-    panel.querySelector('[data-act="min"]')?.addEventListener('click', () => {
+    panel.querySelector('.panel-head')?.addEventListener('click', () => {
       setPanelCollapsed(panel, !panel.classList.contains('minimized'));
-    });
-    panel.querySelector('[data-act="max"]')?.addEventListener('click', () => {
-      panel.classList.toggle('maximized');
     });
   });
 }
@@ -4278,7 +4383,7 @@ function makeInfoDot(el: HTMLElement): HTMLButtonElement {
 
 /** Attach ⓘ buttons to every slider/knob/dial/select/toggle lacking one. */
 function attachInfoDots(): void {
-  const root = document.querySelector('.maker-wrap');
+  const root = document.querySelector('.mk');
   if (!root) return;
   // One ⓘ per dial card and per tactile control card (they contain the
   // actual knob/switch, so the card is the unit a person reads).
@@ -4310,7 +4415,7 @@ function initInfoTips(): void {
     queued = true;
     requestAnimationFrame(() => { queued = false; attachInfoDots(); });
   });
-  const root = document.querySelector('.maker-wrap');
+  const root = document.querySelector('.mk');
   if (root) observer.observe(root, { childList: true, subtree: true });
 
   const anchorOf = (t: EventTarget | null): HTMLElement | null => {
@@ -4414,15 +4519,12 @@ function init(): void {
     expandPanel(scrollTo);
     document.querySelector(`[data-panel="${scrollTo}"]`)?.scrollIntoView();
   }
-  // Lazy-pack honesty: report transfer size of this page's assets.
-  try {
-    const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-    const bytes = entries.reduce((sum, e) => sum + (e.transferSize || 0), 0);
-    if (bytes > 0) {
-      $('pack-size').textContent = `maker pack: ${(bytes / 1024).toFixed(0)} KB transferred (lazy, cached by the browser)`;
-    }
-  } catch { /* performance API unavailable */ }
-
+  const tabs = ['tab-sketch', 'tab-parts'].map((id) => $(id));
+  const showTab = (on: HTMLElement) => tabs.forEach((t) => { const sel = t === on; t.setAttribute('aria-selected', String(sel)); t.tabIndex = sel ? 0 : -1; $(t.getAttribute('aria-controls')!).hidden = !sel; });
+  tabs.forEach((t, k) => { t.addEventListener('click', () => showTab(t)); t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { showTab(tabs[1 - k]); tabs[1 - k].focus(); } }); });
+  $('undo-btn').addEventListener('click', undoBench);
+  // For the browser tests: the live circuit and where its parts and jumpers are drawn.
+  (window as unknown as Record<string, unknown>).__bench = { state, links: benchLinks, centre, header: headerXY, hole: bb.holeXY, view: () => [VIEW_W, viewH()] };
   $('mode-breadboard').addEventListener('click', () => setMode('breadboard'));
   $('mode-grid').addEventListener('click', () => setMode('grid'));
   $('run-btn').addEventListener('click', () => void toggleRun());
@@ -4452,7 +4554,7 @@ function init(): void {
       ensureAudio();
       void audioCtx?.resume();
     }
-    $('sound-btn').textContent = state.soundOn ? '🔊 Sound on' : '🔇 Sound off';
+    $('sound-btn').textContent = state.soundOn ? 'Sound on' : 'Sound off';
     $('sound-btn').setAttribute('aria-pressed', String(state.soundOn));
   });
   $('volume').addEventListener('input', () => {
@@ -4480,7 +4582,21 @@ function setMode(mode: 'breadboard' | 'grid'): void {
   state.mode = mode;
   $('mode-breadboard').setAttribute('aria-pressed', String(mode === 'breadboard'));
   $('mode-grid').setAttribute('aria-pressed', String(mode === 'grid'));
-  updateBenchSub();
+  placeStage();
+}
+
+/** On a phone the board is wider than the screen: start where the parts are. */
+function scrollToCircuit(): void {
+  const box = $('bench-scroll'); bb.placeAll(state.comps);
+  const xs = state.comps.filter((c) => c.type !== 'wire').map((c) => centre(c)[0]);
+  if (xs.length) box.scrollLeft = (((Math.min(...xs) + Math.max(...xs)) / 2) / VIEW_W) * box.scrollWidth - box.clientWidth / 2;
+}
+
+/** Lay the controller picture over the bench so its pins meet the wires. */
+function placeStage(): void {
+  const shell = document.querySelector<HTMLElement>('.canvas-shell')!, stage = $('board-stage'), r = stageRect();
+  shell.dataset.mode = state.mode;
+  stage.style.left = `${(r.x / VIEW_W) * 100}%`; stage.style.top = `${(r.y / viewH()) * 100}%`; stage.style.width = `${(r.w / VIEW_W) * 100}%`;
 }
 
 function setBoard(board: BoardKind): void {

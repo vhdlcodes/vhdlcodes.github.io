@@ -13,8 +13,9 @@ import {
   simulateCsma, analyseProtocol, crc16, virtualBleDevices, bleAdvertisement,
 } from '../src/maker/wireless.js';
 import { detectCapabilities, Pairing, MockPeer, edgeFrame } from '../src/maker/bridge.js';
+import * as bb from '../src/maker/board.js';
 import { RobotArena } from '../src/maker/robot.js';
-import { buildExamples, CATALOG } from '../src/maker/examples.js';
+import { buildExamples, CATALOG, type UiComp } from '../src/maker/examples.js';
 import { partThumbnail, boardThumbnail, boardSvg, BOARD_ART, THUMBNAIL_TYPES } from '../src/maker/art.js';
 import {
   snapE, stepE, formatEng, parseEng, DIAL_SPECS, valueToAngle, angleToValue,
@@ -115,7 +116,7 @@ function comp(partial: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp
 {
   const c0 = voltageColor(0, 5);
   const c5 = voltageColor(5, 5);
-  check('voltage colour: 0 V is dark slate', c0[2] > c0[0] && c0[0] < 60);
+  check('voltage colour: 0 V is a neutral slate', c0[2] > c0[0] && Math.max(...c0) - Math.min(...c0) < 40);
   check('voltage colour: rail is hot red', c5[0] > 200 && c5[1] < 100);
   const mid = voltageColor(2.5, 5);
   check('voltage colour: mid is greenish', mid[1] > mid[0]);
@@ -984,6 +985,39 @@ for (const spec of Object.values(BOARDS)) {
   const expected = (spec.vcc - 2.0) / (220 + spec.pinRs);
   check(`${spec.kind}: LED current near (Vcc - Vf) / R`, approx(Math.abs(r.currents.d), expected, expected * 0.25),
     `got ${r.currents.d}, expected ${expected}`);
+}
+
+/* ---------------- breadboard: the holes carry exactly the drawn circuit ---------------- */
+{
+  const header = (pin: string): [number, number] => [300 + Number(pin.replace(/\D/g, '')) * 20, 380];
+  /** Nodes joined by columns, rails and jumpers alone, compared with the circuit's own nodes. */
+  const faithful = (name: string, comps: UiComp[]) => {
+    const all = bb.links(comps, header), up = new Map<string, string>();
+    const root = (g: string): string => (up.has(g) ? root(up.get(g)!) : g);
+    const join = (a: string, b: string) => { if (root(a) !== root(b)) up.set(root(a), root(b)); };
+    all.filter((l) => !l.wire).forEach((l) => join(l.ga, l.gb));
+    const legs: [string, string][] = bb.parts(comps).flatMap((c) => bb.holesOf(c).map((h, k): [string, string] => [c.pins[k], bb.groupOf(h)]));
+    for (const l of all) if (l.wire) { const w = comps.find((c) => c.id === l.wire)!; legs.push([w.pins[0], l.ga], [w.pins[1], l.gb]); }
+    const node = new Map<string, string>(), net = new Map<string, string>(); let good = true;
+    for (const [n, g] of legs) { const r = root(g); if ((node.get(r) ?? n) !== n || (net.get(n) ?? r) !== r) good = false; node.set(r, n); net.set(n, r); }
+    check(`breadboard ${name}: holes carry the circuit`, good);
+    const ends = [...bb.parts(comps).flatMap((c) => bb.holesOf(c).map((h) => bb.holeXY(h))), ...all.flatMap((l) => [l.a, l.b]).filter((p) => p[1] < 340)].map(String);
+    check(`breadboard ${name}: one leg per hole`, new Set(ends).size === ends.length);
+  };
+  for (const ex of buildExamples()) {
+    if (ex.mode === 'grid') continue;
+    bb.placeAll(ex.comps);
+    check(`breadboard ${ex.id}: every part has a place`, bb.parts(ex.comps).every((c) => c.at));
+    faithful(ex.id, ex.comps);
+  }
+  const blink = buildExamples().find((e) => e.id === 'blink')!.comps; bb.placeAll(blink);
+  const [r, led] = bb.parts(blink); check('breadboard: LED shares the resistor column', bb.groupOf(bb.holesOf(r)[1]) === bb.groupOf(bb.holesOf(led)[0]));
+  const extra: UiComp = { id: 'x', type: 'resistor', x: 0, y: 0, at: [40, 2], value: 100, label: 'x', pins: ['f1', 'f2'] }; blink.push(extra); faithful('with a loose part', blink);
+  extra.at = [bb.holesOf(led)[1][0], 3];
+  bb.plugIn(blink, extra, () => 'j1'); check('breadboard: plugging into a column connects', extra.pins.some((p) => p === 'gnd' || p === 'n1')); faithful('after plugging in', blink);
+  bb.connect(blink, 'pin:D13', 'gnd', 'j2'); check('breadboard: pin to ground is a real short', blink.some((c) => c.id === 'j2' && c.pins.join() === 'pin:D13,gnd')); faithful('with a short', blink);
+  const all = bb.links(blink, header), g = all.find((l) => l.node === 'gnd' && !l.wire)!; const before = blink.flatMap((c) => c.pins).filter((p) => p === 'gnd').length;
+  bb.pull(blink, all, g, 'loose1'); check('breadboard: pulling a jumper disconnects', blink.flatMap((c) => c.pins).filter((p) => p === 'gnd').length < before && blink.flatMap((c) => c.pins).includes('loose1')); faithful('after pulling a jumper', blink);
 }
 
 async function main(): Promise<void> {
