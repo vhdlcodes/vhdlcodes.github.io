@@ -34,7 +34,8 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       </div>
       <div class="fp-grid">
         <div class="fp-main">
-          <canvas id="fp-canvas" width="860" height="560" aria-label="FPGA fabric: CLB grid, BRAM and DSP columns, IO ring, routing"></canvas>
+          <canvas id="fp-canvas" width="980" height="620" aria-label="FPGA fabric: CLB grid, BRAM and DSP columns, IO ring, routing"></canvas>
+          <div class="fp-spec" id="fp-spec" aria-label="Fabric specification marks"></div>
           <div class="chip-row" style="margin-top:12px" role="group" aria-label="Implementation flow">
             <button type="button" class="fp-chip fp-stage" data-stage="0">1 Netlist</button>
             <button type="button" class="fp-chip fp-stage" data-stage="1">2 Map to LUTs</button>
@@ -84,7 +85,8 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       </div>
       <div class="fp-grid">
         <div class="fp-main">
-          <canvas id="fp-lut-canvas" width="640" height="360" aria-label="Inside a LUT: SRAM truth table and input mux tree"></canvas>
+          <canvas id="fp-clb-canvas" width="860" height="380" aria-label="Inside a CLB slice: two LUT6, F7 F8 muxes, carry chain, flip-flops"></canvas>
+          <canvas id="fp-lut-canvas" style="margin-top:14px" width="640" height="360" aria-label="Inside a LUT: SRAM truth table and input mux tree"></canvas>
           <p class="note" id="fp-lut-teach">Select a LUT above (click a CLB). Toggle its config bits below — output follows the truth table, and the fabric sim uses your edited table.</p>
         </div>
         <div class="fp-side">
@@ -129,10 +131,10 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
     <div style="height:84px"></div>
   </main>
   <style>
-    .fp-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:24px;align-items:start}
+    .fp-grid{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}.fp-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 28px}
     @media(max-width:900px){.fp-grid{grid-template-columns:1fr}}
-    #fp-canvas,#fp-lut-canvas{width:100%;height:auto;border-radius:16px;background:#04090e;border:1px solid rgba(45,212,191,.3)}
-    .fp-side h3{font-size:16px;margin:16px 0 8px;color:var(--bright)}
+    #fp-canvas,#fp-lut-canvas,#fp-clb-canvas{width:100%;height:auto;border-radius:16px;background:#04090e;border:1px solid rgba(45,212,191,.3)}
+    .fp-spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin-top:12px}.fp-spec div{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:rgba(20,36,50,.55);font-size:12.5px;color:var(--faint)}.fp-spec b{display:block;color:#5eead4;font-size:15px}.fp-side h3{font-size:16px;margin:16px 0 8px;color:var(--bright)}
     .fp-side h3:first-child{margin-top:0}
     .fp-code{background:#01030a;border:1px solid var(--line);border-radius:12px;padding:14px;
       font-family:ui-monospace,monospace;font-size:13px;color:#5eead4;overflow:auto}
@@ -158,7 +160,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
   <script>
     import {
       FABRIC_COLS, FABRIC_ROWS, cellKind, createSim, stepClock, settle, probeNet,
-      Bram, CONFIG_TECH, type FabricSim, type PlacedLut,
+      Bram, CONFIG_TECH, FABRIC_SPEC, IO_PADS, configFrameOrder, criticalPathNs, type FabricSim, type PlacedLut,
     } from '../fpga/fabric';
 
     const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -186,104 +188,231 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       const canvas = document.getElementById('fp-canvas') as HTMLCanvasElement;
       const ctx = canvas.getContext('2d')!;
       const W = canvas.width, H = canvas.height;
-      ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
-      const pad = 44;
-      const cw = (W - pad * 2) / FABRIC_COLS;
-      const ch = (H - pad * 2) / FABRIC_ROWS;
-      const cellXY = (col: number, row: number) => ({ x: pad + col * cw, y: pad + row * ch });
-      // IO ring pads
-      ctx.fillStyle = '#f59e0b';
-      for (let i = 0; i < FABRIC_COLS; i++) {
-        ctx.fillRect(pad + i * cw + cw / 2 - 5, 16, 10, 10);
-        ctx.fillRect(pad + i * cw + cw / 2 - 5, H - 26, 10, 10);
+      ctx.fillStyle = '#03070d'; ctx.fillRect(0, 0, W, H);
+      // Die outline + IO ring
+      ctx.strokeStyle = 'rgba(245,158,11,.65)'; ctx.lineWidth = 2;
+      ctx.strokeRect(18, 18, W - 36, H - 36);
+      ctx.fillStyle = 'rgba(245,158,11,.08)'; ctx.fillRect(18, 18, W - 36, 54); ctx.fillRect(18, H - 72, W - 36, 54);
+      ctx.fillRect(18, 72, 76, H - 144); ctx.fillRect(W - 94, 72, 76, H - 144);
+      const fx = 104, fy = 84, fw = W - 208, fh = H - 168;
+      const cw = fw / FABRIC_COLS, ch = fh / FABRIC_ROWS;
+      const cellXY = (col: number, row: number) => ({ x: fx + col * cw, y: fy + row * ch });
+      ctx.font = 'bold 12px ui-monospace, monospace'; ctx.fillStyle = '#fcd34d';
+      ctx.fillText('Bank 0 (N)', fx + 150, 38);
+      ctx.fillText('Bank 2 (S)', fx, H - 24);
+      ctx.save(); ctx.translate(38, H / 2 + 52); ctx.rotate(-Math.PI / 2); ctx.fillText('Bank 3 (W)', 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(W - 30, H / 2 + 52); ctx.rotate(Math.PI / 2); ctx.fillText('Bank 1 (E)', 0, 0); ctx.restore();
+      // Hard blocks in ring corners
+      const hard = (x:number,y:number,w:number,label:string,sub:string,color:string)=>{
+        ctx.fillStyle='rgba(10,18,30,.95)'; ctx.strokeStyle=color; ctx.lineWidth=1.6;
+        ctx.fillRect(x,y,w,42); ctx.strokeRect(x,y,w,42);
+        ctx.fillStyle=color; ctx.font='bold 12px ui-monospace, monospace'; ctx.fillText(label,x+8,y+17);
+        ctx.fillStyle='rgba(207,234,240,.75)'; ctx.font='10px ui-monospace, monospace'; ctx.fillText(sub,x+8,y+33);
+      };
+      hard(24, 24, 132, 'PLL / MMCM', 'clock synthesis', '#38bdf8');
+      hard(W - 172, 24, 148, 'CONFIG / JTAG', 'frame controller', '#f472b6');
+      // IO pads with names + lines into fabric
+      const padPos = (pad: typeof IO_PADS[number]) => {
+        const sidePads = IO_PADS.filter((p) => p.side === pad.side);
+        const idx = sidePads.indexOf(pad), n = sidePads.length;
+        if (pad.side === 'N') return { x: fx + (idx + 0.5) * fw / n, y: 58 };
+        if (pad.side === 'S') return { x: fx + (idx + 0.5) * fw / n, y: H - 58 };
+        if (pad.side === 'W') return { x: 58, y: fy + (idx + 0.5) * fh / n };
+        return { x: W - 58, y: fy + (idx + 0.5) * fh / n };
+      };
+      IO_PADS.forEach((pad) => {
+        const { x, y } = padPos(pad);
+        const val = pad.kind === 'power' ? (pad.name === 'VCC' ? 1 : 0)
+          : (probeNet(sim, pad.name.toLowerCase().replace(/\[.*/, '')) ?? sim.inputs.en ?? 0);
+        ctx.strokeStyle = pad.kind === 'clk' ? '#38bdf8' : val ? 'rgba(45,212,191,.9)' : 'rgba(148,197,216,.45)';
+        ctx.lineWidth = pad.kind === 'clk' ? 2.6 : 1.6;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        if (pad.side === 'N') ctx.lineTo(x, fy); else if (pad.side === 'S') ctx.lineTo(x, fy + fh);
+        else if (pad.side === 'W') ctx.lineTo(fx, y); else ctx.lineTo(fx + fw, y);
+        ctx.stroke();
+        ctx.fillStyle = pad.kind === 'power' ? '#64748b' : val ? '#2dd4bf' : '#f59e0b';
+        ctx.fillRect(x - 7, y - 7, 14, 14);
+        ctx.fillStyle = '#e2f3f7'; ctx.font = 'bold 10.5px ui-monospace, monospace';
+        const tw = ctx.measureText(pad.name).width;
+        ctx.fillText(pad.name, Math.max(22, Math.min(W - 22 - tw, x - tw / 2)), pad.side === 'S' ? y + 24 : pad.side === 'N' ? y - 12 : y - 12);
+      });
+      // Routing channels + switch matrices (PIP dot grids at intersections)
+      ctx.fillStyle = 'rgba(56,189,248,.10)'; ctx.fillRect(fx, fy, fw, fh);
+      for (let col = 0; col <= FABRIC_COLS; col++) for (let row = 0; row <= FABRIC_ROWS; row++) {
+        const x = fx + col * cw, y = fy + row * ch;
+        ctx.fillStyle = 'rgba(148,197,216,.55)';
+        for (const [dx, dy] of [[-3,-3],[3,-3],[-3,3],[3,3]] as const) { ctx.beginPath(); ctx.arc(x+dx, y+dy, 1.4, 0, Math.PI*2); ctx.fill(); }
       }
-      for (let i = 0; i < FABRIC_ROWS; i++) {
-        ctx.fillRect(16, pad + i * ch + ch / 2 - 5, 10, 10);
-        ctx.fillRect(W - 26, pad + i * ch + ch / 2 - 5, 10, 10);
-      }
-      ctx.fillStyle = 'rgba(207,234,240,.75)'; ctx.font = '12px ui-monospace, monospace';
-      ctx.fillText('IO ring', W / 2 - 24, 14);
-      // Cells
+      ctx.fillStyle = 'rgba(207,234,240,.7)'; ctx.font = '10.5px ui-monospace, monospace';
+      // Cells with visible internal structure
       const lutByCell = new Map(sim.example.luts.map((l) => [`${l.col},${l.row}`, l]));
+      const frames = configFrameOrder();
+      const programmedCols = stage < 4 ? FABRIC_COLS : Math.ceil(programProgress * FABRIC_COLS);
+      for (let col = 0; col < FABRIC_COLS; col++) for (let row = 0; row < FABRIC_ROWS; row++) {
+        const { x, y } = cellXY(col, row);
+        const kind = cellKind(col);
+        const lut = lutByCell.get(`${col},${row}`);
+        const programmed = col < programmedCols;
+        ctx.fillStyle = kind === 'bram' ? 'rgba(124,58,237,.34)' : kind === 'dsp' ? 'rgba(217,119,6,.30)' : 'rgba(13,28,42,.94)';
+        if (lut && stage >= 2 && programmed) ctx.fillStyle = stage >= 5 && sim.lutOut[lut.id] ? 'rgba(20,120,105,.92)' : 'rgba(20,80,80,.75)';
+        if (input('fp-congestion').checked && (sim.congestion[`${col},${row}`] ?? 0) >= 3) ctx.fillStyle = 'rgba(190,24,93,.65)';
+        ctx.fillRect(x + 3, y + 3, cw - 6, ch - 6);
+        ctx.strokeStyle = lut === selectedLut && stage >= 2 ? '#fbbf24' : 'rgba(148,197,216,.35)';
+        ctx.lineWidth = lut === selectedLut ? 2.8 : 1;
+        ctx.strokeRect(x + 3, y + 3, cw - 6, ch - 6);
+        if (kind === 'clb') {
+          // 2x LUT6 trapezoids + 2 FF squares + carry line: visible at chip zoom
+          for (let k = 0; k < 2; k++) {
+            const lx = x + 8, ly = y + 9 + k * (ch / 2 - 4);
+            ctx.fillStyle = lut && k === 0 ? '#5eead4' : 'rgba(94,234,212,.35)';
+            ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 20, ly + 5); ctx.lineTo(lx + 20, ly + ch/2 - 15); ctx.lineTo(lx, ly + ch/2 - 10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#04211c'; ctx.font = 'bold 8.5px ui-monospace, monospace'; ctx.fillText('LUT6', lx + 2, ly + 13);
+            ctx.strokeStyle = 'rgba(207,234,240,.7)'; ctx.lineWidth = 1;
+            ctx.strokeRect(x + cw - 24, ly + 2, 15, 15);
+            ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = 'bold 8px ui-monospace, monospace'; ctx.fillText('FF', x + cw - 21, ly + 13);
+          }
+          ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(x + cw / 2, y + 5); ctx.lineTo(x + cw / 2, y + ch - 5); ctx.stroke();
+          if (row === 0) { ctx.fillStyle = 'rgba(207,234,240,.85)'; ctx.font = 'bold 9.5px ui-monospace, monospace'; ctx.fillText('CLB', x + 8, y + ch - 6); }
+          if (lut && stage >= 2) { ctx.fillStyle = '#fef9c3'; ctx.font = 'bold 9.5px ui-monospace, monospace'; ctx.fillText(lut.label.split(' ')[0], x + 6, y + ch - 6); }
+        } else {
+          ctx.fillStyle = kind === 'bram' ? '#ddd6fe' : '#fde68a';
+          ctx.font = 'bold 10px ui-monospace, monospace';
+          ctx.fillText(kind === 'bram' ? 'BRAM' : 'DSP', x + 7, y + 20);
+          ctx.font = '9.5px ui-monospace, monospace';
+          ctx.fillText(kind === 'bram' ? '36 Kb' : 'MAC', x + 7, y + 34);
+          ctx.fillText(kind === 'bram' ? 'dual-port' : '25×18', x + 7, y + 47);
+        }
+      }
+      // Column headers
+      ctx.font = 'bold 10.5px ui-monospace, monospace';
       for (let col = 0; col < FABRIC_COLS; col++) {
-        for (let row = 0; row < FABRIC_ROWS; row++) {
-          const { x, y } = cellXY(col, row);
-          const kind = cellKind(col);
-          const lut = lutByCell.get(`${col},${row}`);
-          const programmed = stage < 4 || programProgress >= (col * FABRIC_ROWS + row) / (FABRIC_COLS * FABRIC_ROWS);
-          ctx.fillStyle = kind === 'bram' ? 'rgba(167,139,250,.20)'
-            : kind === 'dsp' ? 'rgba(245,158,11,.18)' : 'rgba(20,36,50,.85)';
-          if (lut && stage >= 2 && programmed) {
-            const out = sim.lutOut[lut.id] ?? 0;
-            ctx.fillStyle = stage >= 5 && out ? 'rgba(45,212,191,.75)' : 'rgba(45,212,191,.30)';
-          }
-          if (input('fp-congestion').checked) {
-            const heat = sim.congestion[`${col},${row}`] ?? 0;
-            if (heat >= 3) ctx.fillStyle = 'rgba(244,114,182,.55)';
-            else if (heat === 2) ctx.fillStyle = 'rgba(245,158,11,.45)';
-          }
-          ctx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
-          ctx.strokeStyle = lut === selectedLut && stage >= 2 ? '#fbbf24' : 'rgba(148,197,216,.22)';
-          ctx.lineWidth = lut === selectedLut ? 2.6 : 1;
-          ctx.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
-          if (row === 0 && kind !== 'clb') {
-            ctx.fillStyle = kind === 'bram' ? '#c4b5fd' : '#fcd34d';
-            ctx.font = 'bold 11px ui-monospace, monospace';
-            ctx.fillText(kind.toUpperCase(), x + 6, y + 16);
-          }
-          if (lut && stage >= 2) {
-            ctx.fillStyle = '#04211c'; ctx.font = 'bold 10.5px ui-monospace, monospace';
-            ctx.fillText(lut.label.split(' ')[0], x + 5, y + ch - 8);
-          }
-        }
+        const kind = cellKind(col);
+        ctx.fillStyle = kind === 'bram' ? '#c4b5fd' : kind === 'dsp' ? '#fcd34d' : 'rgba(207,234,240,.65)';
+        ctx.fillText(kind === 'clb' ? `CLB ${col}` : kind.toUpperCase(), fx + col * cw + 5, fy + fh + 16);
       }
-      // Clock tree
+      // Clock spine + tree
       if (input('fp-clocktree').checked && stage >= 2) {
-        ctx.strokeStyle = 'rgba(56,189,248,.5)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(W / 2, pad); ctx.lineTo(W / 2, H - pad); ctx.stroke();
+        ctx.strokeStyle = 'rgba(56,189,248,.85)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(W / 2, 58); ctx.lineTo(W / 2, fy + fh); ctx.stroke();
+        ctx.lineWidth = 1.4;
         for (let row = 0; row < FABRIC_ROWS; row++) {
-          const y = pad + row * ch + ch / 2;
-          ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+          const y = fy + row * ch + ch / 2;
+          ctx.beginPath(); ctx.moveTo(fx, y); ctx.lineTo(fx + fw, y); ctx.stroke();
         }
-        ctx.fillStyle = '#38bdf8'; ctx.font = '11px ui-monospace, monospace';
-        ctx.fillText('clock tree', W / 2 + 8, pad + 14);
+        ctx.fillStyle = '#0b2239'; ctx.fillRect(W / 2 + 6, fy + 4, 92, 18);
+        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 11px ui-monospace, monospace';
+        ctx.fillText('CLK spine', W / 2 + 12, fy + 17);
       }
-      // Routes
+      // Routes through channels (offset lanes) + PIP highlights
       if (stage >= 3) {
-        for (const route of sim.routes) {
+        sim.routes.forEach((route, ri) => {
           const critical = route.critical && input('fp-critical').checked;
-          ctx.strokeStyle = critical ? '#f472b6' : 'rgba(94,234,212,.75)';
+          const lane = (ri % 5 - 2) * 3;
+          ctx.strokeStyle = critical ? '#f472b6' : 'rgba(94,234,212,.85)';
           ctx.lineWidth = critical ? 3.4 : 2;
           ctx.beginPath();
           route.path.forEach((cell, i) => {
-            const { x, y } = cellXY(cell.col, cell.row);
-            const cx = x + cw / 2, cy = y + ch / 2;
+            const cx = fx + cell.col * cw + cw / 2 + lane, cy = fy + cell.row * ch + ch / 2 + lane;
             if (i === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
           });
           ctx.stroke();
-          // PIP dots at switch matrices
           ctx.fillStyle = critical ? '#f472b6' : '#5eead4';
-          for (const cell of route.path) {
-            const { x, y } = cellXY(cell.col, cell.row);
-            ctx.beginPath(); ctx.arc(x + cw / 2, y + ch / 2, 2.6, 0, Math.PI * 2); ctx.fill();
-          }
-        }
+          for (const cell of route.path) { ctx.beginPath(); ctx.arc(fx + cell.col*cw + cw/2 + lane, fy + cell.row*ch + ch/2 + lane, 3, 0, Math.PI*2); ctx.fill(); }
+          const mid = route.path[Math.floor(route.path.length / 2)];
+          ctx.fillStyle = '#04211c'; ctx.font = 'bold 9.5px ui-monospace, monospace';
+          const label = route.net; const tw = ctx.measureText(label).width;
+          ctx.fillStyle = 'rgba(94,234,212,.92)'; ctx.fillRect(fx + mid.col*cw + cw/2 - tw/2 - 3, fy + mid.row*ch + 2, tw + 6, 14);
+          ctx.fillStyle = '#04211c'; ctx.fillText(label, fx + mid.col*cw + cw/2 - tw/2, fy + mid.row*ch + 13);
+        });
       }
       if (stage === 4) {
-        ctx.fillStyle = 'rgba(4,9,14,.72)'; ctx.fillRect(0, H - 64, W, 64);
-        ctx.fillStyle = '#5eead4'; ctx.font = '14px ui-monospace, monospace';
-        const bits = Array.from({ length: 64 }, (_, i) =>
-          ((i * 2654435761) >> 13) & 1).join('');
-        ctx.fillText(`config stream ▸ ${bits.slice(0, Math.floor(programProgress * 64))}`, 28, H - 36);
-        ctx.fillText(`programming ${(programProgress * 100).toFixed(0)}%`, 28, H - 14);
+        ctx.fillStyle = 'rgba(3,7,13,.88)'; ctx.fillRect(18, H - 108, W - 36, 36);
+        ctx.fillStyle = '#5eead4'; ctx.font = '13px ui-monospace, monospace';
+        const done = Math.floor(programProgress * frames.length);
+        ctx.fillText(`config frames ${done}/${frames.length} · column ${Math.min(FABRIC_COLS, programmedCols)}/${FABRIC_COLS} · programming ${(programProgress*100).toFixed(0)}%`, 30, H - 85);
       }
+      // Legend (inside bottom IO band, no clipping)
+      ctx.font = '11px ui-monospace, monospace'; ctx.fillStyle = 'rgba(207,234,240,.9)';
+      ctx.fillText('▸ LUT6 trapezoid · FF square · pink = carry chain · dots = switch-matrix PIPs · amber pads = IO', fx, H - 40);
       if (zoom !== 'chip') {
-        ctx.fillStyle = 'rgba(4,9,14,.55)'; ctx.fillRect(0, 0, W, 40);
-        ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 15px ui-monospace, monospace';
-        ctx.fillText(zoom === 'clb'
-          ? `CLB zoom: ${selectedLut.label} — LUT + carry + FF + muxes (detail below)`
-          : `LUT zoom: ${selectedLut.label} — SRAM truth table + mux tree (detail below)`, 24, 26);
+        ctx.fillStyle = 'rgba(3,7,13,.88)'; ctx.fillRect(fx, 72, 560, 26);
+        ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 13px ui-monospace, monospace';
+        ctx.fillText(zoom === 'clb' ? `CLB zoom: ${selectedLut.label} — slice diagram below` : `LUT zoom: ${selectedLut.label} — truth table below`, fx + 10, 90);
       }
+    }
+
+    function drawClb() {
+      const canvas = document.getElementById('fp-clb-canvas') as HTMLCanvasElement;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d')!;
+      const W = canvas.width, H = canvas.height, lut = selectedLut;
+      ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(45,212,191,.5)'; ctx.lineWidth = 2; ctx.strokeRect(16, 16, W - 32, H - 32);
+      ctx.fillStyle = '#5eead4'; ctx.font = 'bold 15px ui-monospace, monospace';
+      ctx.fillText(`CLB slice — ${lut.label} @ (${lut.col},${lut.row}) · 2× LUT6 · 2× FF`, 30, 42);
+      const nets = { ...sim.state, ...sim.inputs };
+      const ins = lut.inputs.map((n) => nets[n] ?? 0);
+      // Inputs I0..I5 left, lines to LUT A
+      ctx.font = '12px ui-monospace, monospace';
+      for (let i = 0; i < 6; i++) {
+        const y = 78 + i * 34;
+        const name = lut.inputs[i] ?? `I${i} (unused)`;
+        const val = ins[i] ?? 0;
+        ctx.fillStyle = val ? '#2dd4bf' : 'rgba(148,197,216,.5)';
+        ctx.beginPath(); ctx.arc(52, y, 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#e2f3f7'; ctx.fillText(`I${i} ${name}=${val}`, 66, y + 4);
+        ctx.strokeStyle = val ? '#2dd4bf' : 'rgba(148,197,216,.45)'; ctx.lineWidth = val ? 2.6 : 1.4;
+        ctx.beginPath(); ctx.moveTo(58, y); ctx.lineTo(230, 92 + i * 18); ctx.stroke();
+      }
+      // LUT A + B trapezoids with config bits
+      const lutBox = (x:number,y:number,label:string,active:boolean)=>{
+        ctx.fillStyle = active ? 'rgba(20,120,105,.9)' : 'rgba(20,36,50,.95)';
+        ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+120,y+22); ctx.lineTo(x+120,y+108); ctx.lineTo(x,y+130); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e2f3f7'; ctx.font = 'bold 14px ui-monospace, monospace'; ctx.fillText(label, x+30, y+58);
+        ctx.font = '11px ui-monospace, monospace'; ctx.fillText('64 SRAM bits', x+24, y+78);
+        ctx.fillText(`out=${sim.lutOut[lut.id] ?? 0}`, x+38, y+98);
+      };
+      lutBox(230, 62, 'LUT6 A', true);
+      lutBox(230, 222, 'LUT6 B', false);
+      // F7/F8 muxes
+      const mux = (x:number,y:number,label:string,sel:string)=>{
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(60,40,5,.9)';
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+74,y+16); ctx.lineTo(x+74,y+64); ctx.lineTo(x,y+80); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fde68a'; ctx.font = 'bold 13px ui-monospace, monospace'; ctx.fillText(label, x+16, y+38);
+        ctx.font = '11px ui-monospace, monospace'; ctx.fillText(sel, x+8, y+58);
+      };
+      mux(420, 86, 'F7 MUX', 'sel=I6');
+      mux(420, 246, 'F7 MUX', 'sel=I6');
+      ctx.strokeStyle = 'rgba(94,234,212,.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(350, 127); ctx.lineTo(420, 116); ctx.moveTo(350, 287); ctx.lineTo(420, 276); ctx.stroke();
+      ctx.fillStyle = '#e2f3f7'; ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText('O6', 356, 118); ctx.fillText('O5', 356, 300);
+      // Carry chain vertical
+      ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(545, 52); ctx.lineTo(545, H - 52); ctx.stroke();
+      ctx.fillStyle = '#f9a8d4'; ctx.font = 'bold 12px ui-monospace, monospace';
+      ctx.fillText('COUT ↑', 552, 66); ctx.fillText('carry chain', 500, H - 30); ctx.fillText('CIN ↓', 552, H - 66);
+      // FFs right with D/Q/CE/SR/CLK
+      const ff = (x:number,y:number,label:string)=>{
+        ctx.fillStyle = 'rgba(30,27,75,.95)'; ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2;
+        ctx.fillRect(x,y,128,104); ctx.strokeRect(x,y,128,104);
+        ctx.fillStyle = '#ddd6fe'; ctx.font = 'bold 14px ui-monospace, monospace'; ctx.fillText(label, x+34, y+28);
+        ctx.font = '12px ui-monospace, monospace'; ctx.fillStyle = '#e2f3f7';
+        ctx.fillText('D ◂ mux', x+12, y+52); ctx.fillText(`Q = ${lut.stateBit ? sim.state[lut.stateBit] ?? 0 : sim.lutOut[lut.id] ?? 0} ▸`, x+12, y+72);
+        ctx.fillText('CE=1 SR=0', x+12, y+92);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x+64,y+104); ctx.lineTo(x+64,y+128); ctx.stroke();
+        ctx.fillStyle = '#7dd3fc'; ctx.fillText('CLK', x+48, y+142);
+      };
+      ff(620, 62, 'FF A');
+      ff(620, 222, 'FF B');
+      ctx.strokeStyle = 'rgba(251,191,36,.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(494, 126); ctx.lineTo(620, 104); ctx.moveTo(494, 286); ctx.lineTo(620, 264); ctx.stroke();
+      ctx.fillStyle = '#e2f3f7'; ctx.font = '12px ui-monospace, monospace';
+      ctx.fillText('AQ ▸', 756, 92); ctx.fillText('BQ ▸', 756, 252);
+      ctx.strokeStyle = '#5eead4'; ctx.beginPath(); ctx.moveTo(748,104); ctx.lineTo(828,104); ctx.moveTo(748,264); ctx.lineTo(828,264); ctx.stroke();
     }
 
     function drawLut() {
@@ -354,6 +483,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
 
     function render() {
       drawFabric();
+      drawClb();
       drawLut();
       $('fp-verilog').textContent = sim.example.verilog;
       $('fp-teach').textContent = sim.example.teach;
@@ -371,7 +501,14 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       const pips = sim.routes.reduce((sum, r) => sum + r.pips, 0);
       $('fp-util').innerHTML =
         `LUTs ${u.lutsUsed}/${u.lutsTotal} · FFs ${u.ffsUsed} · BRAM ${u.bramUsed} · DSP ${u.dspUsed}<br>` +
-        `routes ${sim.routes.length} nets · ${pips} PIPs · critical path ${Math.max(0, ...sim.routes.map((r) => r.path.length))} hops`;
+        `routes ${sim.routes.length} nets · ${pips} PIPs · critical path ${Math.max(0, ...sim.routes.map((r) => r.path.length))} hops ≈ ${criticalPathNs(Math.max(0, ...sim.routes.map((r) => r.path.length)), 2)} ns (estimate)`;
+      $('fp-spec').innerHTML =
+        `<div><b>${FABRIC_SPEC.totalLuts} LUT6</b>${FABRIC_SPEC.totalClbs} CLB × 2 · ${FABRIC_SPEC.totalFfs} FF</div>` +
+        `<div><b>${FABRIC_SPEC.totalBramKb} Kb BRAM</b>36 Kb × ${FABRIC_ROWS} blocks</div>` +
+        `<div><b>${FABRIC_ROWS} DSP MAC</b>25×18 multiply-accumulate</div>` +
+        `<div><b>${IO_PADS.length} IO pads · 4 banks</b>CLK RST LED SW UART GPIO VCC GND</div>` +
+        `<div><b>PLL/MMCM + JTAG</b>clock synthesis · config frames ${configFrameOrder().length}</div>` +
+        `<div><b>Selected CLB</b>${selectedLut.label} @ (${selectedLut.col},${selectedLut.row})</div>`;
       // IO pins
       const io = $('fp-io');
       io.innerHTML = '';
@@ -464,11 +601,11 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
     (document.getElementById('fp-canvas') as HTMLCanvasElement).addEventListener('click', (ev) => {
       const canvas = ev.currentTarget as HTMLCanvasElement;
       const rect = canvas.getBoundingClientRect();
-      const pad = 44;
-      const cw = (canvas.width - pad * 2) / FABRIC_COLS;
-      const ch = (canvas.height - pad * 2) / FABRIC_ROWS;
-      const col = Math.floor(((ev.clientX - rect.left) / rect.width * canvas.width - pad) / cw);
-      const row = Math.floor(((ev.clientY - rect.top) / rect.height * canvas.height - pad) / ch);
+      const fx = 104, fy = 84;
+      const cw = (canvas.width - 208) / FABRIC_COLS;
+      const ch = (canvas.height - 168) / FABRIC_ROWS;
+      const col = Math.floor(((ev.clientX - rect.left) / rect.width * canvas.width - fx) / cw);
+      const row = Math.floor(((ev.clientY - rect.top) / rect.height * canvas.height - fy) / ch);
       const lut = sim.example.luts.find((l) => l.col === col && l.row === row);
       if (lut) {
         selectedLut = lut;

@@ -1,7 +1,7 @@
 /** FPGA fabric model tests (build19). Run: npm run test:fpga */
 import {
   lutEval, lutConfig, createSim, stepClock, settle, probeNet, Bram,
-  FPGA_EXAMPLES, routeExample, cellKind, CONFIG_TECH,
+  FPGA_EXAMPLES, routeExample, cellKind, CONFIG_TECH, FABRIC_SPEC, IO_PADS, HARD_BLOCKS, configFrameOrder, criticalPathNs,
 } from '../src/fpga/fabric.js';
 
 let passed = 0, failed = 0;
@@ -76,5 +76,16 @@ check('BRAM wraps data to 8 bits', bram.read(3) === 7);
 
 check('config tech explainer both kinds', !!CONFIG_TECH.sram.note && !!CONFIG_TECH.antifuse.note);
 
+
+// Build20 floorplan specification marks
+check('spec: 80 CLBs? clb cols x rows', FABRIC_SPEC.totalClbs === 80, String(FABRIC_SPEC.totalClbs));
+check('spec: 160 LUT6 / 160 FF', FABRIC_SPEC.totalLuts === 160 && FABRIC_SPEC.totalFfs === 160);
+check('spec: BRAM total 288Kb', FABRIC_SPEC.totalBramKb === 288);
+check('IO pads labelled CLK/RST/LED/SW/UART/VCC/GND', ['CLK','RST','LED[0]','SW[0]','UART_TX','UART_RX','VCC','GND'].every(n=>IO_PADS.some(p=>p.name===n)));
+check('IO banks 0..3 all present', [0,1,2,3].every(b=>IO_PADS.some(p=>p.bank===b)));
+check('hard blocks PLL/config/BRAM/DSP labelled', HARD_BLOCKS.length===4 && HARD_BLOCKS.some(b=>b.label.includes('PLL')));
+check('config frames column-by-column', configFrameOrder().length===96 && configFrameOrder()[8].col===1);
+check('critical path estimate grows with hops', criticalPathNs(6,2) > criticalPathNs(2,2));
+check('routes Manhattan through switch matrices', routes.every(r=>r.path.every((c,i)=>i===0||Math.abs(c.col-r.path[i-1].col)+Math.abs(c.row-r.path[i-1].row)===1)));
 console.log(`fpga tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

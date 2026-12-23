@@ -300,3 +300,45 @@ export const CONFIG_TECH = {
     note: 'One-time programmable: programming physically forms (antifuse) or blows (fuse) connections. Non-volatile, instant-on, radiation-tolerant — but program it wrong and the chip is scrap. No reload, no updates.',
   },
 } as const;
+
+/* ---------- Build20: proper floorplan specification marks ---------- */
+export const FABRIC_SPEC = {
+  cols: FABRIC_COLS, rows: FABRIC_ROWS,
+  clbColumns: FABRIC_COLS - 2, bramColumns: 1, dspColumns: 1,
+  lutsPerClb: 2, lutInputs: 6, ffsPerClb: 2,
+  bramKbPerBlock: 36, dspLabel: 'DSP48-class MAC',
+  ioBanks: 4, configFramesPerColumn: FABRIC_ROWS,
+  get totalClbs() { return this.clbColumns * this.rows; },
+  get totalLuts() { return this.totalClbs * this.lutsPerClb; },
+  get totalFfs() { return this.totalClbs * this.ffsPerClb; },
+  get totalBramKb() { return this.bramColumns * this.rows * this.bramKbPerBlock; },
+} as const;
+
+export interface IoPad { name: string; bank: number; side: 'N'|'S'|'E'|'W'; kind: 'clk'|'rst'|'led'|'sw'|'uart'|'gpio'|'power'; }
+export const IO_PADS: IoPad[] = [
+  { name: 'CLK', bank: 0, side: 'N', kind: 'clk' }, { name: 'RST', bank: 0, side: 'N', kind: 'rst' },
+  { name: 'LED[0]', bank: 0, side: 'N', kind: 'led' }, { name: 'LED[1]', bank: 0, side: 'N', kind: 'led' },
+  { name: 'LED[2]', bank: 1, side: 'E', kind: 'led' }, { name: 'LED[3]', bank: 1, side: 'E', kind: 'led' },
+  { name: 'UART_TX', bank: 1, side: 'E', kind: 'uart' }, { name: 'UART_RX', bank: 1, side: 'E', kind: 'uart' },
+  { name: 'SW[0]', bank: 2, side: 'S', kind: 'sw' }, { name: 'SW[1]', bank: 2, side: 'S', kind: 'sw' },
+  { name: 'SW[2]', bank: 2, side: 'S', kind: 'sw' }, { name: 'SW[3]', bank: 2, side: 'S', kind: 'sw' },
+  { name: 'GPIO[0]', bank: 3, side: 'W', kind: 'gpio' }, { name: 'GPIO[1]', bank: 3, side: 'W', kind: 'gpio' },
+  { name: 'VCC', bank: 3, side: 'W', kind: 'power' }, { name: 'GND', bank: 3, side: 'W', kind: 'power' },
+];
+export const HARD_BLOCKS = [
+  { id: 'pll', label: 'PLL / MMCM', detail: 'clock synthesis + phase shift' },
+  { id: 'config', label: 'Config / JTAG', detail: 'configuration controller, frame write' },
+  { id: 'bram', label: 'BRAM 36 Kb', detail: 'true dual-port block RAM column' },
+  { id: 'dsp', label: 'DSP MAC', detail: 'multiply-accumulate slice column' },
+] as const;
+/** Config frames written column-by-column during programming. */
+export function configFrameOrder(): { col: number; frame: number }[] {
+  const out: { col: number; frame: number }[] = [];
+  for (let col = 0; col < FABRIC_COLS; col++)
+    for (let frame = 0; frame < FABRIC_ROWS; frame++) out.push({ col, frame });
+  return out;
+}
+/** Critical-path delay estimate (labelled teaching estimate, ns). */
+export function criticalPathNs(routeHops: number, lutLevels: number): number {
+  return +(lutLevels * 0.45 + Math.max(0, routeHops - 1) * 0.35 + 0.3).toFixed(2);
+}
