@@ -1,0 +1,29 @@
+{
+  "id": "fm-tank",
+  "title": "FM tank oscillator",
+  "label": "FM tank oscillator",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "esp32",
+  "difficulty": "advanced",
+  "tags": [
+    "radio",
+    "lc-tank",
+    "oscillator"
+  ],
+  "protocol": "FM",
+  "description": "An LC tank rings at f = 1/2π√LC. With 100 nH and 25 pF that is ~100 MHz — the FM band. The spectrum analyzer shows the carrier; change L or C with the sliders and watch it move.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=fm-tank",
+  "order": 121,
+  "wireless": "radio",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

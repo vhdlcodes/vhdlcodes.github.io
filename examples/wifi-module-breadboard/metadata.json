@@ -1,0 +1,29 @@
+{
+  "id": "wifi-module-breadboard",
+  "title": "Wi-Fi module on the breadboard — web LED",
+  "label": "Wi-Fi module on the breadboard — web LED",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "wifi",
+    "breadboard",
+    "module"
+  ],
+  "protocol": "Wi-Fi",
+  "description": "An Uno-class board has no radio, so you add one: the Wi-Fi module sits on the breadboard, powered from the rail (watch its 160 mA TX draw in the supply meter), enable pin driven by D8. Run, then scan/connect/HTTP in the wireless panel — packets animate from the placed module. Unplug its power wire and the radio dies: modules are circuits too.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=wifi-module-breadboard",
+  "order": 130,
+  "wireless": "wifi",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

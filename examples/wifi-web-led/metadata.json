@@ -1,0 +1,29 @@
+{
+  "id": "wifi-web-led",
+  "title": "Wi-Fi web LED + RSSI",
+  "label": "Wi-Fi web LED + RSSI",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "esp32",
+  "difficulty": "intermediate",
+  "tags": [
+    "wifi",
+    "web",
+    "rssi"
+  ],
+  "protocol": "Wi-Fi",
+  "description": "The virtual ESP32 scans, joins vhdlcodes-lab, and serves a page. RSSI follows path loss + obstacles — drag the distance slider in the wireless panel and watch the link budget. Packet animation shows association → DHCP → HTTP.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=wifi-web-led",
+  "order": 122,
+  "wireless": "wifi",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

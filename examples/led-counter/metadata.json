@@ -1,0 +1,25 @@
+{
+  "id": "led-counter",
+  "title": "LED counter",
+  "label": "LED counter · real sim",
+  "surface": "lab",
+  "language": "verilog",
+  "board": "Zybo / DE1",
+  "difficulty": "beginner",
+  "tags": [
+    "counter",
+    "led",
+    "waveform"
+  ],
+  "protocol": null,
+  "description": "Binary counter XORed with slide switches; plot the count as an analog step in the waveform viewer.",
+  "expectedOutput": "LD counts up in binary; SW flips the pattern; BTN1 pauses.",
+  "engine": "real",
+  "topModule": "led_counter",
+  "files": [
+    "led_counter.v"
+  ],
+  "translatedFile": null,
+  "href": "/lab/?example=led-counter",
+  "order": 1
+}

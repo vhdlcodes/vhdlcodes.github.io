@@ -1,0 +1,29 @@
+{
+  "id": "blink",
+  "title": "Blink — your first circuit",
+  "label": "Blink — your first circuit",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "led",
+    "gpio",
+    "resistor"
+  ],
+  "protocol": null,
+  "description": "Pin D13 drives an LED through a 220 Ω resistor. The resistor sets the current: (5 − 2) V / 220 Ω ≈ 14 mA. Delete the resistor and watch it burn — that lesson is free here, expensive on a real bench.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=blink",
+  "order": 110,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

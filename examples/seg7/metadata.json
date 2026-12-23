@@ -1,0 +1,25 @@
+{
+  "id": "seg7",
+  "title": "7-segment decoder (Verilog)",
+  "label": "7-seg decoder · real sim",
+  "surface": "lab",
+  "language": "verilog",
+  "board": "DE1",
+  "difficulty": "beginner",
+  "tags": [
+    "combinational",
+    "display",
+    "hex"
+  ],
+  "protocol": null,
+  "description": "Hex digit to active-low seven-segment encoding, pure combinational logic.",
+  "expectedOutput": "SW[3:0] selects the digit shown on HEX0.",
+  "engine": "real",
+  "topModule": "seg7_decoder",
+  "files": [
+    "seg7_decoder.v"
+  ],
+  "translatedFile": null,
+  "href": "/lab/?example=seg7",
+  "order": 3
+}

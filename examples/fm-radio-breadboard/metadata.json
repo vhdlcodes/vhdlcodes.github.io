@@ -1,0 +1,30 @@
+{
+  "id": "fm-radio-breadboard",
+  "title": "FM radio — built on the breadboard",
+  "label": "FM radio — built on the breadboard",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "giga",
+  "difficulty": "advanced",
+  "tags": [
+    "radio",
+    "fm",
+    "breadboard",
+    "antenna"
+  ],
+  "protocol": "FM",
+  "description": "Every part is on the breadboard: whip antenna feeds the LC tank (100 nH + 25 pF resonates near 100 MHz, f = 1/2π√LC), the RF module demodulates (simplified model), audio drives the speaker. Drag L or C values in the inspector and the resonance readout follows. The Giga R1-class board just supervises over serial.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=fm-radio-breadboard",
+  "order": 129,
+  "wireless": "radio",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

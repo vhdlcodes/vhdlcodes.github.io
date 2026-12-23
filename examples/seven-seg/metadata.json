@@ -1,0 +1,28 @@
+{
+  "id": "seven-seg",
+  "title": "7-segment display",
+  "label": "7-segment display",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "display",
+    "7-segment"
+  ],
+  "protocol": null,
+  "description": "Seven LEDs in a figure-eight. Each segment needs its own resistor; the sketch counts 0–9 by lighting the right pattern. Common-cathode here — flip the thinking for common-anode parts.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=seven-seg",
+  "order": 128,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

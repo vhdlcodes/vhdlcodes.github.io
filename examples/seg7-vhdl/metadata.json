@@ -1,0 +1,25 @@
+{
+  "id": "seg7-vhdl",
+  "title": "7-segment decoder (VHDL)",
+  "label": "7-seg decoder (VHDL) · translated example",
+  "surface": "lab",
+  "language": "vhdl",
+  "board": "DE1",
+  "difficulty": "beginner",
+  "tags": [
+    "vhdl",
+    "combinational",
+    "display"
+  ],
+  "protocol": null,
+  "description": "VHDL hex-to-seven-segment decoder, run as a labelled translated example.",
+  "expectedOutput": "SW[3:0] selects the hex digit on HEX0 (active-low).",
+  "engine": "translated",
+  "topModule": "seg7_vhdl",
+  "files": [
+    "seg7_vhdl.vhd"
+  ],
+  "translatedFile": "seg7_vhdl.translated.v",
+  "href": "/lab/?example=seg7-vhdl",
+  "order": 6
+}

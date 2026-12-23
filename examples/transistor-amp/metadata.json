@@ -1,0 +1,29 @@
+{
+  "id": "transistor-amp",
+  "title": "Transistor amplifier (mic → speaker)",
+  "label": "Transistor amplifier (mic → speaker)",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "transistor",
+    "amplifier",
+    "mic"
+  ],
+  "protocol": null,
+  "description": "Common-emitter amplifier: the mic signal (millivolts) modulates base current; collector current through the speaker is β× bigger. Watch clipping when you raise the mic level slider — that is overdrive.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=transistor-amp",
+  "order": 118,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

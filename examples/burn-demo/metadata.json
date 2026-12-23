@@ -1,0 +1,29 @@
+{
+  "id": "burn-demo",
+  "title": "What not to do — burning demo",
+  "label": "What not to do — burning demo",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "burning",
+    "safety",
+    "current"
+  ],
+  "protocol": null,
+  "description": "An LED straight across 5 V, a reversed electrolytic, and a shorted jumper. Run it: smoke, char, magic-smoke messages with the real numbers, then Repair/Replace. This is the cheapest way to learn these lessons.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=burn-demo",
+  "order": 127,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

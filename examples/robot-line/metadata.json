@@ -1,0 +1,29 @@
+{
+  "id": "robot-line",
+  "title": "Robot line follower",
+  "label": "Robot line follower",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "advanced",
+  "tags": [
+    "robot",
+    "motors",
+    "sensors"
+  ],
+  "protocol": null,
+  "description": "Two IR sensors, two motors, one differential-drive chassis. The sketch reads the line sensors (D4/D5) and steers; the arena shows physics-lite motion, obstacle stop via the ultrasonic ranger (A1). Edit the steering and see it hunt or glide.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=robot-line",
+  "order": 123,
+  "wireless": null,
+  "robot": true,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

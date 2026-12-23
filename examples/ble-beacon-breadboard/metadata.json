@@ -1,0 +1,30 @@
+{
+  "id": "ble-beacon-breadboard",
+  "title": "BLE beacon — advertise from the breadboard",
+  "label": "BLE beacon — advertise from the breadboard",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "giga",
+  "difficulty": "intermediate",
+  "tags": [
+    "ble",
+    "bluetooth",
+    "gatt",
+    "breadboard"
+  ],
+  "protocol": "Bluetooth LE",
+  "description": "The BLE module on the breadboard advertises on channels 37/38/39 (watch the wavefronts), drawing only ~35 mA. The Giga R1-class board also has built-in BLE — compare: module on a breadboard vs radio on the board. Scan in the wireless panel to see the GATT tree.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=ble-beacon-breadboard",
+  "order": 131,
+  "wireless": "ble",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

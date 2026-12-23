@@ -1,0 +1,29 @@
+{
+  "id": "cap-discharge",
+  "title": "Capacitor discharge timer",
+  "label": "Capacitor discharge timer",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "capacitor",
+    "rc",
+    "timer"
+  ],
+  "protocol": null,
+  "description": "Charge 100 µF through 10 kΩ (τ = 1 s), then watch it discharge. The scope shows the exponential; the LED dims as the capacitor empties. Leakage (2 MΩ) means it self-discharges even unplugged — slowly.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=cap-discharge",
+  "order": 115,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

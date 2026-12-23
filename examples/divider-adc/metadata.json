@@ -1,0 +1,29 @@
+{
+  "id": "divider-adc",
+  "title": "Voltage divider + ADC (potentiometer)",
+  "label": "Voltage divider + ADC (potentiometer)",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "adc",
+    "potentiometer",
+    "divider"
+  ],
+  "protocol": null,
+  "description": "A potentiometer is two resistors with a moving tap. Drag the knob in the control strip: A0 reads the tap voltage, and the ADC itself loads the divider slightly (100 kΩ input) — parasitics are real here.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=divider-adc",
+  "order": 113,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

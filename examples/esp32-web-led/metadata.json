@@ -1,0 +1,29 @@
+{
+  "id": "esp32-web-led",
+  "title": "ESP32 web LED (3.3 V lesson)",
+  "label": "ESP32 web LED (3.3 V lesson)",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "esp32",
+  "difficulty": "intermediate",
+  "tags": [
+    "esp32",
+    "wifi",
+    "3v3"
+  ],
+  "protocol": "Wi-Fi",
+  "description": "Same LED, 3.3 V logic: (3.3 − 2)/220 ≈ 6 mA — dimmer than the 5 V board, and a 5 V signal into this pin could damage it. Level matters; the solver shows both.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=esp32-web-led",
+  "order": 124,
+  "wireless": "wifi",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "radio-audio",
+  "title": "AM/FM radio — hear the demodulation",
+  "label": "AM/FM radio — hear the demodulation",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "esp32",
+  "difficulty": "advanced",
+  "tags": [
+    "radio",
+    "fm",
+    "am",
+    "antenna"
+  ],
+  "protocol": "FM/AM",
+  "description": "The wireless panel generates a scaled AM/FM signal, shows its spectrum, and demodulates it to audio. Tune the LC tank (f = 1/2π√LC) onto the carrier and the field meter peaks — that is what a radio front-end does.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=radio-audio",
+  "order": 119,
+  "wireless": "radio",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

@@ -1,0 +1,926 @@
+{
+  "generated": "scripts/build-examples-index.mjs",
+  "count": 33,
+  "examples": [
+    {
+      "id": "led-counter",
+      "title": "LED counter",
+      "label": "LED counter · real sim",
+      "surface": "lab",
+      "language": "verilog",
+      "board": "Zybo / DE1",
+      "difficulty": "beginner",
+      "tags": [
+        "counter",
+        "led",
+        "waveform"
+      ],
+      "protocol": null,
+      "description": "Binary counter XORed with slide switches; plot the count as an analog step in the waveform viewer.",
+      "expectedOutput": "LD counts up in binary; SW flips the pattern; BTN1 pauses.",
+      "engine": "real",
+      "topModule": "led_counter",
+      "files": [
+        "led_counter.v"
+      ],
+      "translatedFile": null,
+      "href": "/lab/?example=led-counter",
+      "order": 1
+    },
+    {
+      "id": "uart-echo",
+      "title": "UART echo",
+      "label": "UART echo · real sim",
+      "surface": "lab",
+      "language": "verilog",
+      "board": "Zybo / DE1",
+      "difficulty": "intermediate",
+      "tags": [
+        "uart",
+        "serial",
+        "terminal"
+      ],
+      "protocol": "UART",
+      "description": "Full 8N1 UART receiver + transmitter in RTL; type in the terminal and the design echoes every byte.",
+      "expectedOutput": "Typed characters echo back; LEDs show the low nibble of the last byte.",
+      "engine": "real",
+      "topModule": "uart_echo",
+      "files": [
+        "uart_echo.v"
+      ],
+      "translatedFile": null,
+      "href": "/lab/?example=uart-echo",
+      "order": 2
+    },
+    {
+      "id": "seg7",
+      "title": "7-segment decoder (Verilog)",
+      "label": "7-seg decoder · real sim",
+      "surface": "lab",
+      "language": "verilog",
+      "board": "DE1",
+      "difficulty": "beginner",
+      "tags": [
+        "combinational",
+        "display",
+        "hex"
+      ],
+      "protocol": null,
+      "description": "Hex digit to active-low seven-segment encoding, pure combinational logic.",
+      "expectedOutput": "SW[3:0] selects the digit shown on HEX0.",
+      "engine": "real",
+      "topModule": "seg7_decoder",
+      "files": [
+        "seg7_decoder.v"
+      ],
+      "translatedFile": null,
+      "href": "/lab/?example=seg7",
+      "order": 3
+    },
+    {
+      "id": "vga-bars",
+      "title": "VGA colour bars",
+      "label": "VGA colour bars · real sim",
+      "surface": "lab",
+      "language": "systemverilog",
+      "board": "Zybo / DE1",
+      "difficulty": "intermediate",
+      "tags": [
+        "vga",
+        "timing",
+        "video"
+      ],
+      "protocol": "VGA",
+      "description": "640x480@60 VGA timing generator in SystemVerilog with colour-bar output.",
+      "expectedOutput": "hcount sawtooth in waveform; colour bars on the monitor output view.",
+      "engine": "real",
+      "topModule": "vga_bars",
+      "files": [
+        "vga_bars.sv"
+      ],
+      "translatedFile": null,
+      "href": "/lab/?example=vga-bars",
+      "order": 4
+    },
+    {
+      "id": "clock-divider",
+      "title": "Clock divider (VHDL)",
+      "label": "Clock divider (VHDL) · translated example",
+      "surface": "lab",
+      "language": "vhdl",
+      "board": "DE1",
+      "difficulty": "beginner",
+      "tags": [
+        "vhdl",
+        "counter",
+        "clock"
+      ],
+      "protocol": null,
+      "description": "The 2016 tutorial clock divider in VHDL, run as a labelled translated example.",
+      "expectedOutput": "LEDR shows counter bits XOR SW; pattern moves on the scaled bench clock.",
+      "engine": "translated",
+      "topModule": "clock_divider",
+      "files": [
+        "clock_divider.vhd"
+      ],
+      "translatedFile": "clock_divider.translated.v",
+      "href": "/lab/?example=clock-divider",
+      "order": 5
+    },
+    {
+      "id": "seg7-vhdl",
+      "title": "7-segment decoder (VHDL)",
+      "label": "7-seg decoder (VHDL) · translated example",
+      "surface": "lab",
+      "language": "vhdl",
+      "board": "DE1",
+      "difficulty": "beginner",
+      "tags": [
+        "vhdl",
+        "combinational",
+        "display"
+      ],
+      "protocol": null,
+      "description": "VHDL hex-to-seven-segment decoder, run as a labelled translated example.",
+      "expectedOutput": "SW[3:0] selects the hex digit on HEX0 (active-low).",
+      "engine": "translated",
+      "topModule": "seg7_vhdl",
+      "files": [
+        "seg7_vhdl.vhd"
+      ],
+      "translatedFile": "seg7_vhdl.translated.v",
+      "href": "/lab/?example=seg7-vhdl",
+      "order": 6
+    },
+    {
+      "id": "audio-tone",
+      "title": "Audio tone generator",
+      "label": "Audio tone generator",
+      "surface": "lab",
+      "language": "verilog",
+      "board": "Zybo",
+      "difficulty": "intermediate",
+      "tags": [
+        "audio",
+        "i2s",
+        "pwm"
+      ],
+      "protocol": "I2S",
+      "description": "Roadmap example: tone generation to the speaker output. Demo placeholder, labelled.",
+      "expectedOutput": "Planned — demo logic only today.",
+      "engine": "demo",
+      "topModule": "tone_gen",
+      "files": [],
+      "translatedFile": null,
+      "href": "/lab/?example=audio-tone",
+      "order": 7
+    },
+    {
+      "id": "camera-edge",
+      "title": "Camera edge detector",
+      "label": "Camera edge detector",
+      "surface": "lab",
+      "language": "verilog",
+      "board": "Zybo",
+      "difficulty": "advanced",
+      "tags": [
+        "camera",
+        "dsp",
+        "video"
+      ],
+      "protocol": null,
+      "description": "Roadmap example: live pixels into an edge-detection pipeline. Demo placeholder, labelled.",
+      "expectedOutput": "Planned — demo logic only today.",
+      "engine": "demo",
+      "topModule": "edge_detect",
+      "files": [],
+      "translatedFile": null,
+      "href": "/lab/?example=camera-edge",
+      "order": 8
+    },
+    {
+      "id": "pong",
+      "title": "Pong on VGA",
+      "label": "Pong on VGA",
+      "surface": "lab",
+      "language": "verilog",
+      "board": "DE1 / Zybo",
+      "difficulty": "advanced",
+      "tags": [
+        "vga",
+        "game",
+        "video"
+      ],
+      "protocol": "VGA",
+      "description": "Roadmap example: a playable Pong rendered by RTL. Demo placeholder, labelled.",
+      "expectedOutput": "Planned — demo logic only today.",
+      "engine": "demo",
+      "topModule": "pong",
+      "files": [],
+      "translatedFile": null,
+      "href": "/lab/?example=pong",
+      "order": 9
+    },
+    {
+      "id": "blink",
+      "title": "Blink — your first circuit",
+      "label": "Blink — your first circuit",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "led",
+        "gpio",
+        "resistor"
+      ],
+      "protocol": null,
+      "description": "Pin D13 drives an LED through a 220 Ω resistor. The resistor sets the current: (5 − 2) V / 220 Ω ≈ 14 mA. Delete the resistor and watch it burn — that lesson is free here, expensive on a real bench.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=blink",
+      "order": 110,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "pwm-fade",
+      "title": "PWM fade + RC smoothing",
+      "label": "PWM fade + RC smoothing",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "pwm",
+        "rc-filter",
+        "led"
+      ],
+      "protocol": null,
+      "description": "analogWrite is not analog — it is a fast square wave. The RC filter (1 kΩ + 10 µF) averages it into a real voltage: watch the scope probe on the capacitor while brightness fades. τ = RC = 10 ms.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=pwm-fade",
+      "order": 111,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "button-debounce",
+      "title": "Button + debounce capacitor",
+      "label": "Button + debounce capacitor",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "button",
+        "debounce",
+        "capacitor"
+      ],
+      "protocol": null,
+      "description": "Real buttons bounce for a few ms — the solver models it. The 100 nF capacitor across the button swallows the bounce; remove it (select + delete) and watch the serial count double-fire.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=button-debounce",
+      "order": 112,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "divider-adc",
+      "title": "Voltage divider + ADC (potentiometer)",
+      "label": "Voltage divider + ADC (potentiometer)",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "adc",
+        "potentiometer",
+        "divider"
+      ],
+      "protocol": null,
+      "description": "A potentiometer is two resistors with a moving tap. Drag the knob in the control strip: A0 reads the tap voltage, and the ADC itself loads the divider slightly (100 kΩ input) — parasitics are real here.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=divider-adc",
+      "order": 113,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "transistor-switch",
+      "title": "Transistor switch — drive a motor",
+      "label": "Transistor switch — drive a motor",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "transistor",
+        "motor",
+        "relay"
+      ],
+      "protocol": null,
+      "description": "A pin can source ~40 mA; the motor wants 300 mA. The NPN transistor is the muscle: 5 mA of base current (through 1 kΩ) switches the motor supply. The diode across the motor eats the inductive kick when it stops — flyback protection.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=transistor-switch",
+      "order": 114,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "cap-discharge",
+      "title": "Capacitor discharge timer",
+      "label": "Capacitor discharge timer",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "capacitor",
+        "rc",
+        "timer"
+      ],
+      "protocol": null,
+      "description": "Charge 100 µF through 10 kΩ (τ = 1 s), then watch it discharge. The scope shows the exponential; the LED dims as the capacitor empties. Leakage (2 MΩ) means it self-discharges even unplugged — slowly.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=cap-discharge",
+      "order": 115,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "tone-melody",
+      "title": "Tone melody — passive piezo",
+      "label": "Tone melody — passive piezo",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "piezo",
+        "audio",
+        "tone"
+      ],
+      "protocol": null,
+      "description": "A passive piezo is a capacitor: steady DC is silent, a square wave sings. tone() drives it; turn sound on (gesture-gated, volume-capped) and hear the scale. The scope shows the drive waveform.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=tone-melody",
+      "order": 116,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "pwm-volume",
+      "title": "PWM volume — speaker + pot",
+      "label": "PWM volume — speaker + pot",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "pwm",
+        "speaker",
+        "audio"
+      ],
+      "protocol": null,
+      "description": "A dynamic speaker is a voice coil: resistance + inductance + back-EMF, and the cone really moves in the solver. The potentiometer is a volume control; push it too far and the coil overheats.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=pwm-volume",
+      "order": 117,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "transistor-amp",
+      "title": "Transistor amplifier (mic → speaker)",
+      "label": "Transistor amplifier (mic → speaker)",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "transistor",
+        "amplifier",
+        "mic"
+      ],
+      "protocol": null,
+      "description": "Common-emitter amplifier: the mic signal (millivolts) modulates base current; collector current through the speaker is β× bigger. Watch clipping when you raise the mic level slider — that is overdrive.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=transistor-amp",
+      "order": 118,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "radio-audio",
+      "title": "AM/FM radio — hear the demodulation",
+      "label": "AM/FM radio — hear the demodulation",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "esp32",
+      "difficulty": "advanced",
+      "tags": [
+        "radio",
+        "fm",
+        "am",
+        "antenna"
+      ],
+      "protocol": "FM/AM",
+      "description": "The wireless panel generates a scaled AM/FM signal, shows its spectrum, and demodulates it to audio. Tune the LC tank (f = 1/2π√LC) onto the carrier and the field meter peaks — that is what a radio front-end does.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=radio-audio",
+      "order": 119,
+      "wireless": "radio",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "crystal-radio",
+      "title": "Crystal radio — no battery at all",
+      "label": "Crystal radio — no battery at all",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "radio",
+        "resonance",
+        "diode"
+      ],
+      "protocol": "AM",
+      "description": "A coil, a capacitor, a diode and a high-impedance earpiece: the energy comes from the radio wave itself. Resonance selects one station; the diode envelope-detects the audio. Simplified model — the field meter shows why antenna length matters.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=crystal-radio",
+      "order": 120,
+      "wireless": "radio",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "fm-tank",
+      "title": "FM tank oscillator",
+      "label": "FM tank oscillator",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "esp32",
+      "difficulty": "advanced",
+      "tags": [
+        "radio",
+        "lc-tank",
+        "oscillator"
+      ],
+      "protocol": "FM",
+      "description": "An LC tank rings at f = 1/2π√LC. With 100 nH and 25 pF that is ~100 MHz — the FM band. The spectrum analyzer shows the carrier; change L or C with the sliders and watch it move.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=fm-tank",
+      "order": 121,
+      "wireless": "radio",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "wifi-web-led",
+      "title": "Wi-Fi web LED + RSSI",
+      "label": "Wi-Fi web LED + RSSI",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "esp32",
+      "difficulty": "intermediate",
+      "tags": [
+        "wifi",
+        "web",
+        "rssi"
+      ],
+      "protocol": "Wi-Fi",
+      "description": "The virtual ESP32 scans, joins vhdlcodes-lab, and serves a page. RSSI follows path loss + obstacles — drag the distance slider in the wireless panel and watch the link budget. Packet animation shows association → DHCP → HTTP.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=wifi-web-led",
+      "order": 122,
+      "wireless": "wifi",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "robot-line",
+      "title": "Robot line follower",
+      "label": "Robot line follower",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "advanced",
+      "tags": [
+        "robot",
+        "motors",
+        "sensors"
+      ],
+      "protocol": null,
+      "description": "Two IR sensors, two motors, one differential-drive chassis. The sketch reads the line sensors (D4/D5) and steers; the arena shows physics-lite motion, obstacle stop via the ultrasonic ranger (A1). Edit the steering and see it hunt or glide.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=robot-line",
+      "order": 123,
+      "wireless": null,
+      "robot": true,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "board": "esp32",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)",
+      "description": "A 2.4 GHz IFA trace antenna is only ~19 mm on FR4 (the substrate slows the wave: lambda/4 in free space is 31 mm). The 2.2 nH + 1.0 pF network matches it to 50 ohm so power radiates instead of bouncing back — S11 below -10 dB is the shipping bar. Design your own lengths, bands and matching in the Wireless antenna lab, then build it here.",
+      "difficulty": "advanced",
+      "engine": "solver",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "files": [
+        "sketch.ino"
+      ],
+      "href": "/maker/#example=antenna-2g4",
+      "id": "antenna-2g4",
+      "label": "2.4 GHz antenna + matching network",
+      "language": "arduino",
+      "mode": "breadboard",
+      "order": 124,
+      "protocol": "Wi-Fi",
+      "robot": false,
+      "surface": "maker",
+      "tags": [
+        "antenna",
+        "matching",
+        "s11",
+        "wifi",
+        "bluetooth",
+        "rf"
+      ],
+      "title": "2.4 GHz antenna + matching network",
+      "topModule": null,
+      "translatedFile": null,
+      "wireless": "wifi"
+    },
+    {
+      "id": "esp32-web-led",
+      "title": "ESP32 web LED (3.3 V lesson)",
+      "label": "ESP32 web LED (3.3 V lesson)",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "esp32",
+      "difficulty": "intermediate",
+      "tags": [
+        "esp32",
+        "wifi",
+        "3v3"
+      ],
+      "protocol": "Wi-Fi",
+      "description": "Same LED, 3.3 V logic: (3.3 − 2)/220 ≈ 6 mA — dimmer than the 5 V board, and a 5 V signal into this pin could damage it. Level matters; the solver shows both.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=esp32-web-led",
+      "order": 124,
+      "wireless": "wifi",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "relay-servo",
+      "title": "Relay + servo — click and sweep",
+      "label": "Relay + servo — click and sweep",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "relay",
+        "servo",
+        "pwm"
+      ],
+      "protocol": null,
+      "description": "The relay coil (70 Ω, inductive) clicks its contact over to run the lamp circuit; the flyback diode protects the transistor. The servo takes a pulse-width command and slews to the angle, drawing real current while it moves.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=relay-servo",
+      "order": 125,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "switches",
+      "title": "Switches playground — sticky, DIP, encoder",
+      "label": "Switches playground — sticky, DIP, encoder",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "switches",
+        "encoder",
+        "dip"
+      ],
+      "protocol": null,
+      "description": "Every tactile control in one circuit: latching toggle, slide switch, 4-bit DIP, arcade button, rotary encoder and a pot knob. They snap, bounce in the solver, and are fully keyboard/ARIA operable in the control strip.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=switches",
+      "order": 126,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "burn-demo",
+      "title": "What not to do — burning demo",
+      "label": "What not to do — burning demo",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "burning",
+        "safety",
+        "current"
+      ],
+      "protocol": null,
+      "description": "An LED straight across 5 V, a reversed electrolytic, and a shorted jumper. Run it: smoke, char, magic-smoke messages with the real numbers, then Repair/Replace. This is the cheapest way to learn these lessons.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=burn-demo",
+      "order": 127,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "seven-seg",
+      "title": "7-segment display",
+      "label": "7-segment display",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "beginner",
+      "tags": [
+        "display",
+        "7-segment"
+      ],
+      "protocol": null,
+      "description": "Seven LEDs in a figure-eight. Each segment needs its own resistor; the sketch counts 0–9 by lighting the right pattern. Common-cathode here — flip the thinking for common-anode parts.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=seven-seg",
+      "order": 128,
+      "wireless": null,
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "fm-radio-breadboard",
+      "title": "FM radio — built on the breadboard",
+      "label": "FM radio — built on the breadboard",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "giga",
+      "difficulty": "advanced",
+      "tags": [
+        "radio",
+        "fm",
+        "breadboard",
+        "antenna"
+      ],
+      "protocol": "FM",
+      "description": "Every part is on the breadboard: whip antenna feeds the LC tank (100 nH + 25 pF resonates near 100 MHz, f = 1/2π√LC), the RF module demodulates (simplified model), audio drives the speaker. Drag L or C values in the inspector and the resonance readout follows. The Giga R1-class board just supervises over serial.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=fm-radio-breadboard",
+      "order": 129,
+      "wireless": "radio",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "wifi-module-breadboard",
+      "title": "Wi-Fi module on the breadboard — web LED",
+      "label": "Wi-Fi module on the breadboard — web LED",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "uno",
+      "difficulty": "intermediate",
+      "tags": [
+        "wifi",
+        "breadboard",
+        "module"
+      ],
+      "protocol": "Wi-Fi",
+      "description": "An Uno-class board has no radio, so you add one: the Wi-Fi module sits on the breadboard, powered from the rail (watch its 160 mA TX draw in the supply meter), enable pin driven by D8. Run, then scan/connect/HTTP in the wireless panel — packets animate from the placed module. Unplug its power wire and the radio dies: modules are circuits too.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=wifi-module-breadboard",
+      "order": 130,
+      "wireless": "wifi",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "ble-beacon-breadboard",
+      "title": "BLE beacon — advertise from the breadboard",
+      "label": "BLE beacon — advertise from the breadboard",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "giga",
+      "difficulty": "intermediate",
+      "tags": [
+        "ble",
+        "bluetooth",
+        "gatt",
+        "breadboard"
+      ],
+      "protocol": "Bluetooth LE",
+      "description": "The BLE module on the breadboard advertises on channels 37/38/39 (watch the wavefronts), drawing only ~35 mA. The Giga R1-class board also has built-in BLE — compare: module on a breadboard vs radio on the board. Scan in the wireless panel to see the GATT tree.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=ble-beacon-breadboard",
+      "order": 131,
+      "wireless": "ble",
+      "robot": false,
+      "mode": "breadboard",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    },
+    {
+      "id": "beamforming-grid",
+      "title": "Beamforming array — steer the beam on the grid",
+      "label": "Beamforming array — steer the beam on the grid",
+      "surface": "maker",
+      "language": "arduino",
+      "board": "giga",
+      "difficulty": "advanced",
+      "tags": [
+        "beamforming",
+        "antenna-array",
+        "phased-array"
+      ],
+      "protocol": "Wi-Fi",
+      "description": "Six patch elements on the grid, each fed through the RF module with its own phase. Click an element and drag its phase slider: the beam pattern overlay steers. Equal phase steps across the row aim the beam; random phases scatter it. This is Wi-Fi/5G beamforming with your hands on it.",
+      "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+      "engine": "solver",
+      "topModule": null,
+      "files": [
+        "sketch.ino"
+      ],
+      "translatedFile": null,
+      "href": "/maker/#example=beamforming-grid",
+      "order": 132,
+      "wireless": "beam",
+      "robot": false,
+      "mode": "grid",
+      "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+    }
+  ]
+}

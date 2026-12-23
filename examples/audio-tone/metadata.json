@@ -1,0 +1,23 @@
+{
+  "id": "audio-tone",
+  "title": "Audio tone generator",
+  "label": "Audio tone generator",
+  "surface": "lab",
+  "language": "verilog",
+  "board": "Zybo",
+  "difficulty": "intermediate",
+  "tags": [
+    "audio",
+    "i2s",
+    "pwm"
+  ],
+  "protocol": "I2S",
+  "description": "Roadmap example: tone generation to the speaker output. Demo placeholder, labelled.",
+  "expectedOutput": "Planned — demo logic only today.",
+  "engine": "demo",
+  "topModule": "tone_gen",
+  "files": [],
+  "translatedFile": null,
+  "href": "/lab/?example=audio-tone",
+  "order": 7
+}

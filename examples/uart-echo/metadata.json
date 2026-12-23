@@ -1,0 +1,25 @@
+{
+  "id": "uart-echo",
+  "title": "UART echo",
+  "label": "UART echo · real sim",
+  "surface": "lab",
+  "language": "verilog",
+  "board": "Zybo / DE1",
+  "difficulty": "intermediate",
+  "tags": [
+    "uart",
+    "serial",
+    "terminal"
+  ],
+  "protocol": "UART",
+  "description": "Full 8N1 UART receiver + transmitter in RTL; type in the terminal and the design echoes every byte.",
+  "expectedOutput": "Typed characters echo back; LEDs show the low nibble of the last byte.",
+  "engine": "real",
+  "topModule": "uart_echo",
+  "files": [
+    "uart_echo.v"
+  ],
+  "translatedFile": null,
+  "href": "/lab/?example=uart-echo",
+  "order": 2
+}

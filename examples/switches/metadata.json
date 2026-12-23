@@ -1,0 +1,29 @@
+{
+  "id": "switches",
+  "title": "Switches playground — sticky, DIP, encoder",
+  "label": "Switches playground — sticky, DIP, encoder",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "switches",
+    "encoder",
+    "dip"
+  ],
+  "protocol": null,
+  "description": "Every tactile control in one circuit: latching toggle, slide switch, 4-bit DIP, arcade button, rotary encoder and a pot knob. They snap, bounce in the solver, and are fully keyboard/ARIA operable in the control strip.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=switches",
+  "order": 126,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

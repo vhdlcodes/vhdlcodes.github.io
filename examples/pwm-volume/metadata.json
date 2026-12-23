@@ -1,0 +1,29 @@
+{
+  "id": "pwm-volume",
+  "title": "PWM volume — speaker + pot",
+  "label": "PWM volume — speaker + pot",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "pwm",
+    "speaker",
+    "audio"
+  ],
+  "protocol": null,
+  "description": "A dynamic speaker is a voice coil: resistance + inductance + back-EMF, and the cone really moves in the solver. The potentiometer is a volume control; push it too far and the coil overheats.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=pwm-volume",
+  "order": 117,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

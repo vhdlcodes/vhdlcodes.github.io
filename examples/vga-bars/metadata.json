@@ -1,0 +1,25 @@
+{
+  "id": "vga-bars",
+  "title": "VGA colour bars",
+  "label": "VGA colour bars · real sim",
+  "surface": "lab",
+  "language": "systemverilog",
+  "board": "Zybo / DE1",
+  "difficulty": "intermediate",
+  "tags": [
+    "vga",
+    "timing",
+    "video"
+  ],
+  "protocol": "VGA",
+  "description": "640x480@60 VGA timing generator in SystemVerilog with colour-bar output.",
+  "expectedOutput": "hcount sawtooth in waveform; colour bars on the monitor output view.",
+  "engine": "real",
+  "topModule": "vga_bars",
+  "files": [
+    "vga_bars.sv"
+  ],
+  "translatedFile": null,
+  "href": "/lab/?example=vga-bars",
+  "order": 4
+}

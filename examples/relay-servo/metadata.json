@@ -1,0 +1,29 @@
+{
+  "id": "relay-servo",
+  "title": "Relay + servo — click and sweep",
+  "label": "Relay + servo — click and sweep",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "relay",
+    "servo",
+    "pwm"
+  ],
+  "protocol": null,
+  "description": "The relay coil (70 Ω, inductive) clicks its contact over to run the lamp circuit; the flyback diode protects the transistor. The servo takes a pulse-width command and slews to the angle, drawing real current while it moves.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=relay-servo",
+  "order": 125,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "beamforming-grid",
+  "title": "Beamforming array — steer the beam on the grid",
+  "label": "Beamforming array — steer the beam on the grid",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "giga",
+  "difficulty": "advanced",
+  "tags": [
+    "beamforming",
+    "antenna-array",
+    "phased-array"
+  ],
+  "protocol": "Wi-Fi",
+  "description": "Six patch elements on the grid, each fed through the RF module with its own phase. Click an element and drag its phase slider: the beam pattern overlay steers. Equal phase steps across the row aim the beam; random phases scatter it. This is Wi-Fi/5G beamforming with your hands on it.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=beamforming-grid",
+  "order": 132,
+  "wireless": "beam",
+  "robot": false,
+  "mode": "grid",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

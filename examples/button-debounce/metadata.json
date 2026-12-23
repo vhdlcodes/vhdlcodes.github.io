@@ -1,0 +1,29 @@
+{
+  "id": "button-debounce",
+  "title": "Button + debounce capacitor",
+  "label": "Button + debounce capacitor",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "button",
+    "debounce",
+    "capacitor"
+  ],
+  "protocol": null,
+  "description": "Real buttons bounce for a few ms — the solver models it. The 100 nF capacitor across the button swallows the bounce; remove it (select + delete) and watch the serial count double-fire.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=button-debounce",
+  "order": 112,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

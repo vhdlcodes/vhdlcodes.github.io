@@ -1,0 +1,29 @@
+{
+  "id": "crystal-radio",
+  "title": "Crystal radio — no battery at all",
+  "label": "Crystal radio — no battery at all",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "intermediate",
+  "tags": [
+    "radio",
+    "resonance",
+    "diode"
+  ],
+  "protocol": "AM",
+  "description": "A coil, a capacitor, a diode and a high-impedance earpiece: the energy comes from the radio wave itself. Resonance selects one station; the diode envelope-detects the audio. Simplified model — the field meter shows why antenna length matters.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=crystal-radio",
+  "order": 120,
+  "wireless": "radio",
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}

@@ -1,0 +1,23 @@
+{
+  "id": "camera-edge",
+  "title": "Camera edge detector",
+  "label": "Camera edge detector",
+  "surface": "lab",
+  "language": "verilog",
+  "board": "Zybo",
+  "difficulty": "advanced",
+  "tags": [
+    "camera",
+    "dsp",
+    "video"
+  ],
+  "protocol": null,
+  "description": "Roadmap example: live pixels into an edge-detection pipeline. Demo placeholder, labelled.",
+  "expectedOutput": "Planned — demo logic only today.",
+  "engine": "demo",
+  "topModule": "edge_detect",
+  "files": [],
+  "translatedFile": null,
+  "href": "/lab/?example=camera-edge",
+  "order": 8
+}

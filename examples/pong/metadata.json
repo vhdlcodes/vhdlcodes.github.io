@@ -1,0 +1,23 @@
+{
+  "id": "pong",
+  "title": "Pong on VGA",
+  "label": "Pong on VGA",
+  "surface": "lab",
+  "language": "verilog",
+  "board": "DE1 / Zybo",
+  "difficulty": "advanced",
+  "tags": [
+    "vga",
+    "game",
+    "video"
+  ],
+  "protocol": "VGA",
+  "description": "Roadmap example: a playable Pong rendered by RTL. Demo placeholder, labelled.",
+  "expectedOutput": "Planned — demo logic only today.",
+  "engine": "demo",
+  "topModule": "pong",
+  "files": [],
+  "translatedFile": null,
+  "href": "/lab/?example=pong",
+  "order": 9
+}

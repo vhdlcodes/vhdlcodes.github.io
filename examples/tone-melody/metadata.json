@@ -1,0 +1,29 @@
+{
+  "id": "tone-melody",
+  "title": "Tone melody — passive piezo",
+  "label": "Tone melody — passive piezo",
+  "surface": "maker",
+  "language": "arduino",
+  "board": "uno",
+  "difficulty": "beginner",
+  "tags": [
+    "piezo",
+    "audio",
+    "tone"
+  ],
+  "protocol": null,
+  "description": "A passive piezo is a capacitor: steady DC is silent, a square wave sings. tone() drives it; turn sound on (gesture-gated, volume-capped) and hear the scale. The scope shows the drive waveform.",
+  "expectedOutput": "Runs on the Maker bench; see the teach-me note on load.",
+  "engine": "solver",
+  "topModule": null,
+  "files": [
+    "sketch.ino"
+  ],
+  "translatedFile": null,
+  "href": "/maker/#example=tone-melody",
+  "order": 116,
+  "wireless": null,
+  "robot": false,
+  "mode": "breadboard",
+  "circuitSource": "src/maker/examples.ts (components + nodes; sketch.ino mirrors the code)"
+}
