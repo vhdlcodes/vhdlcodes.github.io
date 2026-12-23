@@ -133,12 +133,31 @@ export function templateGenerate(target: AiTarget, ask: string): string | null {
   return null;
 }
 
-/** Deep-link targets for the visitor's own logged-in account (Tier 4). */
-export const DEEP_LINKS = [
-  { name: 'Meta AI', url: 'https://www.meta.ai/' },
-  { name: 'Gemini', url: 'https://gemini.google.com/app' },
-  { name: 'ChatGPT', url: 'https://chatgpt.com/' },
-] as const;
+/**
+ * Deep-link targets for the visitor's own account (Tier 4).
+ * Prefill params are community-observed/undocumented for several
+ * providers, so Copy prompt is always offered as the fallback.
+ * Gemini has no reliable prefill: copy-and-open only.
+ */
+export interface DeepLink { name: string; note: string; urlFor: (prompt: string) => string }
+const enc = (prompt: string) => encodeURIComponent(prompt.slice(0, 1800));
+export const DEEP_LINKS: DeepLink[] = [
+  { name: 'Claude', note: 'prefills, you press send', urlFor: (p) => `https://claude.ai/new?q=${enc(p)}` },
+  { name: 'ChatGPT', note: 'prefills; signed-out may auto-send', urlFor: (p) => `https://chatgpt.com/?q=${enc(p)}` },
+  { name: 'Gemini', note: 'copy-and-open (no reliable prefill)', urlFor: () => 'https://gemini.google.com/app' },
+  { name: 'Meta AI', note: 'prefills', urlFor: (p) => `https://www.meta.ai/?prompt=${enc(p)}` },
+  { name: 'Grok', note: 'prefills + confirm', urlFor: (p) => `https://grok.com/?q=${enc(p)}` },
+  { name: 'Duck.ai', note: 'no login', urlFor: (p) => `https://duck.ai/?q=${enc(p)}` },
+  { name: 'Brave Ask', note: 'no login, likely auto-runs', urlFor: (p) => `https://search.brave.com/ask?q=${enc(p)}` },
+];
+
+/** Pollinations Classic: optional no-key fallback, explicit click only. */
+export const POLLINATIONS = {
+  endpoint: 'https://text.pollinations.ai/',
+  cooldownSeconds: 45,
+  dailyLimit: 100,
+  label: 'Free in-page fallback (Pollinations, rate-limited: 1 request / 45 s, 100/day, best-effort)',
+} as const;
 
 
 export type AiTier = 'chrome-builtin' | 'deep-link';

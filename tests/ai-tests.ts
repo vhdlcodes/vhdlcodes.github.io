@@ -33,7 +33,9 @@ check('template circuit json valid', validateCircuitJson(templateGenerate('circu
 check('template fm tank maths', (templateGenerate('explain', 'fm tank resonance') ?? '').includes('100.7 MHz'));
 check('template no match returns null', templateGenerate('arduino', 'quantum entanglement') === null);
 
-check('deep links are the three accounts', DEEP_LINKS.length === 3);
+check('deep links cover researched providers', DEEP_LINKS.length === 7);
+check('claude prefill encodes prompt', DEEP_LINKS[0].urlFor('a b&c').includes('claude.ai/new?q=a%20b%26c'));
+check('gemini copy-only no prefill reliance', DEEP_LINKS[2].urlFor('x') === 'https://gemini.google.com/app');
 check('tier labels honest', tierLabel('deep-link').includes('own AI account') && tierLabel('chrome-builtin').includes('no key'));
 
 console.log(`ai tests: ${passed} passed, ${failed} failed`);

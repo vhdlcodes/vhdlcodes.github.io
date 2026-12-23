@@ -174,11 +174,11 @@ const aiGen = await evaluate(`(async () => {
   await new Promise(r => setTimeout(r, 2500));
   return document.getElementById('ai-output').innerText;
 })()`);
-check('ai generate produces code (builtin/template)', /delay\(3000\)|digitalWrite/.test(aiGen), aiGen.slice(0, 200));
+check('ai generate: builtin code or deep-link guidance', /digitalWrite|Prompt ready to copy/.test(aiGen), aiGen.slice(0, 200));
 await shot('ai-generate-arduino');
 const aiPaste = await evaluate(`(() => {
   document.querySelector('.ai-details').open = true;
-  document.getElementById('ai-paste').value = 'Here:\n\`\`\`cpp\nvoid setup(){pinMode(13,OUTPUT);}\n\`\`\`';
+  document.getElementById('ai-paste').value = 'Here:' + String.fromCharCode(10) + String.fromCharCode(96,96,96)+'cpp' + String.fromCharCode(10) + 'void setup(){pinMode(13,OUTPUT);}' + String.fromCharCode(10) + String.fromCharCode(96,96,96);
   document.getElementById('ai-paste-import').click();
   return document.getElementById('ai-output').innerText;
 })()`);

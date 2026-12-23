@@ -5,7 +5,7 @@
  * Page is fully usable with zero AI download. No API keys.
  */
 import {
-  AI_TARGETS, DEEP_LINKS, buildPrompt, parseReply,
+  AI_TARGETS, DEEP_LINKS, POLLINATIONS, buildPrompt, parseReply,
   tierLabel, validateCircuitJson,
   type AiTarget, type AiTier,
 } from './assistant';
@@ -139,13 +139,59 @@ export function initAiPanel() {
     await navigator.clipboard.writeText(buildPrompt(target, ask, pageContext()));
     setStatus('Prompt copied — paste it into Meta AI, Gemini, or ChatGPT (your own account), then paste the reply back here.');
   });
+  const refreshDeepLinks = () => {
+    const ask = ($('ai-ask') as HTMLTextAreaElement).value.trim() || 'Help me build something on this bench.';
+    const target = ($('ai-target') as HTMLSelectElement).value as AiTarget;
+    const prompt = buildPrompt(target, ask, pageContext());
+    document.querySelectorAll<HTMLAnchorElement>('.ai-deep-link').forEach((a) => {
+      const link = DEEP_LINKS.find((d) => d.name === a.dataset.provider);
+      if (link) a.href = link.urlFor(prompt);
+    });
+  };
+  $('ai-ask')?.addEventListener('input', refreshDeepLinks);
+  $('ai-target')?.addEventListener('change', refreshDeepLinks);
+  refreshDeepLinks();
   document.querySelectorAll<HTMLAnchorElement>('.ai-deep-link').forEach((a) => {
     a.addEventListener('click', async () => {
+      refreshDeepLinks();
       const ask = ($('ai-ask') as HTMLTextAreaElement).value.trim() || 'Help me build something on this bench.';
       const target = ($('ai-target') as HTMLSelectElement).value as AiTarget;
       await navigator.clipboard.writeText(buildPrompt(target, ask, pageContext())).catch(() => undefined);
-      setStatus(`Prompt copied — paste it into ${a.textContent?.trim()} and bring the reply back.`);
+      setStatus(`Prompt copied as fallback — ${a.dataset.provider} opens in a new tab; review before sending where it prefills, then paste the reply back.`);
     });
+  });
+  $('ai-pollinations')?.addEventListener('click', async () => {
+    const last = Number(localStorage.getItem('vhdlcodes-pollinations-last') ?? 0);
+    const wait = POLLINATIONS.cooldownSeconds - Math.floor((Date.now() - last) / 1000);
+    if (wait > 0) {
+      setStatus(`Free fallback cooldown: wait ${wait}s (1 request / 45 s per IP, 100/day). Chrome built-in and account links have no such limit.`);
+      return;
+    }
+    const ask = ($('ai-ask') as HTMLTextAreaElement).value.trim();
+    if (!ask) { setStatus('Type what you want to build first.'); return; }
+    const target = ($('ai-target') as HTMLSelectElement).value as AiTarget;
+    const prompt = buildPrompt(target, ask, pageContext());
+    if (!confirm('Send this prompt to Pollinations (third-party free service, best-effort, rate-limited)?\n\nYour prompt leaves this device for this request only. Nothing is sent unless you confirm.')) return;
+    setStatus('Asking the free fallback…');
+    try {
+      const res = await fetch(POLLINATIONS.endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: prompt.slice(0, 12000) }] }),
+      });
+      localStorage.setItem('vhdlcodes-pollinations-last', String(Date.now()));
+      if (res.status === 402 || res.status === 429) {
+        setStatus('Free fallback rate limit hit (1/45 s, 100/day per IP). Wait, or use Chrome built-in / your own account links.');
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const { code, notes } = parseReply(text);
+      showResult(code || text, (code ? notes + '\n' : '') + 'Via Pollinations Classic free fallback (best-effort, rate-limited). Validate in the simulator before trusting it.', 'deep-link');
+      setStatus('Done — review, then insert.');
+    } catch (e) {
+      setStatus(`Free fallback failed (${(e as Error).message}). Use Chrome built-in or account links.`);
+    }
   });
   $('ai-paste-import')?.addEventListener('click', () => {
     const text = ($('ai-paste') as HTMLTextAreaElement).value;
