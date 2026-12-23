@@ -577,7 +577,7 @@ const qamRate = await evaluate(`(() => {
 })()`);
 check('wireless', 'Wi-Fi rate scales with width/order', /Gb\/s/.test(qamRate), qamRate.slice(0, 220));
 check('wireless', 'ASK/FSK/PSK/QAM comparison cards', await evaluate(
-  `/ASK/.test(document.body.innerText) && /FSK/.test(document.body.innerText) && /PSK/.test(document.body.innerText)`));
+  `(() => { location.hash = '#qam'; window.dispatchEvent(new HashChangeEvent('hashchange')); const t = document.body.innerText; return /ASK/.test(t) && /FSK/.test(t) && /PSK/.test(t); })()`));
 // Beamforming
 const beam = await evaluate(`(() => {
   const p = document.getElementById('beam-p');

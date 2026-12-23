@@ -38,7 +38,8 @@ for (const file of files) {
       tag === 'select' ||
       (tag === 'input' && ['range', 'checkbox', 'radio', 'number'].includes(type)) ||
       (tag === 'button' && /aria-pressed/.test(attrs));
-    const info = /data-info="([^"]*)"/.exec(attrs)?.[1] ?? '';
+    // Text filled in from data, data-info={item.note}, counts; its length is not visible here.
+    const info = /data-info="([^"]*)"/.exec(attrs)?.[1] ?? (/data-info=\{\S/.test(attrs) ? 'x'.repeat(40) : '');
     if (tag === 'button') { buttons++; if (info) buttonsCovered++; }
     if (!isMust) continue;
     must++; fMust++;

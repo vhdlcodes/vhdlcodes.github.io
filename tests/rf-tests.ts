@@ -50,7 +50,7 @@ check('wider trace → wider bandwidth', antennaResponse({ ...tuned, widthMm: 8 
 // Patterns
 check('dipole null off ends, max broadside', patternAmplitude('dipole', 90) < 0.05 && patternAmplitude('dipole', 0) > 0.95);
 check('patch one-sided (no back lobe)', patternAmplitude('patch', 180) === 0 && patternAmplitude('patch', 0) > 0.95);
-check('loop null through axis', patternAmplitude('loop', 0) < 0.05 && patternAmplitude('loop', 90) > 0.95);
+check('one-wavelength loop peaks through its axis', patternAmplitude('loop', 0) > 0.95 && patternAmplitude('loop', 90) < 0.05);
 check('IFA roughly omni', patternAmplitude('ifa', 90) > 0.5);
 
 // QAM

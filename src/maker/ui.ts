@@ -1438,7 +1438,8 @@ function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
     const phases = sorted.map((c) => Number(c.params?.phaseDeg ?? 0));
     const step = phases.length > 1 ? (phases[phases.length - 1] - phases[0]) / (phases.length - 1) : 0;
     const spacingLambda = 0.5;
-    const steer = Math.max(-80, Math.min(80, Math.asin(Math.max(-1, Math.min(1, (step * Math.PI / 180) / (2 * Math.PI * spacingLambda)))) * 180 / Math.PI));
+    // A rising phase means each element leads the one on its left, so the beam leans left.
+    const steer = -Math.max(-80, Math.min(80, Math.asin(Math.max(-1, Math.min(1, (step * Math.PI / 180) / (2 * Math.PI * spacingLambda)))) * 180 / Math.PI));
     const cx = sorted.reduce((a, c) => a + centre(c)[0], 0) / sorted.length;
     const cy = Math.min(...sorted.map((c) => centre(c)[1])) - 26;
     const R = 150;
@@ -1459,7 +1460,7 @@ function drawWirelessOverlay(ctx: CanvasRenderingContext2D, now: number): void {
     ctx.fillStyle = 'rgba(167,243,234,.95)';
     ctx.font = '500 13px "IBM Plex Sans Variable", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`Beam at ${steer.toFixed(0)}°, phase step ${step.toFixed(0)}°`, cx, cy - R - 8);
+    ctx.fillText(`Beam at ${Math.round(steer) || 0}°, phase step ${Math.round(step) || 0}°`, cx, cy - R - 8);
   }
   // Tank resonance readout near L+C pairs sharing a node.
   const tankL = state.comps.find((c) => c.type === 'inductor' && c.value < 1e-5);

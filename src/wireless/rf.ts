@@ -59,7 +59,7 @@ export const ANTENNAS: Record<AntennaKind, AntennaSpec> = {
   loop: {
     kind: 'loop', label: 'Loop', fraction: 1.0, feedOhms: 100,
     gainDbi: 1.0, efficiency: 0.55, bandwidthPct: 2, substrateBound: true,
-    note: 'A full-wavelength ring. Small loops are magnetic and shrug off electric-field noise — NFC lives here.',
+    note: 'A ring one wavelength round, strongest straight through its middle. NFC uses far smaller loops, which work by magnetic coupling instead.',
   },
   ifa: {
     kind: 'ifa', label: 'IFA (inverted-F)', fraction: 0.25, feedOhms: 50,
@@ -278,10 +278,10 @@ export function antennaResponse(p: AntennaParams): AntennaResult {
   const radiatedPct = mismatchEff * eff * 100;
   const detunePct = (ratio - 1) * 100;
   const verdict =
-    s11Db <= -14 ? 'Excellent match — the radio sees ~50 Ω and nearly all power radiates.'
-    : s11Db <= -10 ? 'Good match (S11 ≤ −10 dB is the usual shipping bar).'
-    : s11Db <= -6 ? 'Mediocre — over a quarter of your power bounces back. Trim length or add matching.'
-    : 'Poor match — most power reflects. The antenna is the wrong size for this band, or needs matching.';
+    s11Db <= -14 ? 'Excellent match. The radio sees about 50 Ω and almost nothing bounces back.'
+    : s11Db <= -10 ? 'Good match. An S11 of −10 dB or lower is the usual bar for a product.'
+    : s11Db <= -6 ? 'Mediocre. More than a tenth of your power bounces back. Trim the length or add matching.'
+    : 'Poor match. Over a quarter of your power bounces back. The antenna is the wrong size for this band, or needs matching.';
   return {
     fResMHz: fRes, detunePct, zinR, zinX, gammaMag: gamma, s11Db, vswr,
     radiatedPct,
@@ -325,7 +325,7 @@ export function patternAmplitude(kind: AntennaKind, deg: number): number {
   switch (kind) {
     case 'dipole': return Math.abs(Math.cos(th)); // donut: max broadside, null off the ends
     case 'monopole': return Math.abs(Math.cos(th));
-    case 'loop': return Math.abs(Math.sin(th)); // small loop: null through the ring axis
+    case 'loop': return Math.abs(Math.cos(th)); // one wavelength round: strongest through the ring
     case 'patch': return Math.pow(Math.max(0, Math.cos(th)), 1.4); // one-sided beam
     case 'pifa': return 0.45 + 0.55 * Math.max(0, Math.cos(th));
     case 'ifa': return 0.6 + 0.4 * Math.abs(Math.cos(th));
@@ -749,7 +749,7 @@ export function patternWithParasitics(kind: AntennaKind, deg: number, p?: Parasi
   const backward = Math.max(0, -Math.cos(th));
   const shaped = base * (0.55 + 0.75 * Math.pow(forward, 1.5)) *
     (1 - Math.min(0.85, par.frontToBackDb / 26) * backward);
-  return Math.min(1, shaped);
+  return shaped / 1.3; // 1.3 is the shaping straight ahead, so the peak stays at 1
 }
 
 /** Low-pass harmonic filter suppression at 2x carrier, dB (teaching). */
