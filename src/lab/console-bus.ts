@@ -13,7 +13,7 @@
  * the last 25 lines of exactly this buffer.
  */
 
-export type TransportId = 'uart' | 'ethernet' | 'ps2';
+export type TransportId = 'uart' | 'ethernet' | 'ps2' | 'virtio';
 
 export interface ConsoleRun {
   text: string;
@@ -37,6 +37,8 @@ export class ConsoleBus {
   readonly rows = 25;
 
   private lines: ConsoleLine[] = [[]];
+  /** Cursor column within the current line (CR moves it to 0). */
+  private cursor = 0;
   private color = '';
   private bold = false;
   private views = new Set<ConsoleView>();
@@ -96,6 +98,7 @@ export class ConsoleBus {
 
   clear(): void {
     this.lines = [[]];
+    this.cursor = 0;
     this.notify();
   }
 
@@ -119,8 +122,7 @@ export class ConsoleBus {
 
   /** Cursor column on the current (last) line. */
   cursorCol(): number {
-    const last = this.lines[this.lines.length - 1];
-    return last.reduce((n, r) => n + r.text.length, 0);
+    return this.cursor;
   }
 
   scrollback(): ConsoleLine[] {
@@ -144,12 +146,18 @@ export class ConsoleBus {
         else if (c >= 30 && c <= 37) this.color = String(c);
         else if (c === 39) this.color = '';
       }
-    } else if (cmd === 'J' || cmd === 'H') {
-      if (cmd === 'J') this.lines = [[]];
+    } else if (cmd === 'J') {
+      this.lines = [[]];
+      this.cursor = 0;
+    } else if (cmd === 'H') {
+      this.cursor = 0;
     } else if (cmd === 'K') {
-      // Erase to end of line: our line discipline only rewrites whole
-      // input lines via \r, so treat as truncate-at-cursor no-op here;
-      // carriageReturn + rewrite covers it.
+      // Erase from cursor to end of line.
+      this.truncateAtCursor();
+    } else if (cmd === 'D') {
+      this.cursor = Math.max(0, this.cursor - (parseInt(params, 10) || 1));
+    } else if (cmd === 'C') {
+      this.cursor = Math.min(COLS, this.cursor + (parseInt(params, 10) || 1));
     }
   }
 
@@ -161,32 +169,64 @@ export class ConsoleBus {
     return line.reduce((n, r) => n + r.text.length, 0);
   }
 
-  private putChar(ch: string): void {
-    let line = this.current();
-    if (this.lineLength(line) >= COLS) {
-      this.newLine();
-      line = this.current();
+  private truncateAtCursor(): void {
+    const cells = this.currentCells().slice(0, this.cursor);
+    this.lines[this.lines.length - 1] = this.cellsToRuns(cells);
+  }
+
+  private currentCells(): { ch: string; color: string; bold: boolean }[] {
+    const cells: { ch: string; color: string; bold: boolean }[] = [];
+    for (const run of this.current())
+      for (const ch of run.text) cells.push({ ch, color: run.color, bold: run.bold });
+    return cells;
+  }
+
+  private cellsToRuns(
+    cells: { ch: string; color: string; bold: boolean }[],
+  ): ConsoleLine {
+    const runs: ConsoleLine = [];
+    for (const cell of cells) {
+      const last = runs[runs.length - 1];
+      if (last && last.color === cell.color && last.bold === cell.bold)
+        last.text += cell.ch;
+      else runs.push({ text: cell.ch, color: cell.color, bold: cell.bold });
     }
-    const last = line[line.length - 1];
-    if (last && last.color === this.color && last.bold === this.bold) last.text += ch;
-    else line.push({ text: ch, color: this.color, bold: this.bold });
+    return runs;
+  }
+
+  private putChar(ch: string): void {
+    if (this.cursor >= COLS) this.newLine();
+    const line = this.current();
+    if (this.cursor >= this.lineLength(line)) {
+      // Append fast path (pad with spaces if cursor jumped ahead).
+      const pad = this.cursor - this.lineLength(line);
+      const text = ' '.repeat(pad) + ch;
+      const last = line[line.length - 1];
+      if (last && last.color === this.color && last.bold === this.bold) last.text += text;
+      else line.push({ text, color: this.color, bold: this.bold });
+    } else {
+      // Overwrite at cursor (CR redraw / line editing).
+      const cells = this.currentCells();
+      cells[this.cursor] = { ch, color: this.color, bold: this.bold };
+      this.lines[this.lines.length - 1] = this.cellsToRuns(cells);
+    }
+    this.cursor++;
   }
 
   private newLine(): void {
     this.lines.push([]);
+    this.cursor = 0;
     if (this.lines.length > MAX_LINES) this.lines.splice(0, this.lines.length - MAX_LINES);
   }
 
   private carriageReturn(): void {
-    // Rewrite current line from column 0 (used by line discipline).
-    this.lines[this.lines.length - 1] = [];
+    // Real tty semantics: cursor to column 0; following characters
+    // overwrite. (Erasing here would wipe every CRLF-terminated line
+    // from a real console such as the RISC-V Linux virtio console.)
+    this.cursor = 0;
   }
 
   private backspace(): void {
-    const line = this.current();
-    const last = line[line.length - 1];
-    if (!last) return;
-    last.text = last.text.slice(0, -1);
-    if (!last.text) line.pop();
+    this.cursor = Math.max(0, this.cursor - 1);
   }
 }

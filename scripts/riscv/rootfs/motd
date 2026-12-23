@@ -1,0 +1,6 @@
+
+  RISC-V Linux, running entirely in your browser tab.
+  Real kernel, real shell — try:  uname -a   ls   cat /proc/cpuinfo
+                                  hello     primes    free    dmesg | head
+  Files here live in RAM only; reset/power reboots to a clean system.
+

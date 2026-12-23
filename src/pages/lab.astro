@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/lab.css';
 import '../styles/pcb.css';
 import { BOARDS, DEFAULT_BOARD } from '../lab/boards';
+import RiscvLinux from '../components/RiscvLinux.astro';
 
 const boardOptions = Object.values(BOARDS);
 ---
@@ -270,21 +271,12 @@ const boardOptions = Object.values(BOARDS);
       </section>
 
       <section class="panel panel-proc" data-panel-id="processors" data-span="12" aria-label="Processors">
-        <div class="panel-head"><span><b>12</b> · Processors — RISC-V + Linux</span><span>WASM showcase · staged</span></div>
+        <div class="panel-head"><span><b>12</b> · Processors — RISC-V + Linux</span><span>emulator path live · RTL path staged</span></div>
         <div class="panel-body pad-body">
-          <div class="term">
-            <div class="dim">riscv64 · Linux boot console (demo log — emulator path)</div>
-            <div>[    0.000000] Linux version 6.x (riscv64) — booting in your browser tab</div>
-            <div>[    0.412308] Memory: 256MB available (emulated DDR3L)</div>
-            <div>[    1.208551] Run /init as init process</div>
-            <div><span class="rx">vhdlcodes login:</span> root</div>
-            <div><span class="rx">#</span> uname -a</div>
-            <div>Linux vhdlcodes 6.x riscv64 GNU/Linux</div>
-          </div>
+          <RiscvLinux compact />
           <div class="console" style="border:none;padding:14px 2px 0">
-            <div><span class="ok">●</span> emulator path: WASM CPU model — Linux at usable speed</div>
-            <div><span class="warn">●</span> RTL path: cycle-simulated RISC-V core — slower, true to the hardware</div>
-            <div>run anything in the web itself — console, memory, and peripherals shared with the bench above</div>
+            <div><span class="ok">●</span> emulator path: WASM CPU model — Linux at usable speed, live above</div>
+            <div><span class="warn">●</span> RTL path: cycle-simulated RISC-V core — slower, true to the hardware, staged next</div>
           </div>
         </div>
       </section>

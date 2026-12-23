@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import RiscvLinux from '../components/RiscvLinux.astro';
 ---
 
 <BaseLayout
@@ -16,7 +17,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         web itself — with honest labels on how.
       </p>
       <div class="cta">
-        <a class="btn solid" href="/lab/">Open the Lab console →</a>
+        <a class="btn solid" href="#boot">Boot Linux below ↓</a>
+        <a class="btn" href="/lab/">Open the Lab console →</a>
         <a class="btn" href="/ips/riscv-linux/">Catalog entry</a>
       </div>
     </div>
@@ -36,7 +38,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             shell, and run real programs interactively. This is the path for
             <em>using</em> the machine: console, filesystem, networking demos.
           </p>
-          <div class="meta"><span>STAGE: SHOWCASE BUILD</span><span>●</span></div>
+          <div class="meta"><span>STAGE: LIVE — BOOT IT BELOW</span><span>●</span></div>
         </article>
         <article class="card">
           <span class="tag">Path B · RTL-simulated core</span>
@@ -53,23 +55,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </section>
 
-    <section class="block reveal" style="padding-top:36px">
+    <section class="block reveal" id="boot" style="padding-top:36px">
       <div class="sec-head">
-        <span class="no">02</span><h2 style="font-size:32px">Boot console (preview)</h2>
-        <p>What the Lab panel shows today; the live console replaces the demo log.</p>
+        <span class="no">02</span><h2 style="font-size:32px">Boot Linux — for real, in this tab</h2>
+        <p>Real kernel, real shell, root filesystem built for this site. Nothing is a recording.</p>
       </div>
-      <div class="card" style="padding:0;overflow:hidden">
-        <div class="mono" style="background:#05090d;color:#a7f3ea;padding:22px 24px;font-size:13.5px;line-height:1.9;overflow:auto">
-          <div style="color:#5b7484">riscv64 · Linux boot console (demo log — emulator path)</div>
-          <div>[&nbsp;&nbsp;&nbsp;0.000000] Linux version 6.x (riscv64) — booting in your browser tab</div>
-          <div>[&nbsp;&nbsp;&nbsp;0.412308] Memory: 256MB available (emulated DDR3L)</div>
-          <div>[&nbsp;&nbsp;&nbsp;1.208551] Run /init as init process</div>
-          <div><span style="color:#5eead4">vhdlcodes login:</span> root</div>
-          <div><span style="color:#5eead4">#</span> uname -a</div>
-          <div>Linux vhdlcodes 6.x riscv64 GNU/Linux</div>
-          <div><span style="color:#5eead4">#</span> <span style="color:#fbbf24">_</span></div>
-        </div>
-      </div>
+      <RiscvLinux />
     </section>
 
     <section class="block reveal" style="padding-top:36px;margin-bottom:84px">

@@ -173,8 +173,8 @@ export class BenchShell {
     if (this.histIdx === -1) this.histIdx = this.history.length;
     this.histIdx = Math.max(0, Math.min(this.history.length, this.histIdx + dir));
     this.line = this.history[this.histIdx] ?? '';
-    // Redraw: CR clears the line in our buffer, then prompt + recalled text.
-    this.bus.write('\r' + this.prompt() + this.line);
+    // Redraw: CR + prompt + recalled text + erase-to-end-of-line.
+    this.bus.write('\r' + this.prompt() + this.line + '\x1b[K');
   }
 
   private cancelPing(): void {

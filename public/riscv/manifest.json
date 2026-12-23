@@ -1,0 +1,409 @@
+{
+ "name": "vhdlcodes-riscv-linux",
+ "version": 1,
+ "ramMb": 128,
+ "files": [
+  {
+   "path": "riscvemu64.mjs",
+   "bytes": 23743,
+   "sha256": "c7f65a5adf64f98785121c75783924b6bf35a93045993b3642fe6405f9b7ba83"
+  },
+  {
+   "path": "riscvemu64.wasm",
+   "bytes": 163221,
+   "sha256": "982d2069d427a480b6358772478fec7cc644e648425cc0c5f3c1408ce0462500"
+  },
+  {
+   "path": "worker.mjs",
+   "bytes": 2350,
+   "sha256": "cac3d59dc2be35c12eaa98f88aeb4c24169ae88cb3fcf98889d84b1e1fb4aff2"
+  },
+  {
+   "path": "images/bbl64.bin.gz",
+   "bytes": 10075,
+   "sha256": "d70ccfaeca86650dfdcc54be573af4a3ef2d015b208f0f6a9cb0e72620a8978c"
+  },
+  {
+   "path": "images/kernel-riscv64.bin.gz.part0",
+   "bytes": 1048576,
+   "sha256": "cb97377fa2dc775ca5d10392d257f7ea31ffc74cc5ad55d97dfefa8723734e8c"
+  },
+  {
+   "path": "images/kernel-riscv64.bin.gz.part1",
+   "bytes": 866635,
+   "sha256": "f7781afd5207fc1573e23faf671fbd18ddb410a46ec6974dc23e769c0c41ef86"
+  },
+  {
+   "path": "rootfs/rootfs.json",
+   "bytes": 34,
+   "sha256": "dc8bd6460d30d3fc81b1514d386da345967639a2ffedb3e3bc486bee93980431"
+  },
+  {
+   "path": "rootfs/blk000000000.bin.gz",
+   "bytes": 1157,
+   "sha256": "888897e4247b2d7ad12054ca8b7b6d87106a7abcd4cf9ccd7a1794bd004c74a6"
+  },
+  {
+   "path": "rootfs/blk000000001.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000002.bin.gz",
+   "bytes": 101164,
+   "sha256": "29e959865ef6b5336554c866577d98921928be13803589def99c7e52678e9925"
+  },
+  {
+   "path": "rootfs/blk000000003.bin.gz",
+   "bytes": 148344,
+   "sha256": "6c0172a13fe3630addc230ce2e7623559d16703f532395100f16755adfb13e1b"
+  },
+  {
+   "path": "rootfs/blk000000004.bin.gz",
+   "bytes": 153005,
+   "sha256": "2a93f48533cf88219126aa59ec07a41de0d4a986d85d870a1a31894a5c9da3c4"
+  },
+  {
+   "path": "rootfs/blk000000005.bin.gz",
+   "bytes": 150397,
+   "sha256": "25657e77ff4d69d440d10737bc658b73d5c99424234ce4aa1d4122706e7329b6"
+  },
+  {
+   "path": "rootfs/blk000000006.bin.gz",
+   "bytes": 148334,
+   "sha256": "bf840eaa38b5edd73f3a736795f5eac58f4fd63cfdaed0b6cd41438a1a760e1e"
+  },
+  {
+   "path": "rootfs/blk000000007.bin.gz",
+   "bytes": 143530,
+   "sha256": "64c5d3f84355dc24611f577101eeb24f4ac1166eab92bf383d0d6a371a69cb67"
+  },
+  {
+   "path": "rootfs/blk000000008.bin.gz",
+   "bytes": 111123,
+   "sha256": "8f3f8fa3bd8892e23bea11f4ae9a29caf35d8f65e9c50a5ea27b6ae339d6be1f"
+  },
+  {
+   "path": "rootfs/blk000000009.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000010.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000011.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000012.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000013.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000014.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000015.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000016.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000017.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000018.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000019.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000020.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000021.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000022.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000023.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000024.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000025.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000026.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000027.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000028.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000029.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000030.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000031.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000032.bin.gz",
+   "bytes": 487,
+   "sha256": "6665025db0bd80a1be5ebdbd532944215d705c5b60487b87b1cfab703916fa9e"
+  },
+  {
+   "path": "rootfs/blk000000033.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000034.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000035.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000036.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000037.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000038.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000039.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000040.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000041.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000042.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000043.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000044.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000045.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000046.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000047.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000048.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000049.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000050.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000051.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000052.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000053.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000054.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000055.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000056.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000057.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000058.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000059.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000060.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000061.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000062.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  },
+  {
+   "path": "rootfs/blk000000063.bin.gz",
+   "bytes": 289,
+   "sha256": "398a00f1a1b6b52a0f315b0c9e2597a53f42e428db40c3c22a04ad0e511a62e2"
+  }
+ ],
+ "boot": {
+  "files": [
+   {
+    "name": "bbl64.bin",
+    "size": 53786,
+    "sha256": "293610cea7af6c75e4a8337e16c0d62834becbf31ffd9cca35e0c211602349db",
+    "compressedBytes": 10075,
+    "chunks": [
+     {
+      "url": "images/bbl64.bin.gz",
+      "bytes": 10075,
+      "sha256": "d70ccfaeca86650dfdcc54be573af4a3ef2d015b208f0f6a9cb0e72620a8978c"
+     }
+    ]
+   },
+   {
+    "name": "kernel-riscv64.bin",
+    "size": 3979556,
+    "sha256": "65ca70a6560a730396ab61488d1cf46089b32da5af7e535e03c180cd5bcc8e75",
+    "compressedBytes": 1915211,
+    "chunks": [
+     {
+      "url": "images/kernel-riscv64.bin.gz.part0",
+      "bytes": 1048576,
+      "sha256": "cb97377fa2dc775ca5d10392d257f7ea31ffc74cc5ad55d97dfefa8723734e8c"
+     },
+     {
+      "url": "images/kernel-riscv64.bin.gz.part1",
+      "bytes": 866635,
+      "sha256": "f7781afd5207fc1573e23faf671fbd18ddb410a46ec6974dc23e769c0c41ef86"
+     }
+    ]
+   }
+  ],
+  "downloadBytes": 2114600
+ },
+ "rootfs": {
+  "imageBytes": 16777216,
+  "blockKb": 256,
+  "nBlock": 64,
+  "compressedBytes": 973436,
+  "infoUrl": "rootfs/rootfs.json"
+ },
+ "emulator": {
+  "jsBytes": 23743,
+  "wasmBytes": 163221
+ }
+}

@@ -1,7 +1,9 @@
 {
   "exclude": [
     "dist",
-    "public/engine"
+    "public/engine",
+    "public/riscv",
+    "scripts/riscv"
   ],
   "extends": "astro/tsconfigs/strict",
   "include": [
