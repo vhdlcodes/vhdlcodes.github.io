@@ -1,0 +1,254 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/maker.css';
+---
+
+<BaseLayout
+  title="Maker — Arduino + ESP32 virtual breadboard | vhdlcodes"
+  description="Build circuits on a virtual breadboard or free grid: Arduino-class and ESP32-class controllers, real MNA circuit simulation with parasitics, animated voltage/current, wireless lab, and a permission-gated real-hardware bridge. 100% in your browser."
+  wide
+>
+  <div class="maker-wrap">
+    <div class="maker-head">
+      <p class="eyebrow">Maker window</p>
+      <h1>Build it. Wire it. <span class="grad">Watch it live.</span></h1>
+      <p class="lede">
+        A virtual breadboard and free grid playground with Arduino-class and ESP32-class
+        controllers, a real circuit solver (parasitics, bounce, burning and all), a wireless
+        lab, and a bridge to your actual hardware. Everything runs in this page — no account,
+        no server.
+      </p>
+      <div class="maker-badges">
+        <span class="maker-badge">circuit solver: MNA transient, in a worker</span>
+        <span class="maker-badge">controller: Arduino API-subset interpreter (honest label — not compiled C++)</span>
+        <span class="maker-badge amber">wireless + robot: simplified teaching models</span>
+        <span class="maker-badge" id="pack-size">maker pack: lazy-loaded, size shown after load</span>
+      </div>
+    </div>
+
+    <div class="panel-grid" id="panel-grid">
+      <!-- ============ BENCH ============ -->
+      <section class="panel span-8" data-panel="bench" aria-label="Bench">
+        <div class="panel-head" draggable="true">
+          <h2>Bench</h2><span class="sub" id="bench-sub">breadboard · 830 tie-points</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize bench panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize bench panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="toolbar">
+            <div class="seg" role="group" aria-label="Canvas mode">
+              <button type="button" id="mode-breadboard" aria-pressed="true">Breadboard</button>
+              <button type="button" id="mode-grid" aria-pressed="false">Grid / schematic</button>
+            </div>
+            <div class="seg" role="group" aria-label="Controller">
+              <button type="button" id="board-uno" aria-pressed="true">Uno-class · 5 V</button>
+              <button type="button" id="board-esp32" aria-pressed="false">ESP32-class · 3.3 V</button>
+            </div>
+            <span class="spacer"></span>
+            <button type="button" class="run-btn" id="run-btn">▶ Run</button>
+            <button type="button" class="neu-btn" id="pause-btn" aria-pressed="false">Pause</button>
+            <label class="field">sim speed
+              <input type="range" id="speed" min="-2" max="1" step="0.25" value="0" aria-label="Simulation speed" />
+            </label>
+            <span class="readout" id="speed-read">1×</span>
+          </div>
+
+          <div class="bench-layout">
+            <div class="palette" id="palette" aria-label="Component palette"></div>
+            <div>
+              <div class="canvas-shell">
+                <canvas id="bench-canvas" width="980" height="560" aria-label="Circuit canvas. Use the control strip below for keyboard operation of switches and buttons."></canvas>
+              </div>
+              <div class="legend-bar">
+                <span>0 V</span><div class="legend-grad" aria-hidden="true"></div><span id="legend-max">5 V</span>
+                <span>· dots = conventional current (speed ∝ current)</span>
+                <span class="readout" id="frame-read"></span>
+              </div>
+              <div class="inspector" id="inspector">
+                <span class="note">Click a component to edit it live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper.</span>
+              </div>
+              <div class="control-strip" id="control-strip" aria-label="Tactile controls (keyboard operable)"></div>
+              <div class="board-art" id="board-art">
+                <h3 id="board-name">Uno-class controller</h3>
+                <p class="sub" id="board-notes"></p>
+                <div class="pin-row" id="pin-row"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CODE + SERIAL ============ -->
+      <section class="panel span-4" data-panel="code" aria-label="Sketch and serial">
+        <div class="panel-head" draggable="true">
+          <h2>Sketch</h2><span class="sub">setup / loop · API subset</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize sketch panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize sketch panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="code-shell">
+            <pre id="code-highlight" aria-hidden="true"></pre>
+            <textarea id="code-editor" spellcheck="false" aria-label="Arduino sketch editor"></textarea>
+          </div>
+          <div class="toolbar" style="margin-top:12px">
+            <button type="button" class="neu-btn" id="sound-btn" aria-pressed="false">🔇 Sound off</button>
+            <label class="field">volume
+              <input type="range" id="volume" min="0" max="100" value="40" aria-label="Volume (hearing-safe cap)" />
+            </label>
+            <button type="button" class="neu-btn" id="click-btn" aria-pressed="false">click sounds</button>
+          </div>
+          <h3 class="note" style="margin:6px 0"><b>Serial terminal</b> <span class="readout" id="serial-transport">transport: uart (virtual)</span></h3>
+          <div class="serial" id="serial" aria-live="polite"></div>
+          <form class="form-row" id="serial-form" style="margin-top:10px">
+            <label class="field" style="flex:1">send to board
+              <input id="serial-input" type="text" placeholder="type + Enter" autocomplete="off" />
+            </label>
+            <button type="submit" class="neu-btn">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ============ EXAMPLES ============ -->
+      <section class="panel span-12" data-panel="examples" aria-label="Examples">
+        <div class="panel-head" draggable="true">
+          <h2>Examples</h2><span class="sub">one click loads circuit + sketch — remix freely</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize examples panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize examples panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="example-grid" id="example-grid"></div>
+          <div class="teach" id="teach"><b>Teach me:</b> pick an example.</div>
+        </div>
+      </section>
+
+      <!-- ============ INSTRUMENTS ============ -->
+      <section class="panel span-7" data-panel="instruments" aria-label="Instruments">
+        <div class="panel-head" draggable="true">
+          <h2>Instruments</h2><span class="sub">scope · multimeter · supply</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize instruments panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize instruments panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="toolbar">
+            <label class="field">probe node
+              <select id="probe-select" aria-label="Oscilloscope probe node"></select>
+            </label>
+            <button type="button" class="neu-btn" id="scope-pause" aria-pressed="false">freeze trace</button>
+            <span class="readout" id="scope-read"></span>
+          </div>
+          <div class="scope-shell"><canvas id="scope-canvas" width="860" height="240" aria-label="Oscilloscope trace"></canvas></div>
+          <div class="meter-grid">
+            <div class="meter"><div class="k">probe voltage</div><div class="v" id="m-probe">—</div></div>
+            <div class="meter"><div class="k">selected current</div><div class="v" id="m-current">—</div></div>
+            <div class="meter"><div class="k">supply draw</div><div class="v amber" id="m-supply">—</div></div>
+            <div class="meter"><div class="k">sim time</div><div class="v" id="m-time">0.0 s</div></div>
+            <div class="meter"><div class="k">audio</div><div class="v" id="m-audio">silent</div></div>
+          </div>
+          <p class="note" id="burn-log" aria-live="polite" style="margin-top:12px"></p>
+        </div>
+      </section>
+
+      <!-- ============ ROBOT ============ -->
+      <section class="panel span-5" data-panel="robot" aria-label="Robot arena">
+        <div class="panel-head" draggable="true">
+          <h2>Robot arena</h2><span class="sub">2-wheel differential · physics-lite</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize robot panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize robot panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="canvas-shell"><canvas id="robot-canvas" width="560" height="300" aria-label="Robot arena"></canvas></div>
+          <div class="toolbar" style="margin-top:12px">
+            <button type="button" class="neu-btn" id="robot-demo" aria-pressed="false">demo driver</button>
+            <button type="button" class="neu-btn" id="robot-reset">reset robot</button>
+            <span class="readout" id="robot-read"></span>
+          </div>
+          <p class="note">Load the <b>Robot line follower</b> example and Run: your sketch steers via D9/D10 PWM,
+          IR sensors report on D4/D5, ultrasonic range on A1. Or use the demo driver to see the arena work.</p>
+        </div>
+      </section>
+
+      <!-- ============ WIRELESS ============ -->
+      <section class="panel span-12" data-panel="wireless" aria-label="Wireless lab">
+        <div class="panel-head" draggable="true">
+          <h2>Wireless lab</h2><span class="sub">radio · Wi-Fi · BLE · beamforming · your own protocol — simplified models, labelled</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize wireless panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize wireless panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="tabs" id="wireless-tabs" role="group" aria-label="Wireless topics">
+            <button type="button" data-tab="radio" aria-pressed="true">Radio / LC tank</button>
+            <button type="button" data-tab="wifi" aria-pressed="false">Wi-Fi</button>
+            <button type="button" data-tab="ble" aria-pressed="false">Bluetooth LE</button>
+            <button type="button" data-tab="beam" aria-pressed="false">Beamforming</button>
+            <button type="button" data-tab="protocol" aria-pressed="false">Build a protocol</button>
+          </div>
+          <div id="wireless-body"></div>
+        </div>
+      </section>
+
+      <!-- ============ REAL HARDWARE ============ -->
+      <section class="panel span-12" data-panel="bridge" aria-label="Real hardware bridge">
+        <div class="panel-head" draggable="true">
+          <h2>Real hardware bridge</h2><span class="sub">permission-gated · data stays in this page · disconnect any time</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize bridge panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize bridge panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="note" id="cap-note"></p>
+          <table class="cap" id="cap-table" aria-label="Browser capability detection"></table>
+          <div class="tabs" id="bridge-tabs" role="group" aria-label="Bridge tools" style="margin-top:16px">
+            <button type="button" data-tab="pair" aria-pressed="true">Virtual ⇄ real pairing</button>
+            <button type="button" data-tab="ble" aria-pressed="false">Bluetooth GATT</button>
+            <button type="button" data-tab="serial" aria-pressed="false">Serial UART</button>
+            <button type="button" data-tab="camera" aria-pressed="false">Camera + mic</button>
+            <button type="button" data-tab="speaker" aria-pressed="false">Speaker</button>
+          </div>
+          <div id="bridge-body"></div>
+        </div>
+      </section>
+
+      <!-- ============ CATALOG ============ -->
+      <section class="panel span-12" data-panel="catalog" aria-label="Component catalog">
+        <div class="panel-head" draggable="true">
+          <h2>Component catalog</h2><span class="sub">working today vs honestly planned</span>
+          <div class="panel-tools">
+            <button type="button" data-act="min" aria-label="Minimize catalog panel">–</button>
+            <button type="button" data-act="max" aria-label="Maximize catalog panel">⛶</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="catalog-grid" id="catalog-grid"></div>
+          <div class="teach">
+            <b>Next phase — PCB studio:</b> take the circuit you built here into schematic → board layout:
+            footprints, 45° routing, differential pairs, ground pour, vias, silkscreen, DRC lessons and a
+            manufacture checklist. Emulation-first, no fab promise. It is deliberately not in this wave.
+          </div>
+          <p class="note" style="margin-top:12px">
+            Hosting honesty: this page is 100% static (GitHub Pages class) — solver, interpreter, wireless
+            models and bridge all run client-side. No backend, no accounts, no cross-origin isolation tricks.
+            Real-hardware APIs need a secure context and your click; Safari/Firefox/iOS lack Web Bluetooth
+            and Web Serial, and the bridge says so instead of failing silently.
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    import '../maker/ui';
+  </script>
+</BaseLayout>

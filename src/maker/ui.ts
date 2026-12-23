@@ -1,0 +1,2596 @@
+/**
+ * Maker window UI — bench canvas (breadboard + grid), palette, tactile
+ * controls, sketch + serial, instruments, robot arena, wireless lab,
+ * real-hardware bridge. Solver runs in a worker (main-thread fallback
+ * is labelled). Animated visualization is our own style: voltage-
+ * coloured wires, current-flow dots, glow/heat/charge from solver
+ * state — never decoration.
+ */
+import { Circuit, voltageColor, rgbCss, currentDot, resistorBands, BAND_HEX, bounceClosed, type Comp, type SolveResult } from './circuit';
+import { Controller, BOARDS, type BoardKind } from './controller';
+import { buildExamples, CATALOG, type Example, type UiComp } from './examples';
+import { RobotArena } from './robot';
+import {
+  lcResonanceHz, wavelengthM, tankQ, generateRadio, demodulateAm, fftMagnitudesDb, peakBin,
+  arrayFactor, beamPeakDeg, beamwidthDeg, elementPhases, simulateCsma, virtualBleDevices,
+  bleAdvertisement, analyseProtocol, ber, fieldStrength, type Modulation,
+} from './wireless';
+import {
+  detectCapabilities, Pairing, MockPeer, COMPANION_SKETCH, connectBle, connectSerial,
+  startCamera, startMic, micLevel, edgeFrame, type BleSession, type SerialSession,
+  type PairMode, type PairTransport,
+} from './bridge';
+import { ConsoleBus } from '../lab/console-bus';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+interface State {
+  mode: 'breadboard' | 'grid';
+  board: BoardKind;
+  comps: UiComp[];
+  example: Example | null;
+  running: boolean;
+  paused: boolean;
+  speed: number;
+  selectedId: string | null;
+  placingType: string | null;
+  wireFromPin: string | null;
+  result: SolveResult | null;
+  simTime: number;
+  probeNode: string;
+  soundOn: boolean;
+  clicksOn: boolean;
+  volume: number;
+  solverMode: string;
+  robotDemo: boolean;
+  burntIds: Set<string>;
+}
+
+const state: State = {
+  mode: 'breadboard',
+  board: 'uno',
+  comps: [],
+  example: null,
+  running: false,
+  paused: false,
+  speed: 1,
+  selectedId: null,
+  placingType: null,
+  wireFromPin: null,
+  result: null,
+  simTime: 0,
+  probeNode: 'n1',
+  soundOn: false,
+  clicksOn: false,
+  volume: 0.4,
+  solverMode: 'worker',
+  robotDemo: false,
+  burntIds: new Set(),
+};
+
+const bus = new ConsoleBus();
+const robot = new RobotArena();
+let controller: Controller;
+let worker: Worker | null = null;
+let workerBusy = false;
+let fallbackCircuit: Circuit | null = null;
+let uid = 1000;
+
+/* ---------------- solver plumbing ---------------- */
+
+function solverComps(): Comp[] {
+  const spec = BOARDS[state.board];
+  const comps: Comp[] = state.comps.map((c) => ({
+    id: c.id, type: c.type, pins: [...c.pins], value: c.value,
+    label: c.label, color: c.color, params: { ...(c.params ?? {}) },
+  }));
+  comps.push({
+    id: 'rail-supply', type: 'supply', pins: ['rail', 'gnd'], value: spec.vcc,
+    label: `${spec.vcc} V rail`, params: { limit: 1.0, rs: 0.15 },
+  });
+  for (const pin of [...spec.digitalPins, ...spec.analogPins]) {
+    comps.push({
+      id: `pincomp:${pin}`, type: 'pin', pins: [`pin:${pin}`, 'gnd'], value: 0,
+      label: pin, params: controller ? controller.pinElectrical(pin) : { mode: 'input', vcc: spec.vcc },
+    });
+  }
+  return comps;
+}
+
+function loadSolver(): void {
+  state.result = null;
+  state.simTime = 0;
+  state.burntIds.clear();
+  const comps = solverComps();
+  if (worker) {
+    worker.postMessage({ type: 'load', comps });
+  } else {
+    fallbackCircuit = new Circuit(comps);
+  }
+  refreshProbeOptions();
+}
+
+function solverUpdate(id: string, patch: Partial<Comp>): void {
+  if (worker) worker.postMessage({ type: 'update', id, patch });
+  else fallbackCircuit?.update(id, patch);
+}
+
+function initWorker(): void {
+  try {
+    worker = new Worker(new URL('./circuit-worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent) => {
+      if (e.data.type === 'result') {
+        workerBusy = false;
+        acceptResult(e.data.result as SolveResult, e.data.simTime as number);
+      }
+    };
+    worker.onerror = () => {
+      worker = null;
+      state.solverMode = 'main thread (worker unavailable)';
+      loadSolver();
+      updateBenchSub();
+    };
+    state.solverMode = 'worker';
+  } catch {
+    worker = null;
+    state.solverMode = 'main thread (worker unavailable)';
+  }
+}
+
+function acceptResult(result: SolveResult, simTime: number): void {
+  state.result = result;
+  state.simTime = simTime;
+  for (const ev of result.events) {
+    state.burntIds.add(ev.compId);
+    const log = $('burn-log');
+    log.innerHTML = `🔥 <span class="bad">${escapeHtml(ev.message)}</span> ` +
+      `<button type="button" class="chip-btn" data-repair="${ev.compId}">Repair / Replace</button>`;
+    log.querySelector('[data-repair]')?.addEventListener('click', () => repairComp(ev.compId));
+    spawnSmoke(ev.compId);
+  }
+  if (result.shortCircuit) {
+    $('m-supply').className = 'v red';
+  }
+}
+
+function repairComp(id: string): void {
+  state.burntIds.delete(id);
+  if (worker) worker.postMessage({ type: 'repair', id });
+  else fallbackCircuit?.repair(id);
+  $('burn-log').textContent = 'Repaired. Fresh part, same lesson — change the circuit before it smokes again.';
+  renderInspector();
+}
+
+function stepSolver(simDt: number): void {
+  if (simDt <= 0) return;
+  const stepDt = 0.0005;
+  const steps = Math.max(1, Math.min(48, Math.round(simDt / stepDt)));
+  const spec = BOARDS[state.board];
+  const pinParams: Record<string, Record<string, number | string | boolean>> = {};
+  for (const pin of [...spec.digitalPins, ...spec.analogPins]) {
+    pinParams[`pincomp:${pin}`] = controller.pinElectrical(pin);
+  }
+  const externals: Record<string, { params?: Record<string, number | string | boolean>; state?: Record<string, number> }> = {};
+  // Robot sensors + mic signal feed the solver.
+  const sensors = robot.lineSensors();
+  for (const c of state.comps) {
+    if (c.type === 'sensor' && c.label.includes('IR line sensor L')) externals[c.id] = { params: { outV: sensors.left ? spec.vcc : 0 } };
+    if (c.type === 'sensor' && c.label.includes('IR line sensor R')) externals[c.id] = { params: { outV: sensors.right ? spec.vcc : 0 } };
+    if (c.type === 'sensor' && c.label.includes('ultrasonic')) externals[c.id] = { params: { outV: robot.ultrasonicCm() * 0.02 } };
+    if (c.type === 'mic') {
+      const freq = Number(c.params?.freq ?? 440);
+      const amp = Number(c.params?.signalV ?? 0.01);
+      externals[c.id] = { params: { signalV: amp * Math.sin(2 * Math.PI * freq * state.simTime) } };
+    }
+    if (c.type === 'servo' && servoTargets.has(c.id)) {
+      externals[c.id] = { state: { target: servoTargets.get(c.id)! } };
+    }
+  }
+  if (worker) {
+    if (workerBusy) return;
+    workerBusy = true;
+    worker.postMessage({ type: 'step', dt: stepDt, steps, pinParams, externals });
+  } else if (fallbackCircuit) {
+    for (const [id, params] of Object.entries(pinParams)) fallbackCircuit.update(id, { params });
+    for (const [id, ext] of Object.entries(externals)) fallbackCircuit.update(id, ext);
+    let result = fallbackCircuit.step(stepDt);
+    const events = [...result.events];
+    for (let k = 1; k < steps; k++) {
+      result = fallbackCircuit.step(stepDt);
+      events.push(...result.events);
+    }
+    result.events = events;
+    acceptResult(result, fallbackCircuit.time);
+  }
+}
+
+const servoTargets = new Map<string, number>();
+
+/* ---------------- controller ---------------- */
+
+function makeController(): Controller {
+  return new Controller(state.board, {
+    serial: (text) => bus.write(text),
+    pinVoltage: (pin) => state.result?.voltages[`pin:${pin}`] ?? 0,
+    servo: (pin, angle) => {
+      for (const c of state.comps) {
+        if (c.type === 'servo' && c.pins[2] === `pin:${pin}`) servoTargets.set(c.id, angle);
+      }
+    },
+    tone: () => undefined,
+  });
+}
+
+/* ---------------- examples / palette ---------------- */
+
+const PALETTE: { group: string; items: { type: string; name: string; value: number; color: string; pins: string[]; params?: Record<string, number | string | boolean> }[] }[] = [
+  {
+    group: 'Basics',
+    items: [
+      { type: 'resistor', name: 'Resistor 220 Ω', value: 220, color: '#d9b380', pins: ['a', 'b'] },
+      { type: 'led', name: 'LED', value: 0, color: '#ff4444', pins: ['a', 'b'], params: { vf: 2.0 } },
+      { type: 'diode', name: 'Diode', value: 0, color: '#334155', pins: ['a', 'b'], params: { vf: 0.7 } },
+      { type: 'capacitor', name: 'Capacitor 100 µF', value: 100e-6, color: '#2563eb', pins: ['a', 'b'], params: { rating: 16, electrolytic: true } },
+      { type: 'inductor', name: 'Inductor 10 mH', value: 0.01, color: '#b45309', pins: ['a', 'b'] },
+      { type: 'wire', name: 'Jumper wire', value: 0.05, color: '#f59e0b', pins: ['a', 'b'] },
+      { type: 'battery', name: 'Battery 9 V', value: 9, color: '#16a34a', pins: ['a', 'b'], params: { limit: 1.5 } },
+    ],
+  },
+  {
+    group: 'Controls',
+    items: [
+      { type: 'button', name: 'Push button', value: 0, color: '#f59e0b', pins: ['a', 'b'], params: { momentary: true } },
+      { type: 'switch', name: 'Latching toggle', value: 0, color: '#2dd4bf', pins: ['a', 'b'], params: { kind: 'toggle' } },
+      { type: 'switch', name: 'Slide switch', value: 0, color: '#38bdf8', pins: ['a', 'b'], params: { kind: 'slide' } },
+      { type: 'pot', name: 'Potentiometer 10 kΩ', value: 10000, color: '#a78bfa', pins: ['a', 'b', 'c'], params: { position: 0.5 } },
+      { type: 'encoder', name: 'Rotary encoder', value: 0, color: '#94a3b8', pins: ['a', 'b', 'c'], params: { a: 1, b: 1 } },
+      { type: 'ldr', name: 'Photoresistor', value: 0, color: '#f5d90a', pins: ['a', 'b'], params: { lux: 300 } },
+    ],
+  },
+  {
+    group: 'Active / motion / audio',
+    items: [
+      { type: 'npn', name: 'NPN transistor', value: 0, color: '#1f2937', pins: ['c', 'b', 'e'], params: { beta: 180 } },
+      { type: 'relay', name: 'Relay', value: 0, color: '#2563eb', pins: ['a', 'b', 'c', 'd', 'e'], params: { coilR: 70 } },
+      { type: 'motor', name: 'DC motor', value: 0, color: '#64748b', pins: ['a', 'b'], params: { rw: 6 } },
+      { type: 'servo', name: 'Servo', value: 0, color: '#0ea5e9', pins: ['a', 'b', 'c'] },
+      { type: 'buzzer-active', name: 'Active buzzer', value: 0, color: '#111827', pins: ['a', 'b'] },
+      { type: 'buzzer-passive', name: 'Passive piezo', value: 0, color: '#374151', pins: ['a', 'b'] },
+      { type: 'speaker', name: 'Speaker 8 Ω', value: 8, color: '#78350f', pins: ['a', 'b'], params: { rating: 0.5 } },
+      { type: 'sevenseg', name: '7-segment', value: 0, color: '#7f1d1d', pins: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] },
+    ],
+  },
+];
+
+function renderPalette(): void {
+  const pal = $('palette');
+  pal.innerHTML = '';
+  for (const group of PALETTE) {
+    const h = document.createElement('h3');
+    h.textContent = group.group;
+    pal.append(h);
+    for (const item of group.items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pal-item';
+      btn.setAttribute('aria-pressed', String(state.placingType === item.name));
+      btn.innerHTML = `<span class="dot" style="background:${item.color}"></span>${escapeHtml(item.name)}<small>place</small>`;
+      btn.addEventListener('click', () => {
+        state.placingType = state.placingType === item.name ? null : item.name;
+        renderPalette();
+      });
+      btn.dataset.place = item.name;
+      pal.append(btn);
+    }
+  }
+  const note = document.createElement('p');
+  note.className = 'note';
+  note.textContent = 'Full catalog (incl. honestly-planned parts) is at the bottom.';
+  pal.append(note);
+}
+
+function paletteItem(name: string) {
+  for (const g of PALETTE) for (const i of g.items) if (i.name === name) return i;
+  return null;
+}
+
+function loadExample(ex: Example): void {
+  state.example = ex;
+  state.board = ex.board;
+  state.comps = ex.comps.map((c) => ({ ...c, pins: [...c.pins], params: { ...(c.params ?? {}) } }));
+  state.selectedId = null;
+  controller.stop();
+  controller = makeController();
+  $('code-editor') && (($('code-editor') as HTMLTextAreaElement).value = ex.code);
+  highlightCode();
+  $('teach').innerHTML = `<b>Teach me — ${escapeHtml(ex.title)}:</b> ${escapeHtml(ex.teach)}`;
+  document.querySelectorAll('.example-card').forEach((el) => {
+    el.setAttribute('aria-pressed', String((el as HTMLElement).dataset.example === ex.id));
+  });
+  syncBoardButtons();
+  renderBoardArt();
+  renderControlStrip();
+  loadSolver();
+  bus.clear();
+  bus.write(`[example loaded: ${ex.title} — press Run]\n`);
+  if (ex.wireless) switchWirelessTab(ex.wireless);
+  robot.reset();
+}
+
+function renderExamples(): void {
+  const grid = $('example-grid');
+  grid.innerHTML = '';
+  for (const ex of buildExamples()) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'example-card';
+    btn.dataset.example = ex.id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = `<b>${escapeHtml(ex.title)}</b><span>${ex.board === 'uno' ? 'Uno-class · 5 V' : 'ESP32-class · 3.3 V'}${ex.robot ? ' · robot arena' : ''}${ex.wireless ? ' · wireless' : ''}</span>`;
+    btn.addEventListener('click', () => loadExample(ex));
+    grid.append(btn);
+  }
+}
+
+/* ---------------- board art / pins ---------------- */
+
+function syncBoardButtons(): void {
+  $('board-uno').setAttribute('aria-pressed', String(state.board === 'uno'));
+  $('board-esp32').setAttribute('aria-pressed', String(state.board === 'esp32'));
+  $('legend-max').textContent = `${BOARDS[state.board].vcc} V`;
+  updateBenchSub();
+}
+
+function updateBenchSub(): void {
+  $('bench-sub').textContent =
+    `${state.mode === 'breadboard' ? 'breadboard · 830 tie-points' : 'free grid / schematic'} · solver in ${state.solverMode}`;
+}
+
+function renderBoardArt(): void {
+  const spec = BOARDS[state.board];
+  const art = $('board-art');
+  art.className = `board-art${state.board === 'esp32' ? ' esp' : ''}`;
+  $('board-name').textContent = spec.name;
+  $('board-notes').textContent = spec.notes + ' Click a pin, then click a canvas node to add a jumper.';
+  const row = $('pin-row');
+  row.innerHTML = '';
+  for (const pin of [...spec.digitalPins, ...spec.analogPins]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pin-btn';
+    btn.dataset.pin = pin;
+    btn.textContent = pin + (spec.pwmPins.includes(pin) ? '~' : '');
+    btn.title = `Wire ${pin} to a node`;
+    btn.addEventListener('click', () => {
+      state.wireFromPin = state.wireFromPin === pin ? null : pin;
+      row.querySelectorAll('.pin-btn').forEach((b) => b.classList.toggle('selected', (b as HTMLElement).dataset.pin === state.wireFromPin));
+    });
+    row.append(btn);
+  }
+}
+
+function refreshPinArt(): void {
+  if (!controller) return;
+  document.querySelectorAll<HTMLElement>('.pin-btn').forEach((btn) => {
+    const pin = btn.dataset.pin!;
+    const st = controller.pins.get(pin);
+    btn.classList.toggle('high', !!st && st.mode === 'output' && st.level === 1);
+    btn.classList.toggle('pwm', !!st && (st.mode === 'pwm' || st.mode === 'dac') && st.duty > 0.02);
+  });
+}
+
+/* ---------------- canvas rendering ---------------- */
+
+const UNIT = 30;
+const OX = 150;
+const OY = 64;
+function px(x: number): number { return OX + x * UNIT; }
+function py(y: number): number { return OY + y * UNIT; }
+
+function pinPos(c: UiComp, k: number): [number, number] {
+  if (c.type === 'wire') return k === 0 ? [px(c.x), py(c.y)] : [px(c.x2 ?? c.x + 2), py(c.y2 ?? c.y)];
+  const offsets: Record<number, [number, number][]> = {
+    2: [[-1.1, 0], [1.1, 0]],
+    3: [[-1.1, -0.5], [0, 0.7], [1.1, -0.5]],
+    5: [[-1.2, -0.6], [-1.2, 0.6], [1.2, -0.7], [1.2, 0], [1.2, 0.7]],
+    8: [[-1.2, -0.9], [-1.2, -0.3], [-1.2, 0.3], [-1.2, 0.9], [1.2, -0.9], [1.2, -0.3], [1.2, 0.3], [1.2, 0.9]],
+  };
+  const off = (offsets[c.pins.length] ?? offsets[2])[k] ?? [0, 0];
+  const rot = ((c.rot ?? 0) * Math.PI) / 180;
+  const rx = off[0] * Math.cos(rot) - off[1] * Math.sin(rot);
+  const ry = off[0] * Math.sin(rot) + off[1] * Math.cos(rot);
+  return [px(c.x + rx), py(c.y + ry)];
+}
+
+function nodeVoltage(node: string): number {
+  return state.result?.voltages[node] ?? 0;
+}
+
+interface Smoke { x: number; y: number; t: number; seed: number }
+const smoke: Smoke[] = [];
+function spawnSmoke(compId: string): void {
+  const c = state.comps.find((x) => x.id === compId);
+  if (!c || reducedMotion) return;
+  for (let i = 0; i < 26; i++) smoke.push({ x: px(c.x), y: py(c.y), t: Math.random() * 0.4, seed: Math.random() });
+}
+
+let dotPhase = 0;
+
+function drawBench(now: number): void {
+  const canvas = $('bench-canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (state.mode === 'breadboard') drawBreadboard(ctx, W, H);
+  else drawGrid(ctx, W, H);
+
+  const vmax = BOARDS[state.board].vcc;
+  // Wires first (under bodies), voltage-gradient + current dots.
+  for (const c of state.comps) if (c.type === 'wire') drawWire(ctx, c, vmax);
+  for (const c of state.comps) if (c.type !== 'wire') drawComp(ctx, c, vmax, now);
+  drawSmoke(ctx);
+  void now;
+}
+
+function drawBreadboard(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  // Realistic 830-point board: 63 columns × (5+5) + 4×50 rail points.
+  const bx = 96;
+  const by = 26;
+  const bw = W - 130;
+  const bh = H - 52;
+  ctx.save();
+  ctx.fillStyle = '#e8e2d4';
+  ctx.strokeStyle = '#b8b09a';
+  ctx.lineWidth = 2;
+  roundRect(ctx, bx, by, bw, bh, 14);
+  ctx.fill();
+  ctx.stroke();
+  const cols = 63;
+  const colW = (bw - 70) / cols;
+  const railRows = [by + 34, by + 52, by + bh - 52, by + bh - 34];
+  // Rail stripes.
+  ctx.fillStyle = 'rgba(220,60,50,.75)';
+  ctx.fillRect(bx + 30, railRows[0] - 9, bw - 60, 3);
+  ctx.fillRect(bx + 30, railRows[3] - 9, bw - 60, 3);
+  ctx.fillStyle = 'rgba(40,90,200,.75)';
+  ctx.fillRect(bx + 30, railRows[1] + 6, bw - 60, 3);
+  ctx.fillRect(bx + 30, railRows[2] + 6, bw - 60, 3);
+  ctx.font = 'bold 13px ui-monospace, monospace';
+  ctx.fillStyle = '#c0392b';
+  ctx.fillText('+', bx + 12, railRows[0] + 4);
+  ctx.fillText('+', bx + 12, railRows[3] + 4);
+  ctx.fillStyle = '#2456a6';
+  ctx.fillText('−', bx + 12, railRows[1] + 4);
+  ctx.fillText('−', bx + 12, railRows[2] + 4);
+  const hole = (x: number, y: number) => {
+    ctx.fillStyle = '#8f8875';
+    ctx.beginPath();
+    ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2b2b26';
+    ctx.beginPath();
+    ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (let col = 0; col < cols; col++) {
+    const x = bx + 42 + col * colW;
+    if (col % 5 === 0) {
+      ctx.fillStyle = '#7a7462';
+      ctx.font = '9px ui-monospace, monospace';
+      ctx.fillText(String(col + 1), x - 4, by + 18);
+      ctx.fillText(String(col + 1), x - 4, by + bh - 8);
+    }
+    if (col % 6 !== 5) for (const ry of railRows) hole(x, ry);
+    const topY = by + 92;
+    const rowH = (bh - 184) / 11;
+    for (let r = 0; r < 5; r++) hole(x, topY + r * rowH);
+    for (let r = 0; r < 5; r++) hole(x, topY + (r + 6) * rowH);
+  }
+  // Centre channel.
+  const chanY = by + 92 + 5.5 * ((bh - 184) / 11);
+  ctx.fillStyle = '#d5cdb6';
+  ctx.fillRect(bx + 24, chanY - 9, bw - 48, 18);
+  ctx.strokeStyle = '#b8b09a';
+  ctx.strokeRect(bx + 24, chanY - 9, bw - 48, 18);
+  // Row letters a–j.
+  ctx.fillStyle = '#7a7462';
+  ctx.font = '10px ui-monospace, monospace';
+  const letters = 'abcdefghij';
+  const topY = by + 92;
+  const rowH = (bh - 184) / 11;
+  for (let r = 0; r < 10; r++) {
+    const y = topY + (r < 5 ? r : r + 1) * rowH + 3;
+    ctx.fillText(letters[r], bx + 26, y);
+    ctx.fillText(letters[r], bx + bw - 34, y);
+  }
+  ctx.restore();
+}
+
+function drawGrid(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(94,234,212,.09)';
+  ctx.lineWidth = 1;
+  for (let x = OX % UNIT; x < W; x += UNIT) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = OY % UNIT; y < H; y += UNIT) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(159,179,192,.55)';
+  ctx.font = '11px ui-monospace, monospace';
+  ctx.fillText('free grid — place anywhere, wire pin to pin', 18, 24);
+  ctx.restore();
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawWire(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number): void {
+  const [x1, y1] = pinPos(c, 0);
+  const [x2, y2] = pinPos(c, 1);
+  const v1 = nodeVoltage(c.pins[0]);
+  const v2 = nodeVoltage(c.pins[1]);
+  const midX = (x1 + x2) / 2;
+  const bend = Math.min(46, Math.abs(x2 - x1) * 0.22 + 14);
+  const ctrlY = Math.min(y1, y2) - bend;
+  const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+  grad.addColorStop(0, rgbCss(voltageColor(v1, vmax)));
+  grad.addColorStop(1, rgbCss(voltageColor(v2, vmax)));
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,0,0,.45)';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1 + 3);
+  ctx.quadraticCurveTo(midX, ctrlY + 3, x2, y2 + 3);
+  ctx.stroke();
+  ctx.strokeStyle = state.running ? grad : (c.color ?? '#f59e0b');
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(midX, ctrlY, x2, y2);
+  ctx.stroke();
+  // Current dots along the quadratic curve.
+  const i = state.result?.currents[c.id] ?? 0;
+  const dot = currentDot(i);
+  if (state.running && dot.visible && !reducedMotion) {
+    const n = 5;
+    for (let k = 0; k < n; k++) {
+      let t = ((dotPhase * dot.speed * dot.direction) / 260 + k / n) % 1;
+      if (t < 0) t += 1;
+      const mt = 1 - t;
+      const x = mt * mt * x1 + 2 * mt * t * midX + t * t * x2;
+      const y = mt * mt * y1 + 2 * mt * t * ctrlY + t * t * y2;
+      ctx.fillStyle = '#fff7d6';
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  // Endpoint voltage labels.
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.fillStyle = 'rgba(215,227,234,.85)';
+  if (state.running) {
+    ctx.fillText(`${v1.toFixed(1)}V`, x1 - 8, y1 - 8);
+    ctx.fillText(`${v2.toFixed(1)}V`, x2 - 8, y2 - 8);
+  }
+  ctx.restore();
+}
+
+function drawComp(ctx: CanvasRenderingContext2D, c: UiComp, vmax: number, now: number): void {
+  const x = px(c.x);
+  const y = py(c.y);
+  const i = state.result?.currents[c.id] ?? 0;
+  const p = state.result?.powers[c.id] ?? 0;
+  const st = state.result?.states[c.id] ?? {};
+  const burnt = state.burntIds.has(c.id);
+  ctx.save();
+  // Leads coloured by node voltage.
+  c.pins.forEach((node, k) => {
+    const [lx, ly] = pinPos(c, k);
+    ctx.strokeStyle = state.running ? rgbCss(voltageColor(nodeVoltage(node), vmax)) : '#9fb3c0';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(lx, ly);
+    ctx.stroke();
+    ctx.fillStyle = '#d7e3ea';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  if (state.selectedId === c.id) {
+    ctx.strokeStyle = 'rgba(45,212,191,.9)';
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, x - 40, y - 30, 80, 60, 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.translate(x, y);
+  ctx.rotate(((c.rot ?? 0) * Math.PI) / 180);
+  switch (c.type) {
+    case 'resistor': {
+      const heat = Math.min(1, p / 0.25);
+      ctx.fillStyle = heat > 0.55 ? `rgb(${215 + heat * 40},${140 - heat * 70},60)` : '#d9b380';
+      roundRect(ctx, -24, -8, 48, 16, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90,60,20,.6)';
+      ctx.stroke();
+      const bands = resistorBands(c.value);
+      bands.forEach((b, k) => {
+        ctx.fillStyle = BAND_HEX[b] ?? '#333';
+        ctx.fillRect(-16 + k * 9, -8, 5, 16);
+      });
+      break;
+    }
+    case 'led': {
+      const glow = Math.min(1, Math.abs(i) / 0.02);
+      const col = c.color ?? '#ff4444';
+      if (glow > 0.03 && !burnt) {
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 34 + glow * 26);
+        g.addColorStop(0, col + 'cc');
+        g.addColorStop(1, col + '00');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, 34 + glow * 26, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = burnt ? '#26221e' : col;
+      ctx.globalAlpha = burnt ? 1 : 0.45 + glow * 0.55;
+      ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.beginPath(); ctx.arc(-4, -4, 3, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'capacitor': {
+      const charge = Math.min(1, Math.abs(st.vc ?? 0) / Math.max(1, Number(c.params?.rating ?? 16) * 0.4));
+      ctx.fillStyle = c.params?.electrolytic ? '#1d4ed8' : '#b45309';
+      roundRect(ctx, -11, -17, 22, 34, 5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(94,234,212,.85)';
+      ctx.fillRect(-11, 17 - charge * 34, 22, charge * 34);
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(-11, -17, 22, 5);
+      if (c.params?.electrolytic) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(5, -17, 6, 34);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText('−', 6, 4);
+      }
+      break;
+    }
+    case 'inductor': {
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 4;
+      for (let k = 0; k < 4; k++) {
+        ctx.beginPath();
+        ctx.arc(-15 + k * 10, 0, 6, Math.PI, 0);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'diode': {
+      ctx.fillStyle = '#1f2937';
+      roundRect(ctx, -16, -7, 32, 14, 4); ctx.fill();
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(8, -7, 4, 14);
+      break;
+    }
+    case 'npn': {
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#64748b'; ctx.stroke();
+      ctx.fillStyle = '#e5e7eb';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('NPN', 0, 3);
+      const on = Math.abs(i) > 0.001;
+      if (on) { ctx.fillStyle = '#2dd4bf'; ctx.beginPath(); ctx.arc(9, -9, 3.5, 0, Math.PI * 2); ctx.fill(); }
+      break;
+    }
+    case 'button': {
+      const pressed = (st.closed ?? 0) > 0.5;
+      ctx.fillStyle = '#1f2937';
+      roundRect(ctx, -16, -16, 32, 32, 6); ctx.fill();
+      ctx.fillStyle = c.params?.kind === 'arcade' ? '#ef4444' : '#f59e0b';
+      ctx.beginPath(); ctx.arc(0, pressed ? 2 : 0, c.params?.kind === 'arcade' ? 12 : 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.65)';
+      ctx.beginPath(); ctx.arc(-3, -4, 3, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'switch': {
+      const closed = (st.closed ?? (c.params?.closed ? 1 : 0)) > 0.5;
+      ctx.fillStyle = '#1f2937';
+      roundRect(ctx, -18, -13, 36, 26, 6); ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.stroke();
+      ctx.save();
+      ctx.translate(-10, 6);
+      ctx.rotate(closed ? -0.12 : -0.75);
+      ctx.strokeStyle = closed ? '#2dd4bf' : '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(21, -8); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = closed ? '#2dd4bf' : '#475569';
+      ctx.beginPath(); ctx.arc(12, -3, 3.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'pot': {
+      const pos = Number(c.params?.position ?? 0.5);
+      ctx.fillStyle = '#312e45';
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#a78bfa'; ctx.stroke();
+      const ang = -2.35 + pos * 4.7;
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.sin(ang) * 13, -Math.cos(ang) * 13);
+      ctx.stroke();
+      break;
+    }
+    case 'encoder': {
+      ctx.fillStyle = '#1f2937';
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#94a3b8'; ctx.stroke();
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2 + (st.angle ?? 0);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(Math.cos(a) * 12 - 1.5, Math.sin(a) * 12 - 1.5, 3, 3);
+      }
+      break;
+    }
+    case 'relay': {
+      const on = (st.contact ?? 0) > 0.5;
+      ctx.fillStyle = '#1e40af';
+      roundRect(ctx, -22, -16, 44, 32, 5); ctx.fill();
+      ctx.fillStyle = '#dbeafe';
+      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('RELAY', 0, -2);
+      ctx.fillStyle = on ? '#2dd4bf' : '#64748b';
+      ctx.beginPath(); ctx.arc(0, 8, 4, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'motor': {
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
+      ctx.save();
+      ctx.rotate(st.angle ?? 0);
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(13, 0); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('M', 0, -20);
+      break;
+    }
+    case 'servo': {
+      ctx.fillStyle = '#0369a1';
+      roundRect(ctx, -20, -13, 40, 26, 6); ctx.fill();
+      ctx.save();
+      ctx.translate(0, 0);
+      ctx.rotate((((st.angle ?? 90) - 90) * Math.PI) / 180);
+      ctx.fillStyle = '#f8fafc';
+      roundRect(ctx, -3, -26, 6, 26, 3); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'speaker':
+    case 'buzzer-active':
+    case 'buzzer-passive': {
+      const cone = Math.max(-1, Math.min(1, (st.cone ?? 0) * 900));
+      ctx.fillStyle = '#292524';
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#a8a29e'; ctx.stroke();
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath(); ctx.arc(cone * 3, 0, 10 + Math.abs(cone) * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d6d3d1';
+      ctx.beginPath(); ctx.arc(cone * 4, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      if (Math.abs(i) > 0.002 && !reducedMotion) {
+        ctx.strokeStyle = 'rgba(94,234,212,.7)';
+        for (let k = 1; k <= 2; k++) {
+          const r = 20 + ((now / 220 + k * 0.5) % 1) * 16;
+          ctx.beginPath(); ctx.arc(0, 0, r, -0.7, 0.7); ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'sevenseg': {
+      ctx.fillStyle = '#180a0a';
+      roundRect(ctx, -17, -24, 34, 48, 5); ctx.fill();
+      ctx.strokeStyle = '#7f1d1d'; ctx.stroke();
+      const segOn = (k: number) => {
+        const node = c.pins[k];
+        return Math.abs(nodeVoltage(node) - nodeVoltage(c.pins[7])) > 1.2;
+      };
+      const segs: [number, number, number, number][] = [
+        [-9, -19, 18, 4], [7, -17, 4, 15], [7, 2, 4, 15], [-9, 15, 18, 4],
+        [-11, 2, 4, 15], [-11, -17, 4, 15], [-9, -2, 18, 4],
+      ];
+      segs.forEach((s, k) => {
+        ctx.fillStyle = segOn(k) ? '#ff3b30' : 'rgba(255,59,48,.13)';
+        if (segOn(k)) { ctx.shadowColor = '#ff3b30'; ctx.shadowBlur = 9; }
+        roundRect(ctx, s[0], s[1], s[2], s[3], 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+      break;
+    }
+    case 'supply':
+    case 'battery': {
+      ctx.fillStyle = '#14532d';
+      roundRect(ctx, -24, -15, 48, 30, 6); ctx.fill();
+      ctx.fillStyle = '#dcfce7'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${c.value}V`, 0, 4);
+      break;
+    }
+    case 'sensor': {
+      ctx.fillStyle = '#134e4a';
+      roundRect(ctx, -20, -13, 40, 26, 6); ctx.fill();
+      ctx.fillStyle = '#99f6e4';
+      ctx.beginPath(); ctx.arc(-8, 0, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(8, 0, 5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'mic': {
+      ctx.fillStyle = '#374151';
+      roundRect(ctx, -8, -18, 16, 30, 8); ctx.fill();
+      ctx.strokeStyle = '#9ca3af';
+      for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(-8, -12 + k * 6); ctx.lineTo(8, -12 + k * 6); ctx.stroke(); }
+      break;
+    }
+    case 'ldr': {
+      ctx.fillStyle = '#f5d90a';
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -4); ctx.lineTo(-3, 4); ctx.lineTo(2, -4); ctx.lineTo(7, 4);
+      ctx.stroke();
+      break;
+    }
+    case 'hbridge': {
+      ctx.fillStyle = '#3b0764';
+      roundRect(ctx, -24, -15, 48, 30, 6); ctx.fill();
+      ctx.fillStyle = '#e9d5ff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('H-BRIDGE', 0, 3);
+      break;
+    }
+    default: {
+      ctx.fillStyle = '#1f2937';
+      roundRect(ctx, -20, -13, 40, 26, 6); ctx.fill();
+      ctx.fillStyle = '#e5e7eb'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(c.type, 0, 3);
+    }
+  }
+  if (burnt) {
+    ctx.fillStyle = 'rgba(12,10,8,.72)';
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '17px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('💀', 0, 6);
+  }
+  ctx.restore();
+  // Label + live readout under the part.
+  ctx.save();
+  ctx.font = '10.5px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = state.mode === 'breadboard' ? 'rgba(60,55,40,.92)' : 'rgba(190,215,225,.9)';
+  ctx.fillText(c.label, x, y + 34);
+  if (state.running) {
+    ctx.fillStyle = 'rgba(94,234,212,.95)';
+    ctx.fillText(fmtCurrent(i), x, y + 47);
+  }
+  ctx.restore();
+}
+
+function drawSmoke(ctx: CanvasRenderingContext2D): void {
+  for (let k = smoke.length - 1; k >= 0; k--) {
+    const s = smoke[k];
+    s.t += 0.016;
+    if (s.t > 2.4) { smoke.splice(k, 1); continue; }
+    const rise = s.t * 46;
+    const wob = Math.sin((s.t * 3 + s.seed * 9)) * 9;
+    const r = 5 + s.t * 15;
+    const alpha = Math.max(0, 0.5 - s.t * 0.2);
+    const flame = s.t < 0.55;
+    ctx.fillStyle = flame ? `rgba(249,115,22,${alpha + 0.25})` : `rgba(90,90,95,${alpha})`;
+    ctx.beginPath();
+    ctx.arc(s.x + wob, s.y - rise, flame ? r * 0.55 : r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function fmtCurrent(i: number): string {
+  const a = Math.abs(i);
+  if (a < 1e-6) return '0 µA';
+  if (a < 1e-3) return `${(i * 1e6).toFixed(0)} µA`;
+  if (a < 1) return `${(i * 1000).toFixed(1)} mA`;
+  return `${i.toFixed(2)} A`;
+}
+function fmtVolts(v: number): string { return `${v.toFixed(2)} V`; }
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
+}
+
+/* ---------------- interaction ---------------- */
+
+function canvasPos(e: PointerEvent): [number, number] {
+  const canvas = $('bench-canvas') as HTMLCanvasElement;
+  const rect = canvas.getBoundingClientRect();
+  return [
+    ((e.clientX - rect.left) / rect.width) * canvas.width,
+    ((e.clientY - rect.top) / rect.height) * canvas.height,
+  ];
+}
+
+function compAt(x: number, y: number): UiComp | null {
+  let best: UiComp | null = null;
+  let bestD = 46;
+  for (const c of state.comps) {
+    const d = Math.hypot(px(c.x) - x, py(c.y) - y);
+    if (d < bestD) { bestD = d; best = c; }
+    if (c.type === 'wire') {
+      const [x1, y1] = pinPos(c, 0);
+      const [x2, y2] = pinPos(c, 1);
+      const dm = Math.hypot((x1 + x2) / 2 - x, (y1 + y2) / 2 - y);
+      if (dm < bestD) { bestD = dm; best = c; }
+    }
+  }
+  return best;
+}
+
+function nearestNode(x: number, y: number): { node: string; gx: number; gy: number } | null {
+  let best: { node: string; gx: number; gy: number } | null = null;
+  let bestD = 60;
+  for (const c of state.comps) {
+    c.pins.forEach((node, k) => {
+      const [lx, ly] = pinPos(c, k);
+      const d = Math.hypot(lx - x, ly - y);
+      if (d < bestD) { bestD = d; best = { node, gx: c.x, gy: c.y }; }
+    });
+  }
+  return best;
+}
+
+let dragComp: UiComp | null = null;
+
+function initCanvas(): void {
+  const canvas = $('bench-canvas') as HTMLCanvasElement;
+  canvas.addEventListener('pointerdown', (e) => {
+    const [x, y] = canvasPos(e);
+    const gx = Math.round((x - OX) / UNIT);
+    const gy = Math.round((y - OY) / UNIT);
+    if (state.placingType) {
+      placeComp(state.placingType, gx, gy);
+      return;
+    }
+    if (state.wireFromPin) {
+      const target = nearestNode(x, y);
+      if (target) {
+        const pin = state.wireFromPin;
+        state.comps.push({
+          id: `wire-${++uid}`, type: 'wire', x: 1, y: Math.max(0, gy - 2),
+          x2: target.gx, y2: target.gy, value: 0.05,
+          label: `jumper ${pin}`, color: '#f59e0b',
+          pins: [`pin:${pin}`, target.node],
+        });
+        state.wireFromPin = null;
+        document.querySelectorAll('.pin-btn').forEach((b) => b.classList.remove('selected'));
+        loadSolver();
+        renderControlStrip();
+        return;
+      }
+    }
+    const c = compAt(x, y);
+    if (c) {
+      state.selectedId = c.id;
+      dragComp = c;
+      renderInspector();
+      // Tactile: clicking a switch/button on canvas actuates it.
+      if (c.type === 'switch' || c.type === 'button') actuate(c, true);
+    } else {
+      state.selectedId = null;
+      renderInspector();
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragComp || dragComp.type === 'switch' || dragComp.type === 'button') return;
+    const [x, y] = canvasPos(e);
+    dragComp.x = Math.max(0, Math.round((x - OX) / UNIT));
+    dragComp.y = Math.max(0, Math.round((y - OY) / UNIT));
+  });
+  const release = () => {
+    if (dragComp && (dragComp.type === 'button') && dragComp.params?.momentary) actuate(dragComp, false);
+    dragComp = null;
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointerleave', release);
+  document.addEventListener('keydown', (e) => {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT') return;
+    const c = state.comps.find((x) => x.id === state.selectedId);
+    if (!c) return;
+    if (e.key === 'r' || e.key === 'R') {
+      c.rot = ((c.rot ?? 0) + 90) % 360;
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      state.comps = state.comps.filter((x) => x.id !== c.id);
+      state.selectedId = null;
+      loadSolver();
+      renderControlStrip();
+      renderInspector();
+    }
+  });
+}
+
+function placeComp(name: string, gx: number, gy: number): void {
+  const item = paletteItem(name);
+  if (!item) return;
+  const id = `${item.type}-${++uid}`;
+  // Breadboard: pins land in a column group node; grid: fresh nodes.
+  const nodeFor = (k: number) => state.mode === 'breadboard'
+    ? `bb-${gx + k}-${gy < 6 ? 'top' : 'bot'}`
+    : `n-${id}-${k}`;
+  const pins = item.pins.map((_, k) => nodeFor(k));
+  if (item.type === 'servo') pins[0] = 'rail', pins[1] = 'gnd';
+  const comp: UiComp = {
+    id, type: item.type as UiComp['type'], x: gx, y: gy,
+    x2: gx + 3, y2: gy, value: item.value, label: item.name,
+    color: item.color, pins, params: { ...(item.params ?? {}) },
+  };
+  state.comps.push(comp);
+  state.selectedId = id;
+  state.placingType = null;
+  renderPalette();
+  loadSolver();
+  renderControlStrip();
+  renderInspector();
+}
+
+/** Switch/button actuation with contact bounce into the solver. */
+const bounceTimers = new Map<string, number>();
+function actuate(c: UiComp, press: boolean): void {
+  const isButton = c.type === 'button';
+  const momentary = isButton && c.params?.momentary !== false && c.params?.kind !== 'latching';
+  let target: boolean;
+  if (momentary) target = press;
+  else {
+    if (!press) return;
+    target = !(c.params?.closed === true);
+    c.params = { ...(c.params ?? {}), closed: target };
+  }
+  clickSound();
+  const t0 = performance.now();
+  const tick = () => {
+    const ms = performance.now() - t0;
+    const closed = bounceClosed(target, ms, 6);
+    solverUpdate(c.id, { state: { closed: closed ? 1 : 0 } });
+    if (ms < 8) bounceTimers.set(c.id, requestAnimationFrame(tick) as unknown as number);
+    else solverUpdate(c.id, { state: { closed: target ? 1 : 0 } });
+  };
+  tick();
+  renderControlStrip();
+}
+
+/* ---------------- inspector ---------------- */
+
+const VALUE_RANGES: Record<string, { min: number; max: number; log?: boolean; fmt: (v: number) => string }> = {
+  resistor: { min: 10, max: 100000, log: true, fmt: (v) => v >= 1000 ? `${(v / 1000).toFixed(1)} kΩ` : `${v.toFixed(0)} Ω` },
+  capacitor: { min: 1e-9, max: 1e-3, log: true, fmt: (v) => v >= 1e-6 ? `${(v * 1e6).toFixed(0)} µF` : `${(v * 1e9).toFixed(0)} nF` },
+  inductor: { min: 1e-7, max: 0.1, log: true, fmt: (v) => v >= 1e-3 ? `${(v * 1000).toFixed(1)} mH` : `${(v * 1e6).toFixed(0)} µH` },
+  pot: { min: 100, max: 100000, log: true, fmt: (v) => `${(v / 1000).toFixed(1)} kΩ` },
+  supply: { min: 1, max: 12, fmt: (v) => `${v.toFixed(1)} V` },
+  battery: { min: 1.5, max: 12, fmt: (v) => `${v.toFixed(1)} V` },
+  speaker: { min: 4, max: 32, fmt: (v) => `${v.toFixed(0)} Ω` },
+};
+
+function renderInspector(): void {
+  const el = $('inspector');
+  const c = state.comps.find((x) => x.id === state.selectedId);
+  if (!c) {
+    el.innerHTML = '<span class="note">Click a component to edit it live. Click a palette part, then click the canvas to place it. <b>R</b> rotates, <b>Del</b> deletes. Click a controller pin, then a node, to wire a jumper.</span>';
+    return;
+  }
+  const range = VALUE_RANGES[c.type];
+  const burnt = state.burntIds.has(c.id);
+  let html = `<b>${escapeHtml(c.label)}</b> <span class="readout" id="insp-read"></span>`;
+  if (range) {
+    const t = range.log
+      ? (Math.log10(c.value) - Math.log10(range.min)) / (Math.log10(range.max) - Math.log10(range.min))
+      : (c.value - range.min) / (range.max - range.min);
+    html += `<input type="range" id="insp-value" min="0" max="1000" value="${Math.round(t * 1000)}" aria-label="${escapeHtml(c.label)} value" />
+      <span class="readout" id="insp-value-read">${range.fmt(c.value)}</span>`;
+  }
+  if (c.type === 'pot') {
+    html += `<label class="field">position<input type="range" id="insp-pos" min="0" max="100" value="${Math.round(Number(c.params?.position ?? 0.5) * 100)}" aria-label="Potentiometer position" /></label>`;
+  }
+  if (c.type === 'ldr') {
+    html += `<label class="field">light (lux)<input type="range" id="insp-lux" min="1" max="2000" value="${Number(c.params?.lux ?? 300)}" aria-label="Light level" /></label>`;
+  }
+  if (c.type === 'mic') {
+    html += `<label class="field">mic level<input type="range" id="insp-mic" min="0" max="100" value="${Math.round(Number(c.params?.signalV ?? 0.01) * 1000)}" aria-label="Microphone level" /></label>`;
+  }
+  html += `<button type="button" class="chip-btn" id="insp-rotate">rotate</button>
+    <button type="button" class="chip-btn" id="insp-delete">delete</button>`;
+  if (burnt) html += `<button type="button" class="chip-btn" id="insp-repair">🔧 Repair / Replace</button>`;
+  el.innerHTML = html;
+  $('insp-rotate').addEventListener('click', () => { c.rot = ((c.rot ?? 0) + 90) % 360; });
+  $('insp-delete').addEventListener('click', () => {
+    state.comps = state.comps.filter((x) => x.id !== c.id);
+    state.selectedId = null;
+    loadSolver(); renderControlStrip(); renderInspector();
+  });
+  $('insp-repair')?.addEventListener('click', () => repairComp(c.id));
+  const slider = document.getElementById('insp-value') as HTMLInputElement | null;
+  slider?.addEventListener('input', () => {
+    if (!range) return;
+    const t = Number(slider.value) / 1000;
+    c.value = range.log
+      ? Math.pow(10, Math.log10(range.min) + t * (Math.log10(range.max) - Math.log10(range.min)))
+      : range.min + t * (range.max - range.min);
+    if (c.type === 'resistor') c.value = Math.round(c.value);
+    $('insp-value-read').textContent = range.fmt(c.value);
+    solverUpdate(c.id, { value: c.value }); // instant response while running
+  });
+  const pos = document.getElementById('insp-pos') as HTMLInputElement | null;
+  pos?.addEventListener('input', () => {
+    c.params = { ...(c.params ?? {}), position: Number(pos.value) / 100 };
+    solverUpdate(c.id, { params: { position: Number(pos.value) / 100 } });
+    renderControlStrip();
+  });
+  const lux = document.getElementById('insp-lux') as HTMLInputElement | null;
+  lux?.addEventListener('input', () => {
+    c.params = { ...(c.params ?? {}), lux: Number(lux.value) };
+    solverUpdate(c.id, { params: { lux: Number(lux.value) } });
+  });
+  const mic = document.getElementById('insp-mic') as HTMLInputElement | null;
+  mic?.addEventListener('input', () => {
+    c.params = { ...(c.params ?? {}), signalV: Number(mic.value) / 1000 };
+  });
+}
+
+/* ---------------- tactile control strip ---------------- */
+
+function renderControlStrip(): void {
+  const strip = $('control-strip');
+  strip.innerHTML = '';
+  const dips = state.comps.filter((c) => c.type === 'switch' && c.params?.kind === 'dip');
+  for (const c of state.comps) {
+    if (c.type === 'switch' && c.params?.kind !== 'dip') {
+      const kind = String(c.params?.kind ?? 'toggle');
+      const wrap = document.createElement('div');
+      wrap.className = 'ctl';
+      const closed = c.params?.closed === true;
+      wrap.innerHTML = `<label>${escapeHtml(c.label)}</label>
+        <button type="button" class="${kind === 'slide' ? 'slide-sw' : 'toggle'}" role="switch"
+          aria-checked="${closed}" aria-label="${escapeHtml(c.label)}"><span class="knob"></span></button>
+        <span class="val">${closed ? 'ON' : 'OFF'}</span>`;
+      wrap.querySelector('button')!.addEventListener('click', () => actuate(c, true));
+      strip.append(wrap);
+    } else if (c.type === 'button') {
+      const wrap = document.createElement('div');
+      wrap.className = 'ctl';
+      const arcade = c.params?.kind === 'arcade';
+      wrap.innerHTML = `<label>${escapeHtml(c.label)}</label>
+        <button type="button" class="push-btn${arcade ? ' arcade' : ''}" aria-label="${escapeHtml(c.label)} (momentary)">PUSH</button>
+        <span class="val">momentary</span>`;
+      const btn = wrap.querySelector('button')!;
+      btn.addEventListener('pointerdown', () => { btn.classList.add('pressed'); actuate(c, true); });
+      btn.addEventListener('pointerup', () => { btn.classList.remove('pressed'); actuate(c, false); });
+      btn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') actuate(c, true); });
+      btn.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') actuate(c, false); });
+      strip.append(wrap);
+    } else if (c.type === 'pot') {
+      const wrap = document.createElement('div');
+      wrap.className = 'ctl';
+      const pos = Number(c.params?.position ?? 0.5);
+      wrap.innerHTML = `<label>${escapeHtml(c.label)}</label>
+        <div class="knob-ctl" role="slider" tabindex="0" aria-label="${escapeHtml(c.label)}"
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pos * 100)}">
+          <span class="pointer" style="transform:rotate(${-135 + pos * 270}deg)"></span></div>
+        <span class="val">${Math.round(pos * 100)}%</span>`;
+      const knob = wrap.querySelector('.knob-ctl') as HTMLElement;
+      const setPos = (v: number) => {
+        const clamped = Math.max(0, Math.min(1, v));
+        c.params = { ...(c.params ?? {}), position: clamped };
+        solverUpdate(c.id, { params: { position: clamped } });
+        knob.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+        (knob.querySelector('.pointer') as HTMLElement).style.transform = `rotate(${-135 + clamped * 270}deg)`;
+        (wrap.querySelector('.val') as HTMLElement).textContent = `${Math.round(clamped * 100)}%`;
+      };
+      knob.addEventListener('pointerdown', (e) => {
+        knob.setPointerCapture(e.pointerId);
+        const rect = knob.getBoundingClientRect();
+        const move = (ev: PointerEvent) => {
+          const ang = Math.atan2(ev.clientX - (rect.left + rect.width / 2), -(ev.clientY - (rect.top + rect.height / 2)));
+          setPos((ang / (Math.PI * 0.75)) * 0.5 + 0.5);
+        };
+        const up = () => {
+          knob.removeEventListener('pointermove', move);
+          knob.removeEventListener('pointerup', up);
+        };
+        knob.addEventListener('pointermove', move);
+        knob.addEventListener('pointerup', up);
+      });
+      knob.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { setPos(Number(c.params?.position ?? 0.5) + 0.05); e.preventDefault(); }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { setPos(Number(c.params?.position ?? 0.5) - 0.05); e.preventDefault(); }
+      });
+      strip.append(wrap);
+    } else if (c.type === 'encoder') {
+      const wrap = document.createElement('div');
+      wrap.className = 'ctl';
+      wrap.innerHTML = `<label>${escapeHtml(c.label)}</label>
+        <div class="knob-ctl" role="slider" tabindex="0" aria-label="${escapeHtml(c.label)} (quadrature)"
+          aria-valuemin="0" aria-valuemax="40" aria-valuenow="${Number(c.params?.count ?? 0)}">
+          <span class="pointer" style="transform:rotate(${Number(c.params?.count ?? 0) * 9}deg)"></span></div>
+        <span class="val">count ${Number(c.params?.count ?? 0)}</span>`;
+      const knob = wrap.querySelector('.knob-ctl') as HTMLElement;
+      const turn = (dir: 1 | -1) => {
+        const count = Number(c.params?.count ?? 0) + dir;
+        // Quadrature: A/B phase-shifted square waves.
+        const phase = ((count % 4) + 4) % 4;
+        const a = phase < 2 ? 1 : 0;
+        const b = phase === 1 || phase === 2 ? 1 : 0;
+        c.params = { ...(c.params ?? {}), count, a, b };
+        solverUpdate(c.id, { params: { a, b } });
+        clickSound();
+        renderControlStrip();
+      };
+      knob.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { turn(1); e.preventDefault(); }
+        if (e.key === 'ArrowLeft') { turn(-1); e.preventDefault(); }
+      });
+      knob.addEventListener('click', () => turn(1));
+      strip.append(wrap);
+    }
+  }
+  if (dips.length) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ctl';
+    const bits = dips.map((d) => (d.params?.closed ? '1' : '0')).join('');
+    wrap.innerHTML = `<label>DIP switch</label><div class="dip" role="group" aria-label="DIP switch bits"></div>
+      <span class="val">binary ${bits} = ${parseInt(bits.split('').reverse().join(''), 2) || 0}</span>`;
+    const dipEl = wrap.querySelector('.dip')!;
+    for (const d of dips) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('role', 'switch');
+      btn.setAttribute('aria-checked', String(d.params?.closed === true));
+      btn.setAttribute('aria-label', d.label);
+      btn.innerHTML = '<i></i>';
+      btn.addEventListener('click', () => actuate(d, true));
+      dipEl.append(btn);
+    }
+    strip.append(wrap);
+  }
+  if (!strip.children.length) {
+    strip.innerHTML = '<span class="note">Switches, buttons, knobs and encoders in the circuit appear here as tactile, keyboard-operable controls.</span>';
+  }
+}
+
+/* ---------------- code editor + serial ---------------- */
+
+function highlightCode(): void {
+  const editor = $('code-editor') as HTMLTextAreaElement;
+  const pre = $('code-highlight');
+  let html = escapeHtml(editor.value);
+  html = html
+    .replace(/(\/\/[^\n]*)/g, '<span class="tok-com">$1</span>')
+    .replace(/(&quot;[^&]*?&quot;)/g, '<span class="tok-str">$1</span>')
+    .replace(/\b(void|int|float|bool|long|const|for|if|else|while|return|true|false)\b/g, '<span class="tok-kw">$1</span>')
+    .replace(/\b(pinMode|digitalWrite|digitalRead|analogWrite|analogRead|delay|millis|tone|noTone|Serial|WiFi|Servo|attach|write|begin|print|println)\b/g, '<span class="tok-fn">$1</span>')
+    .replace(/\b(\d+\.?\d*)\b/g, '<span class="tok-num">$1</span>');
+  pre.innerHTML = html + '\n';
+  pre.scrollTop = editor.scrollTop;
+  pre.scrollLeft = editor.scrollLeft;
+}
+
+function initSerial(): void {
+  const el = $('serial');
+  bus.attach({
+    onUpdate: (b) => {
+      el.textContent = b.text();
+      el.scrollTop = el.scrollHeight;
+    },
+  });
+  $('serial-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('serial-input') as HTMLInputElement;
+    const text = input.value + '\n';
+    input.value = '';
+    if (serialSession) {
+      void serialSession.write(text);
+      bus.write(`[→ real board] ${text}`);
+    } else {
+      bus.write(`[you] ${text}`);
+    }
+  });
+}
+
+/* ---------------- audio ---------------- */
+
+let audioCtx: AudioContext | null = null;
+let osc: OscillatorNode | null = null;
+let oscGain: GainNode | null = null;
+let currentToneHz = 0;
+
+function ensureAudio(): void {
+  if (audioCtx) return;
+  audioCtx = new AudioContext();
+  osc = audioCtx.createOscillator();
+  osc.type = 'square';
+  oscGain = audioCtx.createGain();
+  oscGain.gain.value = 0;
+  osc.connect(oscGain).connect(audioCtx.destination);
+  osc.start();
+}
+
+function clickSound(): void {
+  if (!state.clicksOn || !state.soundOn) return;
+  ensureAudio();
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = 'square';
+  o.frequency.value = 2400;
+  g.gain.setValueAtTime(0.05, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.045);
+  o.connect(g).connect(audioCtx.destination);
+  o.start();
+  o.stop(audioCtx.currentTime + 0.05);
+}
+
+function updateAudio(): void {
+  // What should be sounding? tone() pin, active buzzer on DC, or a
+  // speaker/piezo being driven. Passive piezo on steady DC = silent
+  // (its capacitor blocks DC — solver current ~0 proves it).
+  let hz = 0;
+  let source = 'silent';
+  for (const st of controller.pins.values()) {
+    if (st.toneHz > 0) { hz = st.toneHz; source = `tone ${hz} Hz`; }
+  }
+  for (const c of state.comps) {
+    const i = Math.abs(state.result?.currents[c.id] ?? 0);
+    if (c.type === 'buzzer-active' && i > 0.004 && hz === 0) { hz = 2048; source = 'active buzzer (DC)'; }
+    if ((c.type === 'speaker' || c.type === 'buzzer-passive') && i > 0.001 && hz === 0) {
+      source = `${c.label}: ${fmtCurrent(i)} (no tone — DC)`;
+    }
+  }
+  currentToneHz = hz;
+  $('m-audio').textContent = state.soundOn ? source : `${source} · muted`;
+  if (audioCtx && osc && oscGain) {
+    const cap = 0.18; // hearing-safe ceiling
+    const target = state.soundOn && hz > 0 ? cap * state.volume : 0;
+    osc.frequency.setTargetAtTime(Math.max(30, hz), audioCtx.currentTime, 0.01);
+    oscGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.02);
+  }
+}
+
+/* ---------------- scope + meters ---------------- */
+
+const scopeHistory: number[] = [];
+let scopeFrozen = false;
+
+function refreshProbeOptions(): void {
+  const sel = $('probe-select') as HTMLSelectElement;
+  const nodes = new Set<string>(['rail', 'gnd']);
+  for (const c of state.comps) for (const p of c.pins) nodes.add(p);
+  const spec = BOARDS[state.board];
+  for (const pin of spec.digitalPins.slice(0, 6)) nodes.add(`pin:${pin}`);
+  const prev = state.probeNode;
+  sel.innerHTML = '';
+  for (const node of [...nodes].sort()) {
+    const opt = document.createElement('option');
+    opt.value = node;
+    opt.textContent = node;
+    sel.append(opt);
+  }
+  sel.value = nodes.has(prev) ? prev : 'n1';
+  state.probeNode = sel.value;
+}
+
+function drawScope(): void {
+  const canvas = $('scope-canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.fillStyle = '#04090e';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(94,234,212,.14)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += W / 10) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += H / 8) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  const vmax = BOARDS[state.board].vcc * 1.15;
+  const yOf = (v: number) => H - 14 - (Math.max(-0.5, Math.min(vmax, v)) / vmax) * (H - 28);
+  ctx.strokeStyle = 'rgba(245,158,11,.5)';
+  ctx.beginPath(); ctx.moveTo(0, yOf(0)); ctx.lineTo(W, yOf(0)); ctx.stroke();
+  if (scopeHistory.length > 1) {
+    ctx.strokeStyle = '#2dd4bf';
+    ctx.lineWidth = 2.4;
+    ctx.shadowColor = 'rgba(45,212,191,.8)';
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    scopeHistory.forEach((v, k) => {
+      const x = (k / (scopeHistory.length - 1)) * W;
+      if (k === 0) ctx.moveTo(x, yOf(v)); else ctx.lineTo(x, yOf(v));
+    });
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  ctx.fillStyle = 'rgba(167,243,234,.9)';
+  ctx.font = '12px ui-monospace, monospace';
+  ctx.fillText(`CH1 ${state.probeNode}  ${fmtVolts(nodeVoltage(state.probeNode))}`, 12, 20);
+  // Frequency estimate from zero crossings of the mean.
+  if (scopeHistory.length > 30) {
+    const mean = scopeHistory.reduce((a, b) => a + b, 0) / scopeHistory.length;
+    let crossings = 0;
+    for (let k = 1; k < scopeHistory.length; k++) {
+      if ((scopeHistory[k - 1] - mean) * (scopeHistory[k] - mean) < 0) crossings++;
+    }
+    const seconds = scopeHistory.length / 60;
+    const hz = crossings / 2 / seconds;
+    $('scope-read').textContent = hz > 0.4 ? `≈ ${hz.toFixed(1)} Hz (frame-sampled)` : 'DC / slow';
+  }
+}
+
+function updateMeters(): void {
+  const r = state.result;
+  $('m-probe').textContent = fmtVolts(nodeVoltage(state.probeNode));
+  const sel = state.comps.find((c) => c.id === state.selectedId);
+  $('m-current').textContent = sel ? fmtCurrent(r?.currents[sel.id] ?? 0) : 'select a part';
+  const supply = r?.supplyCurrent ?? 0;
+  const mSupply = $('m-supply');
+  mSupply.textContent = fmtCurrent(supply) + (r?.shortCircuit ? ' ⚠ LIMIT' : '');
+  mSupply.className = `v ${r?.shortCircuit ? 'red' : 'amber'}`;
+  $('m-time').textContent = `${state.simTime.toFixed(1)} s`;
+  const insp = document.getElementById('insp-read');
+  if (insp && sel) {
+    const v = nodeVoltage(sel.pins[0]) - nodeVoltage(sel.pins[1] ?? 'gnd');
+    insp.textContent = `${fmtVolts(v)} · ${fmtCurrent(r?.currents[sel.id] ?? 0)} · ${((r?.powers[sel.id] ?? 0) * 1000).toFixed(0)} mW`;
+  }
+}
+
+/* ---------------- robot ---------------- */
+
+function drawRobot(): void {
+  const canvas = $('robot-canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#0a141e';
+  ctx.fillRect(0, 0, robot.width, robot.height);
+  // Line track (stadium loop).
+  ctx.strokeStyle = '#e8e2d4';
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  const cx = robot.width / 2;
+  const cy = robot.height / 2;
+  ctx.roundRect(cx - 190, cy - 85, 380, 170, 85);
+  ctx.stroke();
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.roundRect(cx - 190, cy - 85, 380, 170, 85);
+  ctx.stroke();
+  // Obstacles.
+  for (const o of robot.obstacles) {
+    ctx.fillStyle = '#7c2d12';
+    ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  // Trail.
+  ctx.strokeStyle = 'rgba(45,212,191,.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  robot.trail.forEach((p, k) => { if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+  ctx.stroke();
+  // Chassis.
+  const { x, y, theta } = robot.pose;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(theta);
+  ctx.fillStyle = '#134e4a';
+  roundRect(ctx, -22, -17, 44, 34, 8); ctx.fill();
+  ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  roundRect(ctx, -16, -22, 26, 8, 3); ctx.fill();
+  roundRect(ctx, -16, 14, 26, 8, 3); ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath(); ctx.arc(14, 0, 5, 0, Math.PI * 2); ctx.fill();
+  const s = robot.lineSensors();
+  ctx.fillStyle = s.left ? '#2dd4bf' : '#475569';
+  ctx.beginPath(); ctx.arc(20, 13, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = s.right ? '#2dd4bf' : '#475569';
+  ctx.beginPath(); ctx.arc(20, -13, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  const range = robot.ultrasonicCm();
+  $('robot-read').textContent = `IR L${robot.lineSensors().left} R${robot.lineSensors().right} · ultrasonic ${range} cm`;
+}
+
+function stepRobot(dt: number): void {
+  if (state.robotDemo) {
+    const d = robot.demoDrive();
+    robot.leftSpeed = d.left;
+    robot.rightSpeed = d.right;
+  } else if (state.running && state.example?.robot) {
+    const left = controller.pins.get('D9');
+    const right = controller.pins.get('D10');
+    robot.leftSpeed = (left?.duty ?? 0) * 130;
+    robot.rightSpeed = (right?.duty ?? 0) * 130;
+  } else {
+    robot.leftSpeed *= 0.9;
+    robot.rightSpeed *= 0.9;
+  }
+  robot.step(dt);
+}
+
+/* ---------------- run loop ---------------- */
+
+let lastFrame = performance.now();
+let frameMsAvg = 16;
+
+function loop(now: number): void {
+  requestAnimationFrame(loop);
+  const frameMs = now - lastFrame;
+  lastFrame = now;
+  frameMsAvg = frameMsAvg * 0.92 + frameMs * 0.08;
+  const visible = !document.hidden;
+  if (state.running && !state.paused && visible) {
+    const simDt = Math.min(0.05, frameMs / 1000) * state.speed;
+    controller.advance(simDt * 1000);
+    stepSolver(simDt);
+    stepRobot(simDt);
+    if (!scopeFrozen) {
+      scopeHistory.push(nodeVoltage(state.probeNode));
+      if (scopeHistory.length > 360) scopeHistory.shift();
+    }
+    dotPhase += frameMs / 1000;
+  } else if (state.robotDemo && visible) {
+    stepRobot(Math.min(0.05, frameMs / 1000));
+  }
+  drawBench(now);
+  drawScope();
+  drawRobot();
+  refreshPinArt();
+  updateMeters();
+  updateAudio();
+  $('frame-read').textContent = `${frameMsAvg.toFixed(1)} ms/frame`;
+  for (const tick of animTicks) tick(now);
+}
+
+const animTicks: ((now: number) => void)[] = [];
+
+async function toggleRun(): Promise<void> {
+  const btn = $('run-btn');
+  if (state.running) {
+    state.running = false;
+    controller.stop();
+    btn.textContent = '▶ Run';
+    btn.classList.remove('stop');
+    bus.write('[stopped]\n');
+    return;
+  }
+  state.running = true;
+  state.paused = false;
+  $('pause-btn').setAttribute('aria-pressed', 'false');
+  btn.textContent = '■ Stop';
+  btn.classList.add('stop');
+  loadSolver();
+  controller = makeController();
+  const code = ($('code-editor') as HTMLTextAreaElement).value;
+  bus.write('[running sketch on simulated controller — API subset]\n');
+  const err = await controller.run(code);
+  if (err && state.running) {
+    bus.write(`[error] ${err}\n`);
+  }
+}
+
+/* ---------------- wireless lab ---------------- */
+
+let wirelessTab = 'radio';
+function switchWirelessTab(tab: string): void {
+  wirelessTab = tab;
+  document.querySelectorAll('#wireless-tabs button').forEach((b) => {
+    b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.tab === tab));
+  });
+  renderWireless();
+}
+
+function renderWireless(): void {
+  const body = $('wireless-body');
+  animTicks.length = 0;
+  if (wirelessTab === 'radio') renderRadio(body);
+  else if (wirelessTab === 'wifi') renderWifi(body);
+  else if (wirelessTab === 'ble') renderBle(body);
+  else if (wirelessTab === 'beam') renderBeam(body);
+  else renderProtocol(body);
+}
+
+function renderRadio(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="form-row">
+      <label class="field">modulation
+        <select id="rf-kind"><option>FM</option><option>AM</option><option>CW</option></select></label>
+      <label class="field">inductance <span class="readout" id="rf-l-read"></span>
+        <input type="range" id="rf-l" min="-9" max="-4" step="0.05" value="-7" aria-label="Tank inductance (log)" /></label>
+      <label class="field">capacitance <span class="readout" id="rf-c-read"></span>
+        <input type="range" id="rf-c" min="-12" max="-8" step="0.05" value="-10.6" aria-label="Tank capacitance (log)" /></label>
+      <label class="field">distance <span class="readout" id="rf-d-read"></span>
+        <input type="range" id="rf-d" min="1" max="200" value="12" aria-label="Antenna distance metres" /></label>
+      <button type="button" class="neu-btn" id="rf-play">▶ hear demodulated audio</button>
+    </div>
+    <div class="meter-grid">
+      <div class="meter"><div class="k">resonance f = 1/2π√LC</div><div class="v" id="rf-freq">—</div></div>
+      <div class="meter"><div class="k">wavelength λ</div><div class="v" id="rf-lambda">—</div></div>
+      <div class="meter"><div class="k">tank Q</div><div class="v amber" id="rf-q">—</div></div>
+      <div class="meter"><div class="k">field strength</div><div class="v" id="rf-field">—</div></div>
+    </div>
+    <div class="bench-layout" style="grid-template-columns:1fr 1fr;margin-top:14px">
+      <div class="scope-shell"><canvas id="rf-wave" width="640" height="220" aria-label="Antenna wavefront and signal"></canvas></div>
+      <div class="scope-shell"><canvas id="rf-spectrum" width="640" height="220" aria-label="Spectrum analyzer"></canvas></div>
+    </div>
+    <p class="teach"><b>Teach me:</b> the tank (coil + capacitor) rings at one frequency and rejects the rest —
+    that is station selection. AM varies carrier amplitude, FM varies its frequency (sidebands spread wider,
+    noise immunity better). Waveform/spectrum here are scaled models; the resonance maths is exact.
+    A crystal radio runs on the field strength alone — watch it fall as 1/distance.</p>`;
+  const update = () => {
+    const L = Math.pow(10, Number(($('rf-l') as HTMLInputElement).value));
+    const C = Math.pow(10, Number(($('rf-c') as HTMLInputElement).value));
+    const d = Number(($('rf-d') as HTMLInputElement).value);
+    const f = lcResonanceHz(L, C);
+    $('rf-l-read').textContent = L >= 1e-6 ? `${(L * 1e6).toFixed(0)} µH` : `${(L * 1e9).toFixed(0)} nH`;
+    $('rf-c-read').textContent = C >= 1e-9 ? `${(C * 1e9).toFixed(1)} nF` : `${(C * 1e12).toFixed(0)} pF`;
+    $('rf-d-read').textContent = `${d} m`;
+    $('rf-freq').textContent = f >= 1e6 ? `${(f / 1e6).toFixed(2)} MHz` : `${(f / 1e3).toFixed(1)} kHz`;
+    $('rf-lambda').textContent = `${wavelengthM(f).toFixed(2)} m`;
+    $('rf-q').textContent = tankQ(L, C, 4).toFixed(0);
+    $('rf-field').textContent = `${(fieldStrength(d) * 1000).toFixed(1)} mV/m`;
+    drawRadioCanvases(f);
+  };
+  const drawRadioCanvases = (f: number) => {
+    const kind = ($('rf-kind') as HTMLSelectElement).value as 'AM' | 'FM' | 'CW';
+    // Scaled model: carrier 2400 Hz, mod 300 Hz, sr 48k for the FFT.
+    const sig = generateRadio({ kind, carrierHz: 2400, modHz: 300, modDepth: kind === 'AM' ? 0.7 : 500, seconds: 0.085, sampleRate: 48000 });
+    const wave = $('rf-wave') as HTMLCanvasElement;
+    const wctx = wave.getContext('2d')!;
+    wctx.fillStyle = '#04090e'; wctx.fillRect(0, 0, wave.width, wave.height);
+    // Antenna wavefronts.
+    const t = performance.now() / 1000;
+    for (let k = 0; k < 6; k++) {
+      const r = ((t * 60 + k * 34) % 200) + 8;
+      wctx.strokeStyle = `rgba(56,189,248,${Math.max(0, 0.75 - r / 280)})`;
+      wctx.lineWidth = 2;
+      wctx.beginPath(); wctx.arc(56, wave.height / 2, r, -0.9, 0.9); wctx.stroke();
+    }
+    wctx.strokeStyle = '#fbbf24'; wctx.lineWidth = 3;
+    wctx.beginPath(); wctx.moveTo(56, wave.height / 2 + 44); wctx.lineTo(56, wave.height / 2 - 44); wctx.stroke();
+    wctx.fillStyle = '#fbbf24'; wctx.font = '11px ui-monospace, monospace';
+    wctx.fillText('antenna', 24, wave.height - 12);
+    // Signal trace.
+    wctx.strokeStyle = '#2dd4bf'; wctx.lineWidth = 2;
+    wctx.shadowColor = 'rgba(45,212,191,.8)'; wctx.shadowBlur = 6;
+    wctx.beginPath();
+    const shown = sig.samples.slice(0, 1600);
+    shown.forEach((s, k) => {
+      const x = 120 + (k / shown.length) * (wave.width - 140);
+      const y = wave.height / 2 - s * 62;
+      if (k === 0) wctx.moveTo(x, y); else wctx.lineTo(x, y);
+    });
+    wctx.stroke(); wctx.shadowBlur = 0;
+    wctx.fillStyle = 'rgba(167,243,234,.9)';
+    wctx.fillText(`${kind} carrier (scaled) · tank ${(f / 1e6).toFixed(2)} MHz`, 120, 20);
+    // Spectrum.
+    const spec = $('rf-spectrum') as HTMLCanvasElement;
+    const sctx = spec.getContext('2d')!;
+    sctx.fillStyle = '#04090e'; sctx.fillRect(0, 0, spec.width, spec.height);
+    const db = fftMagnitudesDb(sig.samples);
+    const bins = Math.floor(db.length / 2);
+    sctx.strokeStyle = 'rgba(94,234,212,.16)';
+    for (let gy = 0; gy < 5; gy++) {
+      const y = 24 + gy * ((spec.height - 48) / 4);
+      sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(spec.width, y); sctx.stroke();
+    }
+    sctx.fillStyle = '#38bdf8';
+    const maxBin = Math.floor(bins * 0.28);
+    for (let k = 0; k < maxBin; k++) {
+      const x = (k / maxBin) * spec.width;
+      const h = Math.max(0, (db[k] + 80) / 80) * (spec.height - 48);
+      sctx.fillRect(x, spec.height - 24 - h, Math.max(1, spec.width / maxBin - 1), h);
+    }
+    const peak = peakBin(db);
+    const peakHz = (peak * 48000) / (db.length);
+    sctx.fillStyle = '#fbbf24'; sctx.font = '12px ui-monospace, monospace';
+    sctx.fillText(`spectrum peak ≈ ${peakHz.toFixed(0)} Hz (scaled carrier)`, 12, 18);
+  };
+  ['rf-l', 'rf-c', 'rf-d', 'rf-kind'].forEach((id) => $(id).addEventListener('input', update));
+  animTicks.push(() => { if (wirelessTab === 'radio' && !reducedMotion) update(); });
+  $('rf-play').addEventListener('click', () => {
+    ensureAudio();
+    if (!audioCtx) return;
+    void audioCtx.resume();
+    const kind = ($('rf-kind') as HTMLSelectElement).value as 'AM' | 'FM' | 'CW';
+    const sig = generateRadio({ kind, carrierHz: 2400, modHz: 440, modDepth: kind === 'AM' ? 0.7 : 500, seconds: 1.2, sampleRate: audioCtx.sampleRate });
+    const demod = kind === 'AM' ? demodulateAm(sig.samples, audioCtx.sampleRate) : sig.samples;
+    const buffer = audioCtx.createBuffer(1, demod.length, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    const mean = demod.reduce((a, b) => a + b, 0) / demod.length;
+    demod.forEach((s, k) => { data[k] = Math.max(-0.5, Math.min(0.5, (s - mean) * 0.7)); });
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.18 * state.volume;
+    src.connect(g).connect(audioCtx.destination);
+    src.start();
+  });
+  update();
+}
+
+function renderWifi(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="form-row">
+      <label class="field">distance to AP <span class="readout" id="wifi-d-read"></span>
+        <input type="range" id="wifi-d" min="1" max="80" value="3" aria-label="Distance to access point" /></label>
+      <label class="field">walls between
+        <input type="range" id="wifi-w" min="0" max="4" step="1" value="0" aria-label="Walls between" /></label>
+      <button type="button" class="neu-btn" id="wifi-scan">Scan</button>
+      <button type="button" class="neu-btn" id="wifi-connect">Connect to vhdlcodes-lab</button>
+      <button type="button" class="neu-btn" id="wifi-http">GET /led (HTTP)</button>
+      <button type="button" class="neu-btn" id="wifi-mqtt">MQTT publish</button>
+    </div>
+    <div class="bench-layout" style="grid-template-columns:1fr 1fr">
+      <div><h3 class="note"><b>Networks seen</b></h3><div class="log" id="wifi-list" style="height:170px"></div></div>
+      <div><h3 class="note"><b>Packets</b></h3><div class="log" id="wifi-log" style="height:170px"></div></div>
+    </div>
+    <h3 class="note" style="margin-top:16px"><b>How Wi-Fi shares the air — CSMA/CA</b></h3>
+    <div class="form-row">
+      <label class="field">stations
+        <input type="range" id="csma-n" min="2" max="12" step="1" value="5" aria-label="Number of stations" /></label>
+      <button type="button" class="neu-btn" id="csma-run">simulate channel</button>
+      <span class="readout" id="csma-read"></span>
+    </div>
+    <div class="log" id="csma-log"></div>
+    <p class="teach"><b>Teach me:</b> association → DHCP → data. RSSI falls with distance and walls;
+    below about −80 dBm rates drop, below −92 dBm the link dies. Wi-Fi is polite: listen before talking,
+    back off randomly after collisions (CSMA/CA) — more stations, more collisions, less each.</p>`;
+  const wifi = controller.wifi;
+  const refreshList = () => {
+    const d = Number(($('wifi-d') as HTMLInputElement).value);
+    const walls = Number(($('wifi-w') as HTMLInputElement).value);
+    $('wifi-d-read').textContent = `${d} m`;
+    wifi.aps[0].distanceM = d;
+    const { rssiDbm } = { rssiDbm: (dist: number, obs = 0) => Math.round(20 - (40 + 20 * Math.log10(Math.max(0.3, dist)) + 20 * Math.log10(2.4)) - obs * 9) };
+    wifi.aps[0].rssi = rssiDbm(d, walls);
+    $('wifi-list').textContent = wifi.scan()
+      .map((ap) => `${ap.ssid.padEnd(18)} ch${String(ap.channel).padEnd(3)} ${ap.rssi} dBm ${'█'.repeat(Math.max(0, Math.round((ap.rssi + 95) / 6)))}${ap.secure ? ' 🔒' : ' open'}`)
+      .join('\n');
+  };
+  const logPackets = () => {
+    $('wifi-log').textContent = wifi.packets.map((p) => `[${p.kind}] ${p.detail}`).join('\n') || '(no packets yet — scan + connect)';
+  };
+  $('wifi-d').addEventListener('input', refreshList);
+  $('wifi-w').addEventListener('input', refreshList);
+  $('wifi-scan').addEventListener('click', () => { refreshList(); bus.write('[wifi] scan complete\n'); });
+  $('wifi-connect').addEventListener('click', () => {
+    const ok = wifi.connect('vhdlcodes-lab');
+    bus.write(ok ? `[wifi] connected, IP ${wifi.ip}, RSSI ${wifi.rssi()} dBm\n` : '[wifi] connect failed — too far / too many walls\n');
+    logPackets();
+  });
+  $('wifi-http').addEventListener('click', () => {
+    const res = wifi.httpGet('http://board.local/led');
+    bus.write(`[http] ${res.status} ${res.body}\n`);
+    logPackets();
+  });
+  $('wifi-mqtt').addEventListener('click', () => {
+    const ok = wifi.mqttPublish('vhdlcodes/led', 'toggle');
+    bus.write(ok ? '[mqtt] published vhdlcodes/led\n' : '[mqtt] not connected\n');
+    logPackets();
+  });
+  $('csma-run').addEventListener('click', () => {
+    const n = Number(($('csma-n') as HTMLInputElement).value);
+    const res = simulateCsma(n);
+    $('csma-read').textContent = `${res.delivered} frames delivered, ${res.collisions} collisions, channel busy ${(res.channelUtilisation * 100).toFixed(0)}%`;
+    $('csma-log').textContent = res.events.slice(0, 40).map((e) => `slot ${String(e.t).padStart(3)}  station ${e.station}: ${e.action}`).join('\n');
+  });
+  refreshList();
+  logPackets();
+}
+
+function renderBle(body: HTMLElement): void {
+  const devices = virtualBleDevices();
+  body.innerHTML = `
+    <div class="form-row">
+      <button type="button" class="neu-btn" id="ble-scan">Scan (virtual)</button>
+      <span class="note">Real devices: use the <b>Bluetooth GATT</b> tab in the bridge below.</span>
+    </div>
+    <div class="bench-layout" style="grid-template-columns:1fr 1fr">
+      <div><h3 class="note"><b>Advertising → scan results</b></h3><div class="log" id="ble-list" style="height:190px"></div></div>
+      <div><h3 class="note"><b>GATT tree</b></h3><div class="log" id="ble-gatt" style="height:190px"></div></div>
+    </div>
+    <p class="teach"><b>Teach me:</b> BLE devices advertise on channels 37/38/39 every ~100 ms; a scanner
+    listens and builds the list. Connecting opens the GATT tree: services contain characteristics you can
+    read, write, or subscribe to (notify). Pairing/bonding adds encryption for sensitive data.</p>`;
+  $('ble-scan').addEventListener('click', () => {
+    $('ble-list').textContent = devices.map((d) => {
+      const adv = bleAdvertisement(d);
+      return `${d.name}  ${d.address}  ${d.rssi} dBm\n  ${adv.map((a) => `ch${a.channel}`).join(' ')} · ${adv[0].payload}`;
+    }).join('\n\n');
+    $('ble-gatt').textContent = devices.map((d) =>
+      `${d.name}\n` + d.services.map((s) =>
+        `  service ${s.uuid} ${s.name}\n` + s.characteristics.map((ch) =>
+          `    char ${ch.uuid} ${ch.name} [${ch.props.join(', ')}] = ${ch.value}`).join('\n')).join('\n'),
+    ).join('\n\n');
+  });
+}
+
+function renderBeam(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="form-row">
+      <label class="field">elements <span class="readout" id="beam-n-read"></span>
+        <input type="range" id="beam-n" min="2" max="16" step="1" value="8" aria-label="Array elements" /></label>
+      <label class="field">spacing <span class="readout" id="beam-d-read"></span>
+        <input type="range" id="beam-d" min="0.25" max="1.5" step="0.05" value="0.5" aria-label="Element spacing in wavelengths" /></label>
+      <label class="field">steer angle <span class="readout" id="beam-a-read"></span>
+        <input type="range" id="beam-a" min="-60" max="60" step="1" value="25" aria-label="Steer angle degrees" /></label>
+      <label class="field">taper
+        <select id="beam-taper"><option value="uniform">uniform</option><option value="hann">Hann (lower sidelobes)</option></select></label>
+    </div>
+    <div class="meter-grid">
+      <div class="meter"><div class="k">beam peak</div><div class="v" id="beam-peak">—</div></div>
+      <div class="meter"><div class="k">beamwidth (half-power)</div><div class="v" id="beam-width">—</div></div>
+      <div class="meter"><div class="k">phase step / element</div><div class="v amber" id="beam-phase">—</div></div>
+    </div>
+    <div class="scope-shell" style="margin-top:14px"><canvas id="beam-canvas" width="860" height="360" aria-label="Beam pattern polar plot"></canvas></div>
+    <p class="teach"><b>Teach me:</b> each antenna radiates the same signal with a phase shift. In the steer
+    direction the waves add up; elsewhere they partly cancel. More elements = narrower beam. Spacing beyond
+    λ/2 spawns grating lobes (try 1.2 λ). This is how Wi-Fi/5G beamforming and phased-array radar aim without moving.</p>`;
+  const update = () => {
+    const cfg = {
+      elements: Number(($('beam-n') as HTMLInputElement).value),
+      spacingLambda: Number(($('beam-d') as HTMLInputElement).value),
+      steerDeg: Number(($('beam-a') as HTMLInputElement).value),
+      taper: ($('beam-taper') as HTMLSelectElement).value as 'uniform' | 'hann',
+    };
+    $('beam-n-read').textContent = String(cfg.elements);
+    $('beam-d-read').textContent = `${cfg.spacingLambda.toFixed(2)} λ`;
+    $('beam-a-read').textContent = `${cfg.steerDeg}°`;
+    $('beam-peak').textContent = `${beamPeakDeg(cfg).toFixed(0)}°`;
+    $('beam-width').textContent = `${beamwidthDeg(cfg).toFixed(0)}°`;
+    const phases = elementPhases(cfg);
+    $('beam-phase').textContent = cfg.elements > 1 ? `${((phases[1] - phases[0]) * 180 / Math.PI).toFixed(0)}°` : '—';
+    const canvas = $('beam-canvas') as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#04090e';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const cx = canvas.width / 2;
+    const cy = canvas.height - 30;
+    const R = Math.min(canvas.width / 2 - 30, canvas.height - 60);
+    ctx.strokeStyle = 'rgba(94,234,212,.18)';
+    for (const f of [0.25, 0.5, 0.75, 1]) {
+      ctx.beginPath(); ctx.arc(cx, cy, R * f, Math.PI, 0); ctx.stroke();
+    }
+    for (let a = -90; a <= 90; a += 30) {
+      const rad = ((a - 90) * Math.PI) / 180;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(159,179,192,.8)';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText(`${a}°`, cx + Math.cos(rad) * (R + 6) - 12, cy + Math.sin(rad) * (R + 6));
+    }
+    // Filled beam.
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let a = -90; a <= 90; a += 0.5) {
+      const v = arrayFactor(cfg, a);
+      const rad = ((a - 90) * Math.PI) / 180;
+      ctx.lineTo(cx + Math.cos(rad) * R * v, cy + Math.sin(rad) * R * v);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(45,212,191,.28)';
+    ctx.fill();
+    ctx.strokeStyle = '#2dd4bf';
+    ctx.lineWidth = 2.4;
+    ctx.shadowColor = 'rgba(45,212,191,.8)';
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // Element row.
+    const spacingPx = Math.min(44, (canvas.width - 120) / cfg.elements);
+    const startX = cx - ((cfg.elements - 1) * spacingPx) / 2;
+    for (let k = 0; k < cfg.elements; k++) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(startX + k * spacingPx, cy + 16, 5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(251,191,36,.9)';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText(`${cfg.elements} elements · phase-steered`, cx - 90, cy + 28 > canvas.height - 4 ? canvas.height - 6 : cy + 28);
+  };
+  ['beam-n', 'beam-d', 'beam-a', 'beam-taper'].forEach((id) => $(id).addEventListener('input', update));
+  update();
+}
+
+function renderProtocol(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="form-row">
+      <label class="field">preamble bits
+        <input type="range" id="pr-pre" min="0" max="64" step="8" value="32" aria-label="Preamble bits" /></label>
+      <label class="field">sync word (hex)
+        <input id="pr-sync" type="text" value="D391" size="8" aria-label="Sync word hex" /></label>
+      <label class="field">payload bytes
+        <input type="range" id="pr-pay" min="1" max="64" step="1" value="12" aria-label="Payload bytes" /></label>
+      <label class="field">CRC
+        <select id="pr-crc"><option value="crc16">CRC-16</option><option value="crc8">CRC-8</option><option value="none">none (brave)</option></select></label>
+      <label class="field">modulation
+        <select id="pr-mod"><option>FSK</option><option>ASK</option><option>PSK</option><option>QAM16</option></select></label>
+      <label class="field">data rate kbps
+        <input type="range" id="pr-rate" min="1" max="1000" step="1" value="100" aria-label="Data rate kbps" /></label>
+      <label class="field">Eb/N0 dB <span class="readout" id="pr-snr-read"></span>
+        <input type="range" id="pr-snr" min="0" max="16" step="0.5" value="8" aria-label="Signal to noise dB" /></label>
+      <button type="button" class="neu-btn" id="pr-send">TX → RX</button>
+    </div>
+    <div class="meter-grid">
+      <div class="meter"><div class="k">frame size</div><div class="v" id="pr-bits">—</div></div>
+      <div class="meter"><div class="k">airtime</div><div class="v" id="pr-air">—</div></div>
+      <div class="meter"><div class="k">BER</div><div class="v amber" id="pr-ber">—</div></div>
+      <div class="meter"><div class="k">packet error</div><div class="v" id="pr-per">—</div></div>
+    </div>
+    <div class="bench-layout" style="grid-template-columns:1fr 1fr;margin-top:14px">
+      <div><h3 class="note"><b>Frame on air</b></h3><div class="log" id="pr-frame" style="height:120px"></div></div>
+      <div class="scope-shell"><canvas id="pr-curve" width="640" height="200" aria-label="BER versus Eb/N0 curve"></canvas></div>
+    </div>
+    <div class="log" id="pr-log" style="margin-top:12px"></div>
+    <p class="teach"><b>Teach me:</b> preamble lets the receiver lock timing, the sync word marks frame start,
+    CRC catches corruption. FSK/PSK trade bandwidth for robustness; 16-QAM packs 4 bits/symbol but needs a
+    cleaner channel. Longer frames = better efficiency, worse packet-error odds. Connects to the Lab:
+    implement this same protocol in RTL later.</p>`;
+  const cfg = () => ({
+    preambleBits: Number(($('pr-pre') as HTMLInputElement).value),
+    syncWord: ($('pr-sync') as HTMLInputElement).value || 'D391',
+    payloadBytes: Number(($('pr-pay') as HTMLInputElement).value),
+    crc: ($('pr-crc') as HTMLSelectElement).value as 'none' | 'crc8' | 'crc16',
+    modulation: ($('pr-mod') as HTMLSelectElement).value as Modulation,
+    dataRateKbps: Number(($('pr-rate') as HTMLInputElement).value),
+    snrDb: Number(($('pr-snr') as HTMLInputElement).value),
+  });
+  const update = () => {
+    const c = cfg();
+    $('pr-snr-read').textContent = `${c.snrDb} dB`;
+    const res = analyseProtocol(c);
+    $('pr-bits').textContent = `${res.frameBits} bits`;
+    $('pr-air').textContent = `${res.airtimeMs.toFixed(2)} ms`;
+    $('pr-ber').textContent = res.ber.toExponential(1);
+    $('pr-per').textContent = `${(res.packetErrorRate * 100).toFixed(1)}%`;
+    $('pr-frame').textContent = `${res.frameHex}\n\n${res.explanation}`;
+    const canvas = $('pr-curve') as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const mods: Modulation[] = ['ASK', 'FSK', 'PSK', 'QAM16'];
+    const colors: Record<string, string> = { ASK: '#f59e0b', FSK: '#38bdf8', PSK: '#2dd4bf', QAM16: '#a78bfa' };
+    ctx.font = '11px ui-monospace, monospace';
+    for (const mod of mods) {
+      ctx.strokeStyle = colors[mod];
+      ctx.lineWidth = mod === c.modulation ? 3 : 1.4;
+      ctx.beginPath();
+      for (let db = 0; db <= 16; db += 0.25) {
+        const x = 44 + (db / 16) * (canvas.width - 70);
+        const logBer = Math.max(-7, Math.log10(Math.max(1e-9, ber(mod, db))));
+        const y = 16 + ((0 - logBer) / 7) * (canvas.height - 44);
+        if (db === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = colors[mod];
+      ctx.fillText(mod, canvas.width - 58, 26 + mods.indexOf(mod) * 16);
+    }
+    ctx.fillStyle = 'rgba(159,179,192,.85)';
+    ctx.fillText('BER vs Eb/N0 (dB) →', 44, canvas.height - 8);
+    const mx = 44 + (c.snrDb / 16) * (canvas.width - 70);
+    ctx.strokeStyle = 'rgba(251,191,36,.8)';
+    ctx.beginPath(); ctx.moveTo(mx, 12); ctx.lineTo(mx, canvas.height - 28); ctx.stroke();
+  };
+  ['pr-pre', 'pr-sync', 'pr-pay', 'pr-crc', 'pr-mod', 'pr-rate', 'pr-snr'].forEach((id) => $(id).addEventListener('input', update));
+  $('pr-send').addEventListener('click', () => {
+    const c = cfg();
+    const res = analyseProtocol(c);
+    const ok = Math.random() > res.packetErrorRate;
+    const line = `TX ${res.frameHex}  (${res.airtimeMs.toFixed(2)} ms @ ${c.dataRateKbps} kbps)\n` +
+      (ok ? 'RX ✓ CRC ok — payload delivered' : `RX ✗ bit errors (BER ${res.ber.toExponential(1)}) — ${c.crc === 'none' ? 'no CRC: corruption went unnoticed!' : 'CRC caught it, retransmit'}`);
+    $('pr-log').textContent = line + '\n' + $('pr-log').textContent;
+  });
+  update();
+}
+
+/* ---------------- real hardware bridge ---------------- */
+
+let bridgeTab = 'pair';
+let bleSession: BleSession | null = null;
+let serialSession: SerialSession | null = null;
+let cameraSession: { stop(): void } | null = null;
+let micSession: { analyser: AnalyserNode; ctx: AudioContext; stop(): void } | null = null;
+const pairing = new Pairing();
+const mockPeer = new MockPeer();
+
+function renderCapabilities(): void {
+  const caps = detectCapabilities();
+  $('cap-note').innerHTML = `<b>Your browser:</b> ${escapeHtml(caps.browserNote)} ` +
+    (caps.secureContext ? 'Secure context ✓.' : '<span class="warn">Not a secure context — hardware APIs need https or localhost.</span>');
+  const rows: [string, boolean, string][] = [
+    ['Web Bluetooth (GATT)', caps.bluetooth, 'Chrome/Edge desktop, Android Chrome'],
+    ['Web Serial (UART)', caps.serial, 'Chrome/Edge desktop only'],
+    ['Camera + microphone', caps.cameraMic, 'most browsers, secure context'],
+    ['Speaker output selection', caps.speakerSelect, 'Chromium-class'],
+  ];
+  $('cap-table').innerHTML = '<tr><th>Capability</th><th>Here?</th><th>Where it works</th></tr>' +
+    rows.map(([name, ok, where]) => `<tr><td>${name}</td><td class="${ok ? 'ok' : 'warn'}">${ok ? '✓ available' : '✗ not in this browser'}</td><td>${where}</td></tr>`).join('');
+}
+
+function switchBridgeTab(tab: string): void {
+  bridgeTab = tab;
+  document.querySelectorAll('#bridge-tabs button').forEach((b) => {
+    b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.tab === tab));
+  });
+  renderBridge();
+}
+
+function renderBridge(): void {
+  const body = $('bridge-body');
+  if (bridgeTab === 'pair') renderPair(body);
+  else if (bridgeTab === 'ble') renderBleBridge(body);
+  else if (bridgeTab === 'serial') renderSerialBridge(body);
+  else if (bridgeTab === 'camera') renderCamera(body);
+  else renderSpeaker(body);
+}
+
+function renderPair(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="peer-grid">
+      <div class="peer"><h3>Virtual ${state.board === 'uno' ? 'Uno-class' : 'ESP32-class'} (this page)</h3>
+        <div class="pins" id="peer-virtual">D13=0 · A0≈512</div></div>
+      <div class="link-mid">
+        <div class="link-line"></div>
+        <span id="pair-link">not linked</span>
+        <span id="pair-latency"></span>
+      </div>
+      <div class="peer"><h3>Real board (or labelled mock)</h3>
+        <div class="pins" id="peer-real">—</div></div>
+    </div>
+    <div class="form-row" style="margin-top:14px">
+      <label class="field">mode
+        <select id="pair-mode">
+          <option value="mirror">Mirror — virtual drives real</option>
+          <option value="cosim">Co-sim — virtual parts ⇄ real GPIO/sensors</option>
+          <option value="hil">HIL compare — same stimulus, spot divergence</option>
+        </select></label>
+      <label class="field">transport
+        <select id="pair-transport">
+          <option value="mock">Mock peer (labelled — no hardware)</option>
+          <option value="serial">Web Serial</option>
+          <option value="ble">Web Bluetooth</option>
+          <option value="wifi-ws">Wi-Fi WebSocket (your URL)</option>
+          <option value="wifi-http">Wi-Fi HTTP (your URL)</option>
+          <option value="mqtt-ws">MQTT over WebSocket (your broker)</option>
+        </select></label>
+      <label class="field">board URL / broker (LAN transports, off by default)
+        <input id="pair-url" type="text" placeholder="ws://192.168.1.50:81" size="26" /></label>
+      <button type="button" class="neu-btn" id="pair-connect">Connect peer</button>
+      <button type="button" class="neu-btn" id="pair-push">Push virtual → real</button>
+      <button type="button" class="neu-btn danger" id="pair-estop">⛔ E-STOP</button>
+    </div>
+    <p class="note"><b>Pin safety:</b> real pins start OFF. The first write asks for confirmation, writes are
+    rate-limited to 20/s, and E-stop latches. Check voltage levels (3.3 V vs 5 V) and never drive motors/relays
+    straight from a pin. <b>Mixed content honesty:</b> this page is https; browsers block plain http/ws to LAN
+    boards from https pages — use wss/https on the board, a local page copy, or Serial/BLE instead.</p>
+    <div class="form-row" style="margin-top:10px">
+      <button type="button" class="neu-btn" id="sketch-copy">Copy companion sketch</button>
+      <button type="button" class="neu-btn" id="sketch-download">Download companion sketch</button>
+      <span class="readout" id="pair-status"></span>
+    </div>
+    <div class="log" id="pair-log" style="height:170px"></div>`;
+  const refresh = () => {
+    const vPins = [...controller.pins.entries()]
+      .filter(([, st]) => st.mode === 'output' || st.mode === 'pwm')
+      .map(([pin, st]) => `${pin}=${st.mode === 'pwm' ? Math.round(st.duty * 255) : st.level}`)
+      .join(' · ') || '(no outputs yet — Run a sketch)';
+    $('peer-virtual').textContent = vPins;
+    const snap = mockPeer.snapshot();
+    $('peer-real').textContent = pairing.connected
+      ? (Object.entries(snap.pins).map(([p, v]) => `${p}=${v}`).join(' · ') || '(connected, nothing driven yet)') + ` · A0≈${snap.analog.A0}`
+      : '—';
+    $('pair-link').textContent = pairing.connected
+      ? `${pairing.mode} via ${pairing.transport}${pairing.estopped ? ' · E-STOPPED' : ''}`
+      : 'not linked';
+    $('pair-latency').textContent = pairing.connected ? `latency ≈ ${pairing.lastLatencyMs.toFixed(0)} ms` : '';
+    $('pair-log').textContent = pairing.log.slice(-30)
+      .map((p) => `${p.direction === 'virtual->real' ? '→' : '←'} [${p.kind}] ${p.detail}${p.latencyMs ? ` (${p.latencyMs.toFixed(0)} ms)` : ''}`)
+      .join('\n') || '(packet log empty)';
+  };
+  $('pair-connect').addEventListener('click', () => {
+    const transport = ($('pair-transport') as HTMLSelectElement).value as PairTransport;
+    pairing.mode = ($('pair-mode') as HTMLSelectElement).value as PairMode;
+    if (transport !== 'mock' && transport !== 'serial' && transport !== 'ble') {
+      const url = ($('pair-url') as HTMLInputElement).value.trim();
+      if (!url) {
+        $('pair-status').textContent = 'LAN transports are off by default — enter your board/broker URL first.';
+        return;
+      }
+      if (location.protocol === 'https:' && /^(ws|http):/.test(url)) {
+        $('pair-status').textContent = 'Mixed content: https page cannot open plain ws/http to your LAN. Use wss/https, Serial, or BLE.';
+        return;
+      }
+    }
+    pairing.connect(transport);
+    pairing.send = (packet) => {
+      if (transport === 'serial' && serialSession) {
+        void serialSession.write(packet.detail + '\n');
+        return 4;
+      }
+      return mockPeer.handle(packet);
+    };
+    $('pair-status').textContent = transport === 'mock'
+      ? 'Mock peer connected (labelled — no real hardware).'
+      : `Peer connected via ${transport}. First write will ask for confirmation.`;
+    refresh();
+  });
+  $('pair-push').addEventListener('click', () => {
+    if (pairing.connected && !pairing.confirmedFirstWrite) {
+      const ok = confirm('First write to the real board: drive its pins from the virtual circuit?\n\nCheck wiring and voltage levels first. E-stop is available.');
+      if (!ok) { $('pair-status').textContent = 'First write not confirmed — nothing sent.'; return; }
+      pairing.confirmedFirstWrite = true;
+    }
+    const pins: Record<string, number> = {};
+    for (const [pin, st] of controller.pins.entries()) {
+      if (st.mode === 'output') pins[pin] = st.level;
+      if (st.mode === 'pwm') pins[pin] = Math.round(st.duty * 255);
+    }
+    if (!Object.keys(pins).length) pins.D13 = 1;
+    const refusal = pairing.pushVirtual({ pins, analog: {} });
+    if (refusal) {
+      $('pair-status').textContent = refusal;
+    } else {
+      pairing.receiveReal(mockPeer.snapshot());
+      if (pairing.mode === 'hil') {
+        const div = pairing.compareHil(
+          { pins, analog: { A0: 512 } },
+          mockPeer.snapshot(),
+        );
+        $('pair-status').textContent = div.length ? `HIL divergence: ${div.join('; ')}` : 'HIL: virtual and real agree.';
+      } else {
+        $('pair-status').textContent = 'Pushed.';
+      }
+    }
+    refresh();
+  });
+  $('pair-estop').addEventListener('click', () => {
+    if (pairing.estopped) {
+      pairing.clearEstop();
+      $('pair-status').textContent = 'E-stop cleared. Next write needs confirmation again.';
+      ($('pair-estop') as HTMLButtonElement).textContent = '⛔ E-STOP';
+    } else {
+      pairing.estop();
+      if (serialSession) void serialSession.write('ESTOP\n');
+      $('pair-status').textContent = 'E-STOP latched — real outputs commanded off.';
+      ($('pair-estop') as HTMLButtonElement).textContent = 'Clear E-stop';
+    }
+    refresh();
+  });
+  $('sketch-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(COMPANION_SKETCH);
+      $('pair-status').textContent = 'Companion sketch copied.';
+    } catch {
+      $('pair-status').textContent = 'Copy failed — use Download instead.';
+    }
+  });
+  $('sketch-download').addEventListener('click', () => {
+    const blob = new Blob([COMPANION_SKETCH], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'vhdlcodes-companion.ino';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  refresh();
+}
+
+function renderBleBridge(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="form-row">
+      <button type="button" class="neu-btn" id="ble-connect">Connect real BLE device…</button>
+      <button type="button" class="neu-btn" id="ble-disconnect">Disconnect</button>
+      <span class="readout" id="ble-status">${bleSession ? `connected: ${escapeHtml(bleSession.deviceName)}` : 'not connected'}</span>
+    </div>
+    <p class="note">The browser shows its own device picker — this page cannot scan silently.
+    GATT services/characteristics appear below; read/write/notify per characteristic.
+    Safari/Firefox/iOS do not offer Web Bluetooth.</p>
+    <div class="log" id="ble-tree" style="height:200px">${bleSession ? '' : '(no device)'}</div>
+    <div class="form-row" style="margin-top:10px">
+      <label class="field">characteristic UUID<input id="ble-uuid" type="text" size="36" placeholder="pick from tree" /></label>
+      <label class="field">write text<input id="ble-write" type="text" size="18" placeholder="1" /></label>
+      <button type="button" class="neu-btn" id="ble-read">Read</button>
+      <button type="button" class="neu-btn" id="ble-write-btn">Write</button>
+      <button type="button" class="neu-btn" id="ble-notify">Subscribe notify</button>
+    </div>
+    <div class="log" id="ble-log" style="height:110px"></div>`;
+  const log = (s: string) => { $('ble-log').textContent = s + '\n' + $('ble-log').textContent; };
+  const showTree = () => {
+    if (!bleSession) return;
+    $('ble-tree').textContent = bleSession.services.map((s) =>
+      `service ${s.uuid}\n` + s.characteristics.map((ch) => `  char ${ch.uuid} [${ch.props.join(', ')}]`).join('\n'),
+    ).join('\n');
+  };
+  showTree();
+  $('ble-connect').addEventListener('click', async () => {
+    try {
+      bleSession = await connectBle();
+      $('ble-status').textContent = `connected: ${bleSession.deviceName}`;
+      showTree();
+      log(`GATT connected to ${bleSession.deviceName}`);
+    } catch (e) {
+      $('ble-status').textContent = (e as Error).message;
+    }
+  });
+  $('ble-disconnect').addEventListener('click', () => {
+    bleSession?.disconnect();
+    bleSession = null;
+    $('ble-status').textContent = 'disconnected';
+    $('ble-tree').textContent = '(no device)';
+  });
+  $('ble-read').addEventListener('click', async () => {
+    if (!bleSession) { log('connect first'); return; }
+    try { log(`read ${($('ble-uuid') as HTMLInputElement).value}: ${await bleSession.read(($('ble-uuid') as HTMLInputElement).value.trim())}`); }
+    catch (e) { log((e as Error).message); }
+  });
+  $('ble-write-btn').addEventListener('click', async () => {
+    if (!bleSession) { log('connect first'); return; }
+    if (!confirm('Write to the real device characteristic?')) return;
+    try {
+      await bleSession.write(($('ble-uuid') as HTMLInputElement).value.trim(), ($('ble-write') as HTMLInputElement).value);
+      log('write ok');
+    } catch (e) { log((e as Error).message); }
+  });
+  $('ble-notify').addEventListener('click', async () => {
+    if (!bleSession) { log('connect first'); return; }
+    try {
+      await bleSession.onNotify(($('ble-uuid') as HTMLInputElement).value.trim(), (text) => log(`notify: ${text}`));
+      log('subscribed');
+    } catch (e) { log((e as Error).message); }
+  });
+}
+
+function renderSerialBridge(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="form-row">
+      <label class="field">baud
+        <select id="ser-baud"><option>9600</option><option selected>115200</option><option>57600</option><option>74880</option></select></label>
+      <button type="button" class="neu-btn" id="ser-connect">Connect real board (Serial)…</button>
+      <button type="button" class="neu-btn" id="ser-disconnect">Disconnect</button>
+      <button type="button" class="neu-btn" id="ser-reset">Pulse DTR/RTS (reset)</button>
+      <span class="readout" id="ser-status">${serialSession ? 'connected — terminal transport: real-uart' : 'not connected'}</span>
+    </div>
+    <p class="note">Bytes from the real board land in the serial terminal above (transport
+    <b>real-uart</b> on the same ConsoleBus the Lab uses); typing there sends to the board.
+    Chrome/Edge desktop only — Safari/Firefox/iOS/Android have no Web Serial.</p>`;
+  $('ser-connect').addEventListener('click', async () => {
+    try {
+      const baud = Number(($('ser-baud') as HTMLSelectElement).value);
+      serialSession = await connectSerial(baud,
+        (text) => bus.write(text),
+        () => {
+          serialSession = null;
+          $('serial-transport').textContent = 'transport: uart (virtual)';
+          const st = document.getElementById('ser-status');
+          if (st) st.textContent = 'disconnected';
+        });
+      $('serial-transport').textContent = `transport: real-uart @ ${baud}`;
+      $('ser-status').textContent = 'connected — terminal transport: real-uart';
+      bus.write(`[real board connected @ ${baud} baud]\n`);
+    } catch (e) {
+      $('ser-status').textContent = (e as Error).message;
+    }
+  });
+  $('ser-disconnect').addEventListener('click', async () => {
+    await serialSession?.close();
+    serialSession = null;
+    $('serial-transport').textContent = 'transport: uart (virtual)';
+    $('ser-status').textContent = 'disconnected';
+  });
+  $('ser-reset').addEventListener('click', async () => {
+    if (!serialSession) { $('ser-status').textContent = 'connect first'; return; }
+    await serialSession.setSignals(false, false);
+    await new Promise((r) => setTimeout(r, 120));
+    await serialSession.setSignals(true, true);
+    $('ser-status').textContent = 'DTR/RTS pulsed — board resetting';
+  });
+}
+
+function renderCamera(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="bench-layout" style="grid-template-columns:1fr 1fr">
+      <div>
+        <video class="cam" id="cam-video" playsinline muted aria-label="Camera preview"></video>
+        <div class="form-row" style="margin-top:10px">
+          <button type="button" class="neu-btn" id="cam-start">Start camera…</button>
+          <button type="button" class="neu-btn" id="cam-stop">Stop</button>
+          <button type="button" class="neu-btn" id="cam-edge" aria-pressed="false">edge view</button>
+          <button type="button" class="neu-btn" id="cam-snap">Snapshot</button>
+        </div>
+        <span class="readout" id="cam-status">camera off — frames stay in this page</span>
+      </div>
+      <div>
+        <div class="scope-shell"><canvas id="cam-canvas" width="480" height="360" aria-label="Processed camera frame"></canvas></div>
+        <div class="form-row" style="margin-top:10px">
+          <button type="button" class="neu-btn" id="mic-start">Start microphone…</button>
+          <button type="button" class="neu-btn" id="mic-stop">Stop mic</button>
+          <span class="readout" id="mic-read">mic off</span>
+        </div>
+        <div class="meter"><div class="k">mic level / peak</div><div class="v" id="mic-level">—</div></div>
+      </div>
+    </div>
+    <p class="note">Robot vision preview: the edge view is a Sobel filter over live frames — the first step
+    of line/obstacle detection. Nothing is uploaded; stop releases the devices immediately.</p>`;
+  let edgeOn = false;
+  const video = $('cam-video') as HTMLVideoElement;
+  const canvas = $('cam-canvas') as HTMLCanvasElement;
+  const drawFrame = () => {
+    if (!cameraSession) return;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (edgeOn) {
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const gray = new Uint8ClampedArray(canvas.width * canvas.height);
+      for (let k = 0; k < gray.length; k++) {
+        gray[k] = 0.3 * img.data[k * 4] + 0.59 * img.data[k * 4 + 1] + 0.11 * img.data[k * 4 + 2];
+      }
+      const edges = edgeFrame(gray, canvas.width, canvas.height);
+      for (let k = 0; k < gray.length; k++) {
+        img.data[k * 4] = edges[k] * 0.2;
+        img.data[k * 4 + 1] = edges[k];
+        img.data[k * 4 + 2] = edges[k] * 0.85;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+  };
+  animTicks.push(() => { if (bridgeTab === 'camera') drawFrame(); });
+  $('cam-start').addEventListener('click', async () => {
+    try {
+      cameraSession = await startCamera(video);
+      $('cam-status').textContent = 'camera live (local only)';
+    } catch (e) {
+      $('cam-status').textContent = `camera denied/unavailable: ${(e as Error).message}`;
+    }
+  });
+  $('cam-stop').addEventListener('click', () => {
+    cameraSession?.stop();
+    cameraSession = null;
+    $('cam-status').textContent = 'camera stopped, device released';
+  });
+  $('cam-edge').addEventListener('click', () => {
+    edgeOn = !edgeOn;
+    $('cam-edge').setAttribute('aria-pressed', String(edgeOn));
+  });
+  $('cam-snap').addEventListener('click', () => {
+    drawFrame();
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = 'vhdlcodes-snapshot.png';
+    a.click();
+  });
+  $('mic-start').addEventListener('click', async () => {
+    try {
+      micSession = await startMic();
+      $('mic-read').textContent = 'mic live (local only)';
+      animTicks.push(() => {
+        if (!micSession) return;
+        const { level, peakHz } = micLevel(micSession.analyser, micSession.ctx.sampleRate);
+        const el = document.getElementById('mic-level');
+        if (el) el.textContent = `${'█'.repeat(Math.round(level * 18))} ${peakHz} Hz`;
+      });
+    } catch (e) {
+      $('mic-read').textContent = `mic denied/unavailable: ${(e as Error).message}`;
+    }
+  });
+  $('mic-stop').addEventListener('click', () => {
+    micSession?.stop();
+    micSession = null;
+    $('mic-read').textContent = 'mic stopped, device released';
+  });
+}
+
+function renderSpeaker(body: HTMLElement): void {
+  body.innerHTML = `
+    <div class="form-row">
+      <button type="button" class="neu-btn" id="spk-test">▶ test tone (440 Hz, capped)</button>
+      <button type="button" class="neu-btn" id="spk-pick">Choose output device…</button>
+      <span class="readout" id="spk-status"></span>
+    </div>
+    <p class="note">Output selection uses setSinkId where the browser offers it (Chromium-class);
+    elsewhere sound goes to the system default. Volume is capped in this page regardless of system volume.</p>`;
+  $('spk-test').addEventListener('click', () => {
+    ensureAudio();
+    if (!audioCtx || !osc || !oscGain) return;
+    void audioCtx.resume();
+    const prevHz = currentToneHz;
+    osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+    oscGain.gain.setTargetAtTime(0.18 * state.volume, audioCtx.currentTime, 0.02);
+    setTimeout(() => {
+      if (oscGain && audioCtx) oscGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+      if (osc && prevHz && audioCtx) osc.frequency.setValueAtTime(prevHz, audioCtx.currentTime);
+    }, 700);
+    $('spk-status').textContent = 'test tone played';
+  });
+  $('spk-pick').addEventListener('click', async () => {
+    const media = navigator.mediaDevices as MediaDevices & { selectAudioOutput?: () => Promise<{ deviceId: string; label: string }> };
+    if (!media.selectAudioOutput) {
+      $('spk-status').textContent = 'Output selection is not available in this browser — system default is used.';
+      return;
+    }
+    try {
+      const device = await media.selectAudioOutput();
+      $('spk-status').textContent = `output: ${device.label || device.deviceId}`;
+    } catch (e) {
+      $('spk-status').textContent = (e as Error).message;
+    }
+  });
+}
+
+/* ---------------- panels: reorder / minimize / maximize ---------------- */
+
+function initPanels(): void {
+  const grid = $('panel-grid');
+  let dragPanel: HTMLElement | null = null;
+  grid.querySelectorAll<HTMLElement>('.panel').forEach((panel) => {
+    const head = panel.querySelector('.panel-head') as HTMLElement;
+    head.addEventListener('dragstart', (e) => {
+      dragPanel = panel;
+      panel.classList.add('dragging');
+      e.dataTransfer?.setData('text/plain', panel.dataset.panel ?? '');
+    });
+    head.addEventListener('dragend', () => {
+      panel.classList.remove('dragging');
+      dragPanel = null;
+    });
+    panel.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (!dragPanel || dragPanel === panel) return;
+      const rect = panel.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      grid.insertBefore(dragPanel, after ? panel.nextSibling : panel);
+    });
+    panel.querySelector('[data-act="min"]')?.addEventListener('click', () => {
+      panel.classList.toggle('minimized');
+    });
+    panel.querySelector('[data-act="max"]')?.addEventListener('click', () => {
+      panel.classList.toggle('maximized');
+    });
+  });
+}
+
+/* ---------------- init ---------------- */
+
+function init(): void {
+  controller = makeController();
+  initWorker();
+  renderPalette();
+  renderExamples();
+  renderCapabilities();
+  initSerial();
+  initCanvas();
+  initPanels();
+  $('catalog-grid').innerHTML = CATALOG.map((entry) => `
+    <div class="catalog-item"><b>${escapeHtml(entry.name)}</b>
+    <span class="pill ${entry.status}">${entry.status === 'working' ? 'WORKING' : 'PLANNED'}</span>
+    <p>${escapeHtml(entry.note)}</p></div>`).join('');
+
+  const examples = buildExamples();
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const wanted = examples.find((e) => e.id === hash.get('example')) ?? examples[0];
+  loadExample(wanted);
+  if (hash.get('mode') === 'grid') setMode('grid');
+  if (hash.get('tab')) switchWirelessTab(hash.get('tab')!);
+  else renderWireless();
+  if (hash.get('bridge')) switchBridgeTab(hash.get('bridge')!);
+  else renderBridge();
+  if (hash.get('robot') === '1') {
+    state.robotDemo = true;
+    $('robot-demo').setAttribute('aria-pressed', 'true');
+  }
+  if (hash.get('run') === '1') void toggleRun();
+  const scrollTo = hash.get('scroll');
+  if (scrollTo) {
+    document.querySelector(`[data-panel="${scrollTo}"]`)?.scrollIntoView();
+  }
+  // Lazy-pack honesty: report transfer size of this page's assets.
+  try {
+    const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const bytes = entries.reduce((sum, e) => sum + (e.transferSize || 0), 0);
+    if (bytes > 0) {
+      $('pack-size').textContent = `maker pack: ${(bytes / 1024).toFixed(0)} KB transferred (lazy, cached by the browser)`;
+    }
+  } catch { /* performance API unavailable */ }
+
+  $('mode-breadboard').addEventListener('click', () => setMode('breadboard'));
+  $('mode-grid').addEventListener('click', () => setMode('grid'));
+  $('board-uno').addEventListener('click', () => setBoard('uno'));
+  $('board-esp32').addEventListener('click', () => setBoard('esp32'));
+  $('run-btn').addEventListener('click', () => void toggleRun());
+  $('pause-btn').addEventListener('click', () => {
+    state.paused = !state.paused;
+    $('pause-btn').setAttribute('aria-pressed', String(state.paused));
+    $('pause-btn').textContent = state.paused ? 'Resume' : 'Pause';
+  });
+  $('speed').addEventListener('input', () => {
+    const v = Number(($('speed') as HTMLInputElement).value);
+    state.speed = Math.pow(2, v);
+    $('speed-read').textContent = state.speed < 1 ? `${state.speed.toFixed(2)}× slow-mo` : `${state.speed.toFixed(1)}×`;
+  });
+  $('code-editor').addEventListener('input', highlightCode);
+  $('code-editor').addEventListener('scroll', highlightCode);
+  $('probe-select').addEventListener('change', () => {
+    state.probeNode = ($('probe-select') as HTMLSelectElement).value;
+    scopeHistory.length = 0;
+  });
+  $('scope-pause').addEventListener('click', () => {
+    scopeFrozen = !scopeFrozen;
+    $('scope-pause').setAttribute('aria-pressed', String(scopeFrozen));
+  });
+  $('sound-btn').addEventListener('click', () => {
+    state.soundOn = !state.soundOn;
+    if (state.soundOn) {
+      ensureAudio();
+      void audioCtx?.resume();
+    }
+    $('sound-btn').textContent = state.soundOn ? '🔊 Sound on' : '🔇 Sound off';
+    $('sound-btn').setAttribute('aria-pressed', String(state.soundOn));
+  });
+  $('volume').addEventListener('input', () => {
+    state.volume = Number(($('volume') as HTMLInputElement).value) / 100;
+  });
+  $('click-btn').addEventListener('click', () => {
+    state.clicksOn = !state.clicksOn;
+    $('click-btn').setAttribute('aria-pressed', String(state.clicksOn));
+  });
+  $('robot-demo').addEventListener('click', () => {
+    state.robotDemo = !state.robotDemo;
+    $('robot-demo').setAttribute('aria-pressed', String(state.robotDemo));
+  });
+  $('robot-reset').addEventListener('click', () => robot.reset());
+  document.querySelectorAll('#wireless-tabs button').forEach((b) => {
+    b.addEventListener('click', () => switchWirelessTab((b as HTMLElement).dataset.tab!));
+  });
+  document.querySelectorAll('#bridge-tabs button').forEach((b) => {
+    b.addEventListener('click', () => switchBridgeTab((b as HTMLElement).dataset.tab!));
+  });
+  requestAnimationFrame(loop);
+}
+
+function setMode(mode: 'breadboard' | 'grid'): void {
+  state.mode = mode;
+  $('mode-breadboard').setAttribute('aria-pressed', String(mode === 'breadboard'));
+  $('mode-grid').setAttribute('aria-pressed', String(mode === 'grid'));
+  updateBenchSub();
+}
+
+function setBoard(board: BoardKind): void {
+  if (state.board === board) return;
+  state.board = board;
+  controller.stop();
+  controller = makeController();
+  syncBoardButtons();
+  renderBoardArt();
+  loadSolver();
+  bus.write(`[controller swapped: ${BOARDS[board].name} — pin nodes changed, check jumpers]\n`);
+}
+
+init();

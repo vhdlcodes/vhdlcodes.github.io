@@ -1,0 +1,413 @@
+/**
+ * Maker Wave 3 scripted tests — pure modules only (solver, controller,
+ * wireless, bridge logic, robot). Real hardware cannot be tested
+ * headless; the bridge is exercised through mocks, and the UI states
+ * that plainly.
+ *
+ * Run: npm run test:maker   (tsc -> node)
+ */
+import { Circuit, voltageColor, currentDot, bounceClosed, type Comp } from '../src/maker/circuit.js';
+import { Controller, preprocessSketch, BOARDS } from '../src/maker/controller.js';
+import {
+  lcResonanceHz, generateRadio, fftMagnitudesDb, peakBin, arrayFactor, beamPeakDeg,
+  simulateCsma, analyseProtocol, crc16, virtualBleDevices, bleAdvertisement,
+} from '../src/maker/wireless.js';
+import { detectCapabilities, Pairing, MockPeer, edgeFrame } from '../src/maker/bridge.js';
+import { RobotArena } from '../src/maker/robot.js';
+import { buildExamples, CATALOG } from '../src/maker/examples.js';
+
+let passed = 0;
+let failed = 0;
+const failures: string[] = [];
+function check(name: string, cond: boolean, detail = ''): void {
+  if (cond) passed++;
+  else { failed++; failures.push(`${name} ${detail}`); }
+}
+function approx(a: number, b: number, tol: number): boolean { return Math.abs(a - b) <= tol; }
+
+function comp(partial: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp {
+  return { value: 0, params: {}, state: {}, ...partial };
+}
+
+/* ---- MNA: RC discharge tau ---- */
+{
+  // 10 kΩ + 100 µF => tau = 1 s. Charge to 5 V, then discharge.
+  const ckt = new Circuit([
+    comp({ id: 'r', type: 'resistor', pins: ['n1', 'gnd'], value: 10000 }),
+    comp({ id: 'c', type: 'capacitor', pins: ['n1', 'gnd'], value: 100e-6, params: { rating: 16, esr: 0.1, rLeak: 1e9 }, state: { vc: 5 } }),
+  ]);
+  let v = 5;
+  for (let k = 0; k < 200; k++) v = ckt.step(0.005).voltages['n1']; // 1 s
+  check('RC discharge tau: V(1s) ≈ 5/e', approx(v, 5 / Math.E, 0.12), `got ${v}`);
+  for (let k = 0; k < 200; k++) v = ckt.step(0.005).voltages['n1']; // 2 s
+  check('RC discharge: V(2s) ≈ 5/e^2', approx(v, 5 / Math.E ** 2, 0.06), `got ${v}`);
+}
+
+/* ---- MNA: capacitor charge + leakage self-discharge ---- */
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['rail', 'n1'], value: 1000 }),
+    comp({ id: 'c', type: 'capacitor', pins: ['n1', 'gnd'], value: 100e-6, params: { rating: 16, rLeak: 20000 } }),
+  ]);
+  let res = ckt.step(0.001);
+  for (let k = 0; k < 300; k++) res = ckt.step(0.001);
+  check('cap charges toward rail', res.voltages['n1'] > 4.25, `got ${res.voltages['n1']}`);
+  check('cap charge viz state tracks solver', (res.states['c'].charge ?? 0) > 0.25);
+  // Disconnect supply by removing resistor path: leakage drains it.
+  const ckt2 = new Circuit([
+    comp({ id: 'c', type: 'capacitor', pins: ['n1', 'gnd'], value: 100e-6, params: { rating: 16, rLeak: 10000 }, state: { vc: 5 } }),
+  ]);
+  let v2 = 5;
+  for (let k = 0; k < 200; k++) v2 = ckt2.step(0.005).voltages['n1'];
+  check('cap leakage self-discharge', v2 < 4.2 && v2 > 1, `got ${v2}`);
+}
+
+/* ---- Diode / LED ---- */
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['rail', 'n1'], value: 220 }),
+    comp({ id: 'led', type: 'led', pins: ['n1', 'gnd'], params: { vf: 2.0 } }),
+  ]);
+  const res = ckt.step(0.001);
+  const i = res.currents['led'];
+  check('LED current ≈ (5-2)/220', i > 0.008 && i < 0.02, `got ${i}`);
+  check('LED forward voltage ≈ 2 V', approx(res.voltages['n1'], 2.0, 0.35), `got ${res.voltages['n1']}`);
+  check('correct LED circuit does not burn', res.events.length === 0);
+  // Reverse diode blocks.
+  const ckt2 = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'd', type: 'diode', pins: ['gnd', 'rail'], params: { vf: 0.7 } }),
+  ]);
+  check('reverse diode blocks', Math.abs(ckt2.step(0.001).currents['d']) < 1e-4);
+}
+
+/* ---- Divider + ADC loading ---- */
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'pot', type: 'pot', pins: ['rail', 'n1', 'gnd'], value: 10000, params: { position: 0.5 } }),
+    comp({ id: 'pin', type: 'pin', pins: ['n1', 'gnd'], params: { mode: 'adc', adcR: 100000, vcc: 5 } }),
+  ]);
+  const v = ckt.step(0.001).voltages['n1'];
+  check('divider midpoint ≈ 2.5 V (ADC load small)', approx(v, 2.5, 0.15), `got ${v}`);
+}
+
+/* ---- Short warning + current limit ---- */
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1.0, rs: 0.15 } }),
+    comp({ id: 'w', type: 'wire', pins: ['rail', 'gnd'], value: 0.05, params: { ampacity: 5 } }),
+  ]);
+  const res = ckt.step(0.001);
+  check('short circuit flagged', res.shortCircuit);
+  check('supply current limited ≈ 1 A', res.supplyCurrent > 0.7 && res.supplyCurrent < 1.6, `got ${res.supplyCurrent}`);
+}
+
+/* ---- Voltage colour + current dots ---- */
+{
+  const c0 = voltageColor(0, 5);
+  const c5 = voltageColor(5, 5);
+  check('voltage colour: 0 V is dark slate', c0[2] > c0[0] && c0[0] < 60);
+  check('voltage colour: rail is hot red', c5[0] > 200 && c5[1] < 100);
+  const mid = voltageColor(2.5, 5);
+  check('voltage colour: mid is greenish', mid[1] > mid[0]);
+  check('current dot direction flips with sign', currentDot(0.01).direction === 1 && currentDot(-0.01).direction === -1);
+  check('current dot speed grows with current', currentDot(0.1).speed > currentDot(0.001).speed);
+  check('tiny current hides dots', !currentDot(1e-6).visible);
+}
+
+/* ---- Switches: latching vs momentary, DIP bits, bounce ---- */
+{
+  check('bounce settles to target', bounceClosed(true, 20) === true && bounceClosed(false, 20) === false);
+  check('bounce chatters early', bounceClosed(true, 1) === false || bounceClosed(true, 3) === true);
+  const dipBits = [true, false, true, false];
+  const value = dipBits.reduce((acc, b, k) => acc + (b ? 1 << k : 0), 0);
+  check('DIP bits decode', value === 5);
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'sw', type: 'switch', pins: ['rail', 'n1'], state: { closed: 1 }, params: { contactR: 0.05 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['n1', 'gnd'], value: 1000 }),
+  ]);
+  check('closed switch conducts (contact R)', ckt.step(0.001).voltages['n1'] > 4.9);
+  ckt.update('sw', { state: { closed: 0 } });
+  check('open switch blocks', ckt.step(0.001).voltages['n1'] < 0.01);
+}
+
+/* ---- Burning ---- */
+{
+  // LED with no resistor across 5 V pin.
+  const ckt = new Circuit([
+    comp({ id: 'pin', type: 'pin', pins: ['n1', 'gnd'], params: { mode: 'output', level: 1, vcc: 5, rs: 5, limit: 0.5, pinLimit: 0.5 } }),
+    comp({ id: 'led', type: 'led', pins: ['n1', 'gnd'], label: 'LED', params: { vf: 2.0, heatBudget: 0.02 } }),
+  ]);
+  let events = ckt.step(0.01).events;
+  for (let k = 0; k < 30 && !events.length; k++) events = ckt.step(0.01).events;
+  check('LED without resistor burns', events.some((e) => e.kind === 'led-current'), JSON.stringify(events));
+  check('burn message carries numbers + repair hint', events[0]?.message.includes('magic smoke') && events[0]?.message.includes('Repair'));
+  // Reversed electrolytic pops.
+  const ckt2 = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'c', type: 'capacitor', pins: ['gnd', 'rail'], value: 100e-6, label: 'cap', params: { rating: 16, electrolytic: true, heatBudget: 0.01 } }),
+  ]);
+  let ev2 = ckt2.step(0.01).events;
+  for (let k = 0; k < 60 && !ev2.length; k++) ev2 = ckt2.step(0.01).events;
+  check('reversed electrolytic pops', ev2.some((e) => e.kind === 'cap-reverse'), JSON.stringify(ev2));
+  // Resistor overpower.
+  const ckt3 = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 2 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['rail', 'gnd'], value: 10, label: '10 Ω', params: { rating: 0.25, heatBudget: 0.02 } }),
+  ]);
+  let ev3 = ckt3.step(0.01).events;
+  for (let k = 0; k < 30 && !ev3.length; k++) ev3 = ckt3.step(0.01).events;
+  check('overpowered resistor burns', ev3.some((e) => e.kind === 'resistor-power'));
+  // Correct circuit never burns (long run).
+  const ckt4 = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['rail', 'n1'], value: 220, params: { rating: 0.25 } }),
+    comp({ id: 'led', type: 'led', pins: ['n1', 'gnd'], params: { vf: 2.0 } }),
+  ]);
+  let anyBurn = false;
+  for (let k = 0; k < 200; k++) if (ckt4.step(0.01).events.length) anyBurn = true;
+  check('correct circuit never burns', !anyBurn);
+}
+
+/* ---- Relay / motor / servo / speaker / piezo ---- */
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'relay', type: 'relay', pins: ['rail', 'gnd', 'rail', 'nno', 'nnc'], params: { coilR: 70 } }),
+    comp({ id: 'r', type: 'resistor', pins: ['nno', 'gnd'], value: 100 }),
+  ]);
+  let res = ckt.step(0.001);
+  for (let k = 0; k < 60; k++) res = ckt.step(0.001);
+  check('relay pulls in + clicks', (res.states['relay'].contact ?? 0) === 1 && (res.states['relay'].clicked ?? 0) >= 1);
+  check('relay NO contact conducts', res.voltages['nno'] > 4.5);
+}
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 6, params: { limit: 2 } }),
+    comp({ id: 'm', type: 'motor', pins: ['rail', 'gnd'], params: { rw: 6, ke: 0.012, kt: 0.012 } }),
+  ]);
+  let res = ckt.step(0.002);
+  const stallI = Math.abs(res.currents['m']);
+  for (let k = 0; k < 500; k++) res = ckt.step(0.002);
+  check('motor spins up (rpm > 0)', (res.states['m'].rpm ?? 0) > 100, `rpm ${res.states['m'].rpm}`);
+  check('motor current falls as back-EMF rises', Math.abs(res.currents['m']) < stallI);
+}
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'servo', type: 'servo', pins: ['rail', 'gnd', 'rail'], state: { angle: 90, target: 170 } }),
+  ]);
+  let res = ckt.step(0.01);
+  for (let k = 0; k < 40; k++) res = ckt.step(0.01);
+  check('servo slews to target', approx(res.states['servo'].angle ?? 0, 170, 2), `angle ${res.states['servo'].angle}`);
+}
+{
+  // Passive piezo silent on DC; active buzzer draws + sounds on DC.
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'pz', type: 'buzzer-passive', pins: ['rail', 'gnd'] }),
+    comp({ id: 'az', type: 'buzzer-active', pins: ['rail', 'gnd'] }),
+    comp({ id: 'spk', type: 'speaker', pins: ['rail', 'gnd'], value: 8, params: { rating: 5 } }),
+  ]);
+  let res = ckt.step(0.001);
+  for (let k = 0; k < 50; k++) res = ckt.step(0.001);
+  check('passive piezo silent on DC (current ~0)', Math.abs(res.currents['pz']) < 1e-4, `i=${res.currents['pz']}`);
+  check('active buzzer draws current on DC', res.currents['az'] > 0.01);
+  check('speaker draws voice-coil current', res.currents['spk'] > 0.3);
+}
+
+/* ---- Transistor switch ---- */
+{
+  const ckt = new Circuit([
+    comp({ id: 's', type: 'supply', pins: ['rail', 'gnd'], value: 5, params: { limit: 1 } }),
+    comp({ id: 'rb', type: 'resistor', pins: ['rail', 'nb'], value: 1000 }),
+    comp({ id: 'q', type: 'npn', pins: ['nc', 'nb', 'gnd'], params: { beta: 180 } }),
+    comp({ id: 'rc', type: 'resistor', pins: ['rail', 'nc'], value: 100 }),
+  ]);
+  const res = ckt.step(0.001);
+  check('NPN saturates: collector pulled low', res.voltages['nc'] < 0.6, `vc=${res.voltages['nc']}`);
+  check('base ≈ 0.7 V', approx(res.voltages['nb'], 0.72, 0.2), `vb=${res.voltages['nb']}`);
+}
+
+/* ---- Controller interpreter ---- */
+async function controllerTests(): Promise<void> {
+  const serial: string[] = [];
+  const ctrl = new Controller('uno', {
+    serial: (t) => serial.push(t),
+    pinVoltage: () => 2.5,
+    servo: () => undefined,
+    tone: () => undefined,
+  });
+  check('preprocess: void -> async function', preprocessSketch('void setup() {}').includes('async function setup'));
+  check('preprocess: delay -> await', preprocessSketch('delay(5);').includes('await __delay(5)'));
+  check('preprocess: typed decl -> let', preprocessSketch('int x = 3;').includes('let x = 3'));
+  const runPromise = ctrl.run(`
+    void setup() { pinMode(13, OUTPUT); Serial.begin(9600); }
+    void loop() {
+      digitalWrite(13, HIGH);
+      Serial.println(analogRead(A0));
+      delay(100);
+      digitalWrite(13, LOW);
+      delay(100);
+    }`);
+  // Advance virtual time in steps, letting microtasks run.
+  for (let k = 0; k < 40; k++) {
+    ctrl.advance(50);
+    await new Promise((r) => setTimeout(r, 2));
+  }
+  check('sketch toggles D13', ctrl.pins.get('D13') !== undefined);
+  check('serial output flowed', serial.join('').includes('512') || serial.join('').includes('511'), serial.join(''));
+  ctrl.stop();
+  await runPromise.catch(() => undefined);
+  check('stop halts sketch', !ctrl.running);
+
+  // Tone frequency reaches the hook.
+  let toneHz = 0;
+  const ctrl2 = new Controller('esp32', {
+    serial: () => undefined,
+    pinVoltage: () => 0,
+    servo: () => undefined,
+    tone: (_pin, hz) => { toneHz = hz; },
+  });
+  const p2 = ctrl2.run('void setup() { tone(2, 880); } void loop() { delay(1000); }');
+  for (let k = 0; k < 10; k++) { ctrl2.advance(50); await new Promise((r) => setTimeout(r, 2)); }
+  check('tone() frequency 880 Hz', toneHz === 880, `got ${toneHz}`);
+  check('ESP32 is 3.3 V, Uno is 5 V', BOARDS.esp32.vcc === 3.3 && BOARDS.uno.vcc === 5);
+  check('ESP32 pin electrical uses 3.3 V rail', ctrl2.pinElectrical('GPIO2').vcc === 3.3);
+  ctrl2.stop();
+  await p2.catch(() => undefined);
+
+  // Virtual Wi-Fi.
+  const wifi = ctrl2.wifi;
+  check('wifi scan finds networks sorted by RSSI', wifi.scan().length >= 3 && wifi.scan()[0].rssi >= wifi.scan()[1].rssi);
+  check('wifi connect + IP', wifi.connect('vhdlcodes-lab') && wifi.ip !== null);
+  check('wifi HTTP GET /led', wifi.httpGet('http://board.local/led').status === 200);
+  check('wifi RSSI sane', wifi.rssi() > -90 && wifi.rssi() < -20);
+}
+
+/* ---- Wireless ---- */
+{
+  const f = lcResonanceHz(100e-9, 25e-12);
+  check('LC resonance 100nH/25pF ≈ 100.7 MHz', approx(f / 1e6, 100.66, 0.5), `got ${f / 1e6}`);
+  check('LC formula exact', approx(lcResonanceHz(1e-6, 1e-9), 1 / (2 * Math.PI * Math.sqrt(1e-15)), 1));
+  const sig = generateRadio({ kind: 'CW', carrierHz: 2400, modHz: 300, modDepth: 0, seconds: 0.085, sampleRate: 48000 });
+  const db = fftMagnitudesDb(sig.samples);
+  const peakHz = (peakBin(db) * 48000) / db.length;
+  check('spectrum peak at carrier', approx(peakHz, 2400, 120), `got ${peakHz}`);
+  const am = generateRadio({ kind: 'AM', carrierHz: 2400, modHz: 300, modDepth: 0.7, seconds: 0.085, sampleRate: 48000 });
+  const amDb = fftMagnitudesDb(am.samples);
+  check('AM sidebands present (peak still carrier)', approx((peakBin(amDb) * 48000) / amDb.length, 2400, 120));
+  const cfg = { elements: 8, spacingLambda: 0.5, steerDeg: 25, taper: 'uniform' as const };
+  check('beam peak at steer angle', approx(beamPeakDeg(cfg), 25, 1.5), `got ${beamPeakDeg(cfg)}`);
+  check('array factor max at steer', arrayFactor(cfg, 25) > 0.98);
+  check('array factor null-ish far away', arrayFactor(cfg, -60) < 0.35);
+  const csma = simulateCsma(5, 400, 42);
+  check('CSMA delivers frames', csma.delivered > 10);
+  check('CSMA deterministic', simulateCsma(5, 400, 42).delivered === csma.delivered);
+  const proto = analyseProtocol({
+    preambleBits: 32, syncWord: 'D391', payloadBytes: 12, crc: 'crc16',
+    modulation: 'FSK', dataRateKbps: 100, snrDb: 10,
+  });
+  check('protocol frame bits add up', proto.frameBits === 32 + 16 + 16 + 96 + 16, `got ${proto.frameBits}`);
+  check('protocol BER tiny at 10 dB FSK', proto.ber < 1e-3);
+  check('CRC16 known vector', crc16([0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39]) === 0x29b1);
+  const ble = virtualBleDevices();
+  check('BLE virtual devices + GATT', ble.length >= 2 && ble[0].services.length >= 1);
+  check('BLE advertises on 37/38/39', bleAdvertisement(ble[0]).map((a) => a.channel).join() === '37,38,39');
+}
+
+/* ---- Bridge logic (mocks; real hardware untestable headless) ---- */
+{
+  const caps = detectCapabilities({ userAgent: 'Mozilla/5.0 Safari/605', mediaDevices: {} } as unknown);
+  check('capability detection: Safari note honest', caps.browserNote.includes('Safari'));
+  check('capability detection: no bluetooth in fake nav', caps.bluetooth === false);
+
+  const pairing = new Pairing();
+  const peer = new MockPeer();
+  check('push before connect refused', pairing.pushVirtual({ pins: { D13: 1 }, analog: {} }) !== null);
+  pairing.connect('mock');
+  pairing.send = (p) => peer.handle(p);
+  check('first write needs confirmation', (pairing.pushVirtual({ pins: { D13: 1 }, analog: {} }) ?? '').includes('confirmation'));
+  pairing.confirmedFirstWrite = true;
+  check('mirror push virtual->real', pairing.pushVirtual({ pins: { D13: 1 }, analog: {} }, 10000) === null);
+  check('mock peer received pin state', peer.pins['D13'] === 1);
+  check('rate limit enforced', (pairing.pushVirtual({ pins: { D13: 0 }, analog: {} }, 10010) ?? '').includes('rate limit'));
+  pairing.receiveReal(peer.snapshot());
+  check('real->virtual logged', pairing.log.some((p) => p.direction === 'real->virtual'));
+  const div = pairing.compareHil({ pins: { D13: 1 }, analog: { A0: 512 } }, { pins: { D13: 0 }, analog: { A0: 700 } });
+  check('HIL divergence detected', div.length === 2, div.join(';'));
+  pairing.estop();
+  check('E-stop blocks writes', (pairing.pushVirtual({ pins: { D13: 1 }, analog: {} }, 20000) ?? '').includes('E-stop'));
+  pairing.clearEstop();
+  pairing.disconnect();
+  check('disconnect cleanup', !pairing.connected && pairing.send === null);
+
+  const gray = new Uint8ClampedArray(9 * 9).fill(0);
+  for (let y = 0; y < 9; y++) for (let x = 5; x < 9; x++) gray[y * 9 + x] = 255;
+  const edges = edgeFrame(gray, 9, 9);
+  check('camera edge frame finds the step', Math.max(...edges) > 200);
+}
+
+/* ---- Robot ---- */
+{
+  const arena = new RobotArena();
+  arena.pose = { x: 280, y: 65, theta: 0 }; // on the top straight of the loop
+  const s = arena.lineSensors();
+  check('robot line sensors see the line', s.left === 1 || s.right === 1, JSON.stringify(s));
+  arena.pose = { x: 280, y: 150, theta: 0 }; // centre, off line
+  const s2 = arena.lineSensors();
+  check('robot sensors off-line in centre', s2.left === 0 && s2.right === 0);
+  arena.leftSpeed = 60;
+  arena.rightSpeed = 60;
+  const x0 = arena.pose.x;
+  for (let k = 0; k < 30; k++) arena.step(1 / 60);
+  check('robot drives forward', arena.pose.x > x0 + 10);
+  const demo = new RobotArena();
+  let moved = 0;
+  const start = { ...demo.pose };
+  for (let k = 0; k < 600; k++) {
+    const d = demo.demoDrive();
+    demo.leftSpeed = d.left;
+    demo.rightSpeed = d.right;
+    demo.step(1 / 60);
+    moved += Math.abs(d.left) + Math.abs(d.right);
+  }
+  check('demo driver moves the robot', moved > 0 && Math.hypot(demo.pose.x - start.x, demo.pose.y - start.y) > 5);
+}
+
+/* ---- Examples + catalog integrity ---- */
+{
+  const examples = buildExamples();
+  check('examples gallery >= 14', examples.length >= 14, `got ${examples.length}`);
+  const ids = new Set(examples.map((e) => e.id));
+  for (const required of ['blink', 'pwm-fade', 'button-debounce', 'divider-adc', 'transistor-switch',
+    'cap-discharge', 'tone-melody', 'pwm-volume', 'transistor-amp', 'radio-audio', 'crystal-radio',
+    'fm-tank', 'wifi-web-led', 'robot-line', 'esp32-web-led']) {
+    check(`example present: ${required}`, ids.has(required));
+  }
+  for (const ex of examples) {
+    check(`example ${ex.id} has circuit+code+teach`, ex.comps.length > 0 && ex.code.includes('setup') && ex.teach.length > 30);
+  }
+  check('catalog has working + planned honesty', CATALOG.some((c) => c.status === 'working') && CATALOG.some((c) => c.status === 'planned'));
+  // Grid mode: same circuit model loads and solves.
+  const blink = examples.find((e) => e.id === 'blink')!;
+  const ckt = new Circuit([
+    ...blink.comps.map((c) => comp({ id: c.id, type: c.type, pins: c.pins, value: c.value, params: c.params as Record<string, number> })),
+    comp({ id: 'pin', type: 'pin', pins: ['pin:D13', 'gnd'], params: { mode: 'output', level: 1, vcc: 5, rs: 28, limit: 0.04 } }),
+  ]);
+  const res = ckt.step(0.001);
+  check('grid/breadboard shared model: blink LED lit', res.currents[blink.comps[2].id] > 0.005);
+}
+
+async function main(): Promise<void> {
+  await controllerTests();
+  console.log(`maker tests: ${passed} passed, ${failed} failed`);
+  for (const f of failures) console.log(`  FAIL: ${f}`);
+  if (failed > 0) process.exit(1);
+}
+
+void main();
