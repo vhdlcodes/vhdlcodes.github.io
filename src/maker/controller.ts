@@ -368,11 +368,14 @@ export class Controller {
       tone: (pin: number | string, hz: number, _dur?: number) => {
         const st = self.pinState(pin);
         st.toneHz = hz;
+        st.mode = 'pwm';
+        st.duty = 0.5; // square wave average into the solver
         hooks.tone(self.normalizePin(pin), hz);
       },
       noTone: (pin: number | string) => {
         const st = self.pinState(pin);
         st.toneHz = 0;
+        st.duty = 0;
         hooks.tone(self.normalizePin(pin), 0);
       },
       millis: () => Math.floor(self.nowMs),

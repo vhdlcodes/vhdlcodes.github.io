@@ -1399,7 +1399,7 @@ function refreshProbeOptions(): void {
     opt.textContent = node;
     sel.append(opt);
   }
-  sel.value = nodes.has(prev) ? prev : 'n1';
+  sel.value = nodes.has(prev) ? prev : (nodes.has('n1') ? 'n1' : [...nodes].sort()[0]);
   state.probeNode = sel.value;
 }
 
@@ -1916,7 +1916,7 @@ function renderBeam(body: HTMLElement): void {
     }
     ctx.fillStyle = 'rgba(251,191,36,.9)';
     ctx.font = '11px ui-monospace, monospace';
-    ctx.fillText(`${cfg.elements} elements · phase-steered`, cx - 90, cy + 28 > canvas.height - 4 ? canvas.height - 6 : cy + 28);
+    ctx.fillText(`${cfg.elements} elements · phase-steered`, 14, canvas.height - 10);
   };
   ['beam-n', 'beam-d', 'beam-a', 'beam-taper'].forEach((id) => $(id).addEventListener('input', update));
   update();

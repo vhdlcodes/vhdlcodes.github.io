@@ -110,7 +110,7 @@ export class Pairing {
     const packet: PairPacket = { at: Date.now(), direction, kind, detail, latencyMs };
     this.log.push(packet);
     if (this.log.length > 200) this.log.shift();
-    this.lastLatencyMs = latencyMs;
+    if (latencyMs > 0) this.lastLatencyMs = latencyMs;
     return packet;
   }
 
