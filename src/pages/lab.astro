@@ -24,14 +24,14 @@ const boardOptions = Object.values(BOARDS);
       <h1>Write HDL. Run the board. <span class="grad">Probe everything.</span></h1>
       <p class="lede">
         Emulated DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards in your browser.
-        Verilog/SystemVerilog <b>compiles and simulates for real</b> here; VHDL runs as
-        clearly-labelled translated examples (in-browser VHDL is in preview — edited VHDL is not faked).
+        VHDL, Verilog and SystemVerilog <b>compile and simulate for real</b>, right here.
+        Change any line, write your own design, press Build and see what happens.
       </p>
       <details class="page-intro" open>
         <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
         <div class="intro-grid">
           <div><h3>Looking at</h3><p>A virtual FPGA board plus its instruments: editor, terminal, monitor and waveform viewer. The design you build runs on the emulated board, live.</p></div>
-          <div><h3>Play with</h3><p>Pick an example, press <b>Build</b>, then flip switches and click ports on the board. Edit the code and Build again — nothing can break.</p></div>
+          <div><h3>Play with</h3><p>Pick an example or press <b>New</b> for your own design. Edit the code, press <b>Build</b>, then flip switches and click ports on the board. Your work is saved in this browser as you type.</p></div>
           <div><h3>Notice</h3><p>Board LEDs, the terminal and the waveform all react to the same simulation. Every control has a ⓘ explaining it in plain words.</p></div>
         </div>
       </details>
@@ -149,10 +149,9 @@ const boardOptions = Object.values(BOARDS);
         <select class="lab-select" id="example-select" data-info="Chooses the example design loaded into the editor. Same list as the Examples menu above — picking here loads it on the bench." aria-label="Select example"></select>
       </label>
       <label class="ctl"><span>Engine</span>
-        <select class="lab-select" id="engine-select" data-info="Real simulation compiles your Verilog/SystemVerilog and simulates it for real in the browser. Demo is a labelled JavaScript preview. VHDL runs only as curated translated examples for now." aria-label="Select engine">
-          <option value="real">Real simulation · Verilog/SystemVerilog</option>
+        <select class="lab-select" id="engine-select" data-info="Real simulation compiles your VHDL, Verilog or SystemVerilog and simulates it for real in the browser. Demo is a labelled JavaScript preview." aria-label="Select engine">
+          <option value="real">Real simulation</option>
           <option value="demo">Demo (JS preview)</option>
-          <option value="vhdl" disabled>VHDL · translated examples only (preview)</option>
         </select>
       </label>
       <div class="ctl-btns">
@@ -178,7 +177,21 @@ const boardOptions = Object.values(BOARDS);
 
       <section class="panel panel-editor" data-panel-id="editor" data-span="5" aria-label="Source editor">
         <div class="panel-head"><span><b>02</b> · Source</span><span id="editor-file">clock_divider.vhd</span></div>
-        <div class="tabs" id="editor-tabs"></div>
+        <div class="editor-tools" role="toolbar" aria-label="Design files">
+          <details class="editor-new" id="editor-new">
+            <summary data-info="Starts your own design from a small working example. It is saved in this browser and listed under My designs.">New</summary>
+            <div class="editor-new-list" id="editor-new-list"></div>
+          </details>
+          <button class="tool-btn" id="btn-open" type="button" data-info="Opens VHDL or Verilog files from your computer. They stay in this browser; nothing is uploaded.">Open files</button>
+          <button class="tool-btn" id="btn-save" type="button" data-info="Downloads the file you are looking at.">Download</button>
+          <button class="tool-btn" id="btn-share" type="button" data-info="Copies a link that contains your code. The code is in the link itself and is not sent to a server.">Share link</button>
+          <button class="tool-btn" id="btn-restore" type="button" hidden data-info="Throws away your changes to this example and loads the original again.">Restore original</button>
+          <button class="tool-btn" id="btn-delete" type="button" hidden data-info="Deletes this design from this browser.">Delete design</button>
+          <label class="tool-top" id="top-wrap" hidden>Top <select id="top-select" data-info="Chooses which module is put on the board. Automatic picks the one that nothing else uses."></select></label>
+          <span class="tool-state" id="save-state" role="status"></span>
+          <input type="file" id="file-input" aria-label="Open design files" accept=".vhd,.vhdl,.v,.sv,.vh,.svh" multiple hidden />
+        </div>
+        <div class="tabs" id="editor-tabs" role="tablist" aria-label="Files in this design"></div>
         <div class="editor-wrap">
           <div class="editor-gutter" aria-hidden="true"><div id="editor-gutter-inner"></div></div>
           <div class="editor-main">
@@ -187,6 +200,7 @@ const boardOptions = Object.values(BOARDS);
             <textarea class="editor" id="editor" spellcheck="false" aria-label="HDL source editor" wrap="off"></textarea>
           </div>
         </div>
+        <button class="live-check" id="live-check" type="button" hidden></button>
         <div class="console" id="console" aria-live="polite">
           <div>Press <b>Build</b> to compile this design in your browser, then <b>Run</b>.</div>
           <div class="dim">First build downloads the engine pack (~1.1 MB, cached after).</div>
@@ -252,14 +266,11 @@ const boardOptions = Object.values(BOARDS);
               licence at <a href="/engine/LICENSE">/engine/LICENSE</a>,
               source notes at <a href="/engine/SOURCE.md">/engine/SOURCE.md</a>.
               The engine pack is a separate work, lazy-loaded on first Build.
-              VHDL translated examples: clock_divider.vhd and seg7_vhdl.vhd
-              were translated to Verilog at build time with GHDL
-              7.0.0-dev (6.0.0.r515.g6ea214092, GPL-2.0-or-later,
-              github.com/ghdl/ghdl) via
-              <span class="mono">ghdl --synth --std=08 --out=verilog</span>;
-              source + hashes + spike evidence in
-              <span class="mono">docs/vhdl-spike.md</span> in the repo.
-              No VHDL engine is vendored; user-edited VHDL does not run yet.
+              VHDL is checked and translated by this site's own front end
+              (source in <span class="mono">src/lab/vhdl</span>), then run by the same
+              engine. It covers the everyday subset of VHDL-2008 and names the
+              line when something is outside it. Its results are tested against
+              GHDL, which is not included here.
             </div>
           </details>
         </div>
@@ -407,7 +418,7 @@ const boardOptions = Object.values(BOARDS);
 
   <script>
     import { BOARDS, DEFAULT_BOARD, type BoardDef } from '../lab/boards';
-    import { EXAMPLES } from '../lab/examples';
+    import { EXAMPLES, type LabExample } from '../lab/examples';
     import { DemoEngine } from '../lab/demo-engine';
     import { renderBoardPcb } from '../lab/pcb';
     import { SparseMemory, seedDemoMemory } from '../lab/memory';
@@ -415,7 +426,12 @@ const boardOptions = Object.values(BOARDS);
     import { ConsoleBus, type TransportId } from '../lab/console-bus';
     import { BenchShell, type BenchIO } from '../lab/bench-shell';
     import { WaveformViewer } from '../lab/waveform';
-    import { RealEngine } from '../lab/real-engine';
+    import { RealEngine, EPOCH_CAP_NS } from '../lab/real-engine';
+    import { prepare, checkVhdl, listModules, isVhdl, GENERATED_FILE, type ProjectFile, type Problem } from '../lab/project';
+    import {
+      load as loadProject, save as saveProject, remove as removeProject, listOwn, isOwn, newId, cleanName,
+      encodeShare, decodeShare, STARTERS, LIMIT_BYTES, type Saved,
+    } from '../lab/workspace';
 
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const engine = new DemoEngine();
@@ -423,6 +439,9 @@ const boardOptions = Object.values(BOARDS);
     let engineMode: 'demo' | 'real' = 'real';
     let realBuilt = false;
     let realDirty = false;
+    let realEnded = false; // a testbench that has nothing left to do
+    let testbench = false;
+    let testbenchShown = false;
     let sliceInFlight = false;
     let lastRealHex = 0;
     let board: BoardDef = BOARDS[DEFAULT_BOARD];
@@ -452,7 +471,8 @@ const boardOptions = Object.values(BOARDS);
       const text = editor.value;
       editorHl.innerHTML = highlightHdl(text, editorLang, editor.selectionStart ?? -1);
       const lines = text.split('\n').length;
-      gutterInner.innerHTML = Array.from({ length: lines }, (_, i) => `<div>${i + 1}</div>`).join('');
+      const marks = new Set(problems.filter((p) => p.file === files[activeFile]?.name).map((p) => p.line));
+      gutterInner.innerHTML = Array.from({ length: lines }, (_, i) => `<div${marks.has(i + 1) ? ' class="bad"' : ''}>${i + 1}</div>`).join('');
       syncEditorScroll();
     }
     function syncEditorScroll() {
@@ -465,7 +485,9 @@ const boardOptions = Object.values(BOARDS);
       lineBand.style.transform = `translateY(${18 + line * LINE_H - editor.scrollTop}px)`;
     }
     editor.addEventListener('input', () => {
+      files[activeFile].text = editor.value;
       refreshEditor();
+      scheduleSave();
       if (engineMode === 'real' && realBuilt && !realDirty) {
         realDirty = true;
         $('console').innerHTML =
@@ -480,38 +502,273 @@ const boardOptions = Object.values(BOARDS);
         e.preventDefault();
         const a = editor.selectionStart ?? 0;
         editor.setRangeText('  ', a, editor.selectionEnd ?? a, 'end');
-        refreshEditor();
+        editor.dispatchEvent(new Event('input'));
+      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        void buildCurrent();
       }
     });
     const tabsEl = $('editor-tabs');
     const examplesEl = $('examples');
     let currentExample = EXAMPLES[0];
 
-    function loadExample(id: string) {
-      const ex = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
-      currentExample = ex;
-      const file = ex.files[0];
-      editor.value = file
-        ? file.text
-        : `// ${ex.label}\n// Example content lands with the WASM engine phase.\n// The bench, board, and peripherals are already wired for it.\n`;
-      $('editor-file').textContent = file ? file.name : `${ex.topModule} (planned)`;
-      editorLang = file ? languageForFile(file.name) : 'text';
+    // ---------- The visitor's files ----------
+    let files: ProjectFile[] = [{ name: 'design.v', text: '' }];
+    let activeFile = 0;
+    let wantedTop = '';
+    let problems: Problem[] = [];
+    let saveTimer = 0;
+    const originalFiles = (ex: LabExample): ProjectFile[] => (ex.files.length
+      ? ex.files.map((f) => ({ name: f.name, text: f.text }))
+      : [{ name: `${ex.topModule}.v`, text: `// ${ex.label}\n// This example has no design yet. Write one here and press Build.\n` }]);
+    const isEdited = () => {
+      const base = originalFiles(currentExample);
+      return base.length !== files.length || base.some((f, i) => f.name !== files[i].name || f.text !== files[i].text);
+    };
+    /** One of the visitor's own designs, in the shape the bench expects. */
+    const asExample = (p: Saved): LabExample => ({
+      id: p.id, label: p.name, topModule: '', files: [], engine: 'real', meta: EXAMPLES[0].meta,
+    });
+
+    function dropPendingSave() { clearTimeout(saveTimer); saveTimer = 0; }
+    function saveNow() {
+      dropPendingSave();
+      const own = isOwn(currentExample.id);
+      const edited = own || isEdited();
+      let ok = true;
+      if (edited) {
+        ok = saveProject({ id: currentExample.id, name: currentExample.label, files, active: activeFile, top: wantedTop, updated: Date.now() });
+      } else removeProject(currentExample.id);
+      $('save-state').textContent = !ok ? 'could not save in this browser' : edited ? 'saved in this browser' : '';
+      $('btn-restore').hidden = own || !edited;
+      $('btn-delete').hidden = !own;
+    }
+    function scheduleSave() {
+      clearTimeout(saveTimer);
+      $('save-state').textContent = '';
+      saveTimer = window.setTimeout(() => { saveNow(); checkNow(); }, 500);
+    }
+    window.addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
+
+    /** VHDL is checked while typing; Verilog is checked by Build. */
+    function checkNow() {
+      const strip = $('live-check');
+      const vhdl = files.some((f) => isVhdl(f.name) && f.text.trim());
+      problems = vhdl ? checkVhdl(files, wantedTop || undefined) : [];
+      strip.hidden = !vhdl;
+      strip.classList.toggle('bad', problems.length > 0);
+      const p = problems[0];
+      strip.textContent = p
+        ? `${files.length > 1 ? `${p.file} ` : ''}line ${p.line}: ${p.message}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`
+        : 'VHDL checks out. Press Build to run it.';
+      refreshEditor();
+      syncTops();
+    }
+    $('live-check').addEventListener('click', () => { if (problems[0]) goTo(problems[0].file, problems[0].line); });
+
+    function syncTops() {
+      const { all, tops } = listModules(files);
+      const sel = $<HTMLSelectElement>('top-select');
+      if (wantedTop && !all.includes(wantedTop)) wantedTop = '';
+      sel.innerHTML = '';
+      const auto = !isOwn(currentExample.id) && all.includes(currentExample.topModule) ? currentExample.topModule : tops[tops.length - 1] ?? '';
+      sel.append(new Option(`automatic${auto ? ` (${auto})` : ''}`, ''), ...all.map((n) => new Option(n, n)));
+      sel.value = wantedTop;
+      $('top-wrap').hidden = all.length < 2;
+    }
+    $('top-select').addEventListener('change', (e) => {
+      wantedTop = (e.target as HTMLSelectElement).value;
+      saveNow();
+      checkNow();
+    });
+
+    function goTo(file: string, line: number) {
+      const i = files.findIndex((f) => f.name === file);
+      if (i < 0) return;
+      if (i !== activeFile) showFile(i);
+      const lines = editor.value.split('\n');
+      const at = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
+      editor.focus();
+      editor.setSelectionRange(at, at + (lines[line - 1]?.length ?? 0));
+      editor.scrollTop = Math.max(0, (line - 6) * LINE_H);
+      refreshEditor();
+    }
+    function showFile(i: number) {
+      activeFile = Math.min(Math.max(0, i), files.length - 1);
+      const f = files[activeFile];
+      editor.value = f.text;
+      $('editor-file').textContent = f.name;
+      editorLang = languageForFile(f.name);
       editor.scrollTop = 0; editor.scrollLeft = 0;
       refreshEditor();
+      renderTabs();
+    }
+    function askName(message: string, initial: string, except = -1): string | null {
+      const typed = prompt(message, initial);
+      if (typed === null) return null;
+      const name = cleanName(typed);
+      if (!name) { $('save-state').textContent = 'names end in .vhd, .v or .sv'; return null; }
+      if (files.some((f, i) => i !== except && f.name.toLowerCase() === name.toLowerCase())) { $('save-state').textContent = `${name} already exists`; return null; }
+      return name;
+    }
+    function renderTabs() {
+      tabsEl.innerHTML = '';
+      files.forEach((f, i) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'tab' + (i === activeFile ? ' on' : '');
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(i === activeFile));
+        tab.textContent = f.name;
+        tab.title = i === activeFile ? 'Double-click to rename' : `Show ${f.name}`;
+        tab.addEventListener('click', () => { if (i !== activeFile) showFile(i); });
+        tab.addEventListener('dblclick', () => {
+          const name = askName('Rename file', f.name, i);
+          if (name) { f.name = name; showFile(i); saveNow(); checkNow(); }
+        });
+        tabsEl.appendChild(tab);
+        if (i === activeFile && files.length > 1) {
+          const x = document.createElement('button');
+          x.type = 'button';
+          x.className = 'tab tab-close';
+          x.textContent = '×';
+          x.setAttribute('aria-label', `Remove ${f.name}`);
+          x.addEventListener('click', () => {
+            if (f.text.trim() && !confirm(`Remove ${f.name} from this design?`)) return;
+            files.splice(i, 1);
+            showFile(Math.max(0, i - 1)); saveNow(); checkNow();
+          });
+          tabsEl.appendChild(x);
+        }
+      });
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'tab tab-add';
+      add.textContent = '+ file';
+      add.addEventListener('click', () => {
+        const ext = files[activeFile].name.split('.').pop();
+        const name = askName('Name of the new file', `part_${files.length + 1}.${ext}`);
+        if (name) { files.push({ name, text: '' }); showFile(files.length - 1); saveNow(); editor.focus(); }
+      });
+      tabsEl.appendChild(add);
+    }
+
+    /** Make a new design of the visitor's own and show it. */
+    function createProject(name: string, from: ProjectFile[]) {
+      const p: Saved = { id: newId(), name, files: from.map((f) => ({ ...f })), active: 0, updated: Date.now() };
+      saveProject(p);
+      ownDesigns.set(p.id, p);
+      renderOwn();
+      loadExample(p.id);
+      const url = new URL(location.href);
+      url.searchParams.set('example', p.id);
+      url.searchParams.delete('wave');
+      url.hash = '';
+      history.replaceState(null, '', url);
+    }
+    const ownDesigns = new Map(listOwn().map((p) => [p.id, p]));
+    function renderOwn() {
+      examplesEl.querySelector('#own-designs')?.remove();
+      exampleSelect.querySelector('optgroup')?.remove();
+      if (!ownDesigns.size) return;
+      const sec = document.createElement('div');
+      sec.className = 'examples-group';
+      sec.id = 'own-designs';
+      sec.innerHTML = '<h4>My designs</h4>';
+      const group = document.createElement('optgroup');
+      group.label = 'My designs';
+      for (const p of ownDesigns.values()) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ex';
+        b.dataset.id = p.id;
+        b.dataset.search = `${p.name} ${p.files.map((f) => f.name).join(' ')} my`.toLowerCase();
+        const title = document.createElement('span');
+        title.className = 'ex-title';
+        title.textContent = p.name;
+        const meta = document.createElement('span');
+        meta.className = 'ex-meta';
+        meta.textContent = p.files.map((f) => f.name).join(', ').slice(0, 40);
+        b.append(title, meta);
+        b.addEventListener('click', () => { loadExample(p.id); closeExamplesMenu(); });
+        sec.appendChild(b);
+        group.append(new Option(p.name, p.id));
+      }
+      examplesEl.prepend(sec);
+      exampleSelect.append(group);
+    }
+    for (const [key, s] of Object.entries(STARTERS)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.starter = key;
+      b.textContent = s.label;
+      b.addEventListener('click', () => {
+        $<HTMLDetailsElement>('editor-new').open = false;
+        const name = prompt('Name your design', s.name)?.trim().slice(0, 60);
+        if (name) createProject(name, s.files);
+      });
+      $('editor-new-list').appendChild(b);
+    }
+    $('btn-open').addEventListener('click', () => $('file-input').click());
+    $<HTMLInputElement>('file-input').addEventListener('change', async (e) => {
+      const input = e.target as HTMLInputElement;
+      const picked = [...(input.files ?? [])].slice(0, 20);
+      const next: ProjectFile[] = [];
+      for (const f of picked) {
+        const name = cleanName(f.name);
+        if (name && f.size <= LIMIT_BYTES) next.push({ name, text: (await f.text()).replace(/\r\n?/g, '\n') });
+      }
+      input.value = '';
+      if (next.length) createProject(next[0].name.replace(/\.\w+$/, ''), next);
+      if (next.length < picked.length) $('save-state').textContent = 'only .vhd, .v and .sv files up to 200 KB can be opened';
+    });
+    $('btn-save').addEventListener('click', () => {
+      const f = files[activeFile];
+      const url = URL.createObjectURL(new Blob([f.text], { type: 'text/plain' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = f.name;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+    $('btn-share').addEventListener('click', async () => {
+      const link = `${location.origin}${location.pathname}#code=${await encodeShare(currentExample.label, files)}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        $('save-state').textContent = 'link copied';
+      } catch { prompt('Copy this link', link); }
+    });
+    $('btn-restore').addEventListener('click', () => {
+      if (!confirm('Throw away your changes to this example?')) return;
+      dropPendingSave();
+      removeProject(currentExample.id);
+      loadExample(currentExample.id);
+    });
+    $('btn-delete').addEventListener('click', () => {
+      if (!confirm(`Delete "${currentExample.label}" from this browser?`)) return;
+      dropPendingSave();
+      removeProject(currentExample.id);
+      ownDesigns.delete(currentExample.id);
+      renderOwn();
+      loadExample(EXAMPLES[0].id);
+    });
+    $('console').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]');
+      if (b) goTo(b.dataset.goto!, Number(b.dataset.line));
+    });
+
+    function loadExample(id: string) {
+      if (saveTimer) saveNow(); // keep the last keystrokes of the design being left
+      const kept = loadProject(id);
+      const ex = isOwn(id) && kept ? asExample(kept) : EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
+      currentExample = ex;
+      files = (kept && kept.id === ex.id ? kept.files : originalFiles(ex)).map((f) => ({ ...f }));
+      wantedTop = kept?.top ?? '';
+      showFile(kept?.active ?? 0);
+      saveNow();
+      checkNow();
       const exSel = document.getElementById('example-select') as HTMLSelectElement | null;
       if (exSel && exSel.value !== ex.id) exSel.value = ex.id;
-      tabsEl.innerHTML = '';
-      const files = ex.files.length ? ex.files : [{ name: `${ex.topModule} (planned)` }];
-      files.forEach((f, i) => {
-        const t = document.createElement('span');
-        t.className = 'tab' + (i === 0 ? ' on' : '');
-        t.textContent = f.name;
-        tabsEl.appendChild(t);
-      });
-      const add = document.createElement('span');
-      add.className = 'tab';
-      add.textContent = '+ file';
-      tabsEl.appendChild(add);
       examplesEl.querySelectorAll('.ex').forEach((el) => {
         const on = (el as HTMLElement).dataset.id === ex.id;
         el.classList.toggle('on', on);
@@ -522,17 +779,13 @@ const boardOptions = Object.values(BOARDS);
       waveViewer?.setExample(ex.id, ex.topModule, board, waveUrlIds);
       realBuilt = false;
       realDirty = false;
+      realEnded = false;
       engineMode = ex.engine === 'demo' ? 'demo' : 'real';
       ($('engine-select') as HTMLSelectElement).value = engineMode;
       syncEngineLabels();
-      if (ex.engine === 'translated') {
+      if (ex.engine === 'real') {
         $('console').innerHTML =
-          `<div><span class="warn">◐</span> <b>Translated example:</b> this curated VHDL was translated ahead of time — press <b>Build</b> and the translation simulates for real on the board, LEDs and waveform included.</div>` +
-          '<div class="dim">In-browser VHDL is still in preview, so editing this VHDL will not run yet. ' +
-          'First build downloads the engine pack (~1.1 MB, cached after).</div>';
-      } else if (ex.engine === 'real') {
-        $('console').innerHTML =
-          `<div>Press <b>Build</b> to compile <b>${ex.topModule}</b> in your browser, then <b>Run</b>.</div>` +
+          '<div>Press <b>Build</b> (Ctrl+Enter) to compile this design in your browser and run it.</div>' +
           '<div class="dim">First build downloads the engine pack (~1.1 MB, cached after). ' +
           'Switches, buttons, UART and the waveform are driven by the real simulation.</div>';
       } else {
@@ -560,11 +813,11 @@ const boardOptions = Object.values(BOARDS);
     // bottom sheet on phones. Same .ex buttons + loadExample path as the
     // old bubble wall, so every deep link and test keeps working.
     const exampleCategory = (ex: (typeof EXAMPLES)[number]) =>
-      ex.engine === 'translated' ? 'VHDL · translated examples'
+      ex.meta.language === 'vhdl' ? 'VHDL'
       : ex.meta.tags.some((t) => ['video', 'camera', 'audio', 'game'].includes(t)) ? 'Video, audio & play'
       : ex.meta.protocol ? 'Protocols & serial'
       : 'Getting started';
-    const categoryOrder = ['Getting started', 'Protocols & serial', 'Video, audio & play', 'VHDL · translated examples'];
+    const categoryOrder = ['Getting started', 'Protocols & serial', 'Video, audio & play', 'VHDL'];
     examplesEl.innerHTML = '';
     for (const cat of categoryOrder) {
       const group = EXAMPLES.filter((ex) => exampleCategory(ex) === cat);
@@ -592,6 +845,7 @@ const boardOptions = Object.values(BOARDS);
       });
       examplesEl.appendChild(sec);
     }
+    renderOwn();
     const examplesBtn = $<HTMLButtonElement>('examples-btn');
     const examplesPanel = $('examples-panel');
     const examplesSearch = $<HTMLInputElement>('examples-search');
@@ -839,6 +1093,8 @@ const boardOptions = Object.values(BOARDS);
       if (engineMode === 'real' && realBuilt) {
         real.epoch++;
         real.resetEpoch(swVal, keyVal);
+        realEnded = false;
+        testbenchShown = false;
         lastEngineLed = 0;
         paintLeds();
       }
@@ -857,10 +1113,10 @@ const boardOptions = Object.values(BOARDS);
     $('btn-build').addEventListener('click', () => { void buildCurrent(); });
     $<HTMLSelectElement>('engine-select').addEventListener('change', (e) => {
       const want = (e.target as HTMLSelectElement).value as 'demo' | 'real';
-      if (want === 'real' && currentExample.engine === 'demo') {
+      if (want === 'real' && currentExample.engine === 'demo' && !listModules(files).all.length) {
         (e.target as HTMLSelectElement).value = 'demo';
         $('console').innerHTML =
-          '<div><span class="warn">⚠</span> This example has no runnable design yet — it stays on the demo preview. Pick a Verilog/SystemVerilog or translated VHDL example for real simulation.</div>';
+          '<div><span class="warn">⚠</span> This example has no runnable design yet — it stays on the demo preview. Write one in the editor, or pick another example.</div>';
         return;
       }
       engineMode = want;
@@ -873,18 +1129,11 @@ const boardOptions = Object.values(BOARDS);
 
     function syncEngineLabels() {
       const realMode = engineMode === 'real';
-      const translated = currentExample.engine === 'translated' && realMode;
-      $('engine-label').textContent = translated
-        ? (realBuilt ? 'translated example · simulating for real' : 'translated example · press Build')
-        : realMode
-          ? (realBuilt ? 'real simulation · running' : 'real simulation · press Build')
-          : 'demo engine';
-      $('stat-mode').textContent = translated ? 'translated · real sim' : realMode ? 'real sim' : 'demo';
-      $('stat-engine').textContent = translated
-        ? 'translated example · in-browser'
-        : realMode
-          ? 'real simulation · in-browser'
-          : 'JS demo preview';
+      $('engine-label').textContent = realMode
+        ? (realEnded ? 'real simulation · finished' : realBuilt ? 'real simulation · running' : 'real simulation · press Build')
+        : 'demo engine';
+      $('stat-mode').textContent = realMode ? 'real sim' : 'demo';
+      $('stat-engine').textContent = realMode ? 'real simulation · in-browser' : 'JS demo preview';
       $('wave-timebase-label').textContent = realMode
         ? 'signals · analog step · cursors A/B · simulator time'
         : 'signals · analog step · cursors A/B · demo timebase scaled';
@@ -898,21 +1147,30 @@ const boardOptions = Object.values(BOARDS);
     const escHtml = (t: string) =>
       t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+    const diagLine = (cls: string, mark: string, file: string | undefined, line: number | undefined, message: string) =>
+      `<div><span class="${cls}">${mark}</span> `
+      + (file ? (line ? `<button type="button" class="goto" data-goto="${escHtml(file)}" data-line="${line}">${escHtml(file)}:${line}</button> ` : `<b>${escHtml(file)}</b> `) : '')
+      + `${escHtml(message)}</div>`;
+
     async function buildCurrent() {
-      if (currentExample.engine === 'translated' && engineMode === 'real') {
-        const original = currentExample.files[0]?.text ?? '';
-        if (editor.value !== original) {
-          realBuilt = false;
+      if (engineMode !== 'real') {
+        if (!listModules(files).all.length) {
           $('console').innerHTML =
-            '<div><span class="warn">⚠</span> <b>Edited VHDL does not run yet.</b> In-browser VHDL is still in preview — only this curated example, translated ahead of time, can simulate. Your edit was <b>not</b> compiled or faked.</div>' +
-            '<div class="dim">Restore the example (re-pick it above) to run the translated version, or switch to a Verilog/SystemVerilog example to build your own design today.</div>';
-          syncEngineLabels();
+            '<div><span class="ok">✓</span> demo engine — nothing to compile. Write a module here, or switch Engine to Real simulation, for a true build.</div>';
           return;
         }
+        engineMode = 'real';
+        $<HTMLSelectElement>('engine-select').value = 'real';
       }
-      if (engineMode !== 'real') {
-        $('console').innerHTML =
-          '<div><span class="ok">✓</span> demo engine — nothing to compile. Switch Engine to Real simulation for a true build.</div>';
+      saveNow();
+      const ready = prepare(files, wantedTop || currentExample.topModule);
+      if (!ready.ok) {
+        realBuilt = false;
+        problems = ready.problems;
+        refreshEditor();
+        $('console').innerHTML = '<div><span class="err">✗</span> Build stopped. Fix this and press Build again.</div>'
+          + ready.problems.slice(0, 12).map((p) => diagLine('err', '✗', p.file, p.line, p.message)).join('');
+        syncEngineLabels();
         return;
       }
       const btn = $<HTMLButtonElement>('btn-build');
@@ -921,22 +1179,32 @@ const boardOptions = Object.values(BOARDS);
       $('console').innerHTML =
         '<div>Building in your browser… <span class="dim">first build downloads the engine pack (~1.1 MB, cached after)</span></div>';
       try {
-        const file = currentExample.files[0];
-        const isTranslated = currentExample.engine === 'translated';
-        const buildSource = isTranslated ? (currentExample.translatedSource ?? '') : editor.value;
-        const buildName = isTranslated ? (currentExample.translatedFile ?? 'translated.v') : (file?.name ?? 'design.v');
-        const result = await real.build(buildSource, buildName,
-          currentExample.topModule, {
+        const result = await real.build(ready.files, ready.top, {
             switches: board.switches, keys: board.keys, leds: board.leds,
             sevenSegDigits: board.sevenSegDigits, family: board.family,
           });
         realBuilt = result.ok;
         realDirty = false;
-        const lines = result.diagnostics.map((d) =>
-          `<div><span class="${d.severity === 'error' ? 'err' : d.severity === 'warning' ? 'warn' : 'ok'}">${d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓'}</span> ` +
-          `${d.file ? `<b>${escHtml(d.file)}${d.line ? ':' + d.line : ''}</b> ` : ''}${escHtml(d.message)}</div>`);
+        realEnded = false;
+        testbenchShown = false;
+        testbench = !result.boundPorts.length && !result.unboundPorts.length;
+        problems = result.diagnostics.flatMap((d) => (d.severity === 'error' && d.file && d.line && d.file !== GENERATED_FILE
+          ? [{ file: d.file, line: d.line, message: d.message }] : []));
+        refreshEditor();
+        // Trouble in the generated Verilog is a fault in the translator, not in the design.
+        const translatorFault = !result.ok && result.diagnostics.some((d) => d.severity === 'error' && d.file === GENERATED_FILE);
+        const shown = result.diagnostics.filter((d) => d.file !== GENERATED_FILE);
+        const lines = shown.map((d) =>
+          diagLine(d.severity === 'error' ? 'err' : d.severity === 'warning' ? 'warn' : 'ok',
+            d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓', d.file, d.line, d.message));
+        if (translatorFault) {
+          lines.unshift(`<div><span class="err">✗</span> This VHDL passed the checks, but the bench could not build its translation. That is a fault in the bench, not in your code.<br><span class="dim">${escHtml(result.diagnostics[0].raw)}</span></div>`);
+        }
+        if (ready.generated) {
+          lines.push(`<details class="gen"><summary>See the Verilog made from your VHDL</summary><pre>${escHtml(ready.generated)}</pre></details>`);
+        }
         if (result.ok) {
-          lines.unshift(`<div><span class="ok">✓</span> Build succeeded${currentExample.engine === 'translated' ? ' · translated example' : ''} · top = ${escHtml(currentExample.topModule)} · ${Math.round(result.compileMs)} ms in your browser</div>`);
+          lines.unshift(`<div><span class="ok">✓</span> Build succeeded · top = ${escHtml(ready.topLabel)} · ${Math.round(result.compileMs)} ms in your browser</div>`);
           lines.push(`<div class="dim">pins bound: ${result.boundPorts.map(escHtml).join(' · ') || 'none'}` +
             (result.unboundPorts.length
               ? ` · observed only: ${result.unboundPorts.map(escHtml).join(' · ')}`
@@ -944,7 +1212,7 @@ const boardOptions = Object.values(BOARDS);
           if (result.engineBytes) {
             lines.push(`<div class="dim">engine pack ${(result.engineBytes / 1048576).toFixed(1)} MB on disk (~1.1 MB download) · cached for next time</div>`);
           }
-          benchNote(`Build succeeded — ${currentExample.topModule} is simulating for real. ` +
+          benchNote(`Build succeeded — ${ready.topLabel} is simulating for real. ` +
             (result.hasUart ? 'This terminal is wired to the design UART.' : 'Flip switches, press buttons, probe the waveform.'));
         } else {
           lines.unshift('<div><span class="err">✗</span> Build failed — fix the errors below and press Build again.</div>');
@@ -975,8 +1243,19 @@ const boardOptions = Object.values(BOARDS);
       }
     }
 
+    function endRun(message: string) {
+      realEnded = true;
+      waveViewer.showActivity();
+      $('wave-follow').classList.remove('on');
+      $('wave-follow').setAttribute('aria-pressed', 'false');
+      const note = document.createElement('div');
+      note.innerHTML = `<span class="ok">✓</span> ${escHtml(message)} <span class="dim">Messages are in the terminal, signals in the waveform. Press Reset to run it again.</span>`;
+      $('console').prepend(note);
+      syncEngineLabels();
+    }
+
     async function doRealSlice(advanceNs?: number) {
-      if (!realBuilt || sliceInFlight) return;
+      if (!realBuilt || realEnded || sliceInFlight) return;
       sliceInFlight = true;
       try {
         real.setInputs(swVal, keyVal);
@@ -1005,7 +1284,18 @@ const boardOptions = Object.values(BOARDS);
         if (out.epochRestarted) {
           benchNote('Simulation epoch restarted to keep the bench responsive — inputs carried over.');
         }
-        if (!out.ok) {
+        // A testbench has no ports, so it runs once and then its results stay put.
+        if (testbench && out.ok) {
+          if (!testbenchShown) { testbenchShown = true; waveViewer.showActivity(); }
+          if (real.simTimeNs >= EPOCH_CAP_NS) {
+            const last = Math.max(0, ...out.signals.map((s) => s.transitions[s.transitions.length - 1]?.timeNs ?? 0));
+            endRun(last < EPOCH_CAP_NS * 0.99
+              ? `The testbench has finished. The last change was at ${last.toLocaleString()} ns.`
+              : 'Stopped after 12 ms of simulated time. The testbench was still running.');
+          }
+        } else if (!out.ok && !out.stderr.trim()) {
+          endRun('The design ended the simulation with $finish.');
+        } else if (!out.ok) {
           $('console').innerHTML =
             '<div><span class="warn">⚠</span> Simulation stopped early — the design may have finished or hit a $finish. Press Reset, then Run.</div>';
         }
@@ -1774,6 +2064,15 @@ const boardOptions = Object.values(BOARDS);
     }
     initBench();
     loadExample(params.get('example') ?? EXAMPLES[0].id);
+    const openShared = async () => {
+      const code = location.hash.match(/^#code=([\w-]+)$/)?.[1];
+      if (!code) return;
+      const shared = await decodeShare(code);
+      if (shared) createProject(shared.name, shared.files);
+      else $('save-state').textContent = 'this share link is damaged or too large';
+    };
+    void openShared();
+    window.addEventListener('hashchange', () => { void openShared(); });
     window.addEventListener('vhdlcodes:load-example', (ev) => {
       const id = (ev as CustomEvent<string>).detail;
       loadExample(id);
@@ -1784,6 +2083,30 @@ const boardOptions = Object.values(BOARDS);
   </script>
 
   <style>
+    .editor-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px 2px}
+    .tool-btn,.editor-new>summary,.editor-new-list :global(button){font:inherit;font-size:13.5px;padding:7px 12px;border-radius:9px;
+      border:1px solid rgba(148,197,216,.24);background:#0a1219;color:#c4d6de;cursor:pointer}
+    .tool-btn:hover,.editor-new>summary:hover,.editor-new-list :global(button:hover){border-color:#2dd4bf;color:#5eead4}
+    .tool-btn:focus-visible,.editor-new>summary:focus-visible{outline:2px solid #2dd4bf;outline-offset:2px}
+    .editor-new{position:relative}
+    .editor-new>summary{list-style:none;background:#0f766e;border-color:#14b8a6;color:#fff;font-weight:650}
+    .editor-new>summary::-webkit-details-marker{display:none}
+    .editor-new>summary:hover{color:#fff}
+    .editor-new-list{position:absolute;z-index:30;top:calc(100% + 6px);left:0;display:grid;gap:6px;padding:8px;min-width:210px;
+      border-radius:12px;background:#0d1822;border:1px solid rgba(148,197,216,.3);box-shadow:0 18px 40px rgba(0,0,0,.5)}
+    .editor-new-list :global(button){text-align:left;border-color:transparent}
+    .tool-top{display:flex;gap:6px;align-items:center;font-size:13px;color:#8aa5b4}
+    .tool-top select{font:inherit;padding:6px 8px;border-radius:9px;background:#0a1219;color:#c4d6de;border:1px solid rgba(148,197,216,.24);max-width:190px}
+    .tool-state{margin-left:auto;font-size:12.5px;color:#8aa5b4}
+    .live-check{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;line-height:1.5;padding:9px 18px;border:0;
+      border-top:1px solid rgba(148,197,216,.13);background:#07140f;color:#6ee7b7;cursor:default}
+    .live-check.bad{background:#1d0d12;color:#fda4af;cursor:pointer}
+    .live-check[hidden],.tool-btn[hidden],.tool-top[hidden]{display:none}
+    .editor-gutter :global(.bad){color:#fda4af;background:rgba(251,113,133,.18)}
+    .console :global(.goto){font:inherit;font-weight:700;padding:0;border:0;background:none;color:#7dd3fc;cursor:pointer;text-decoration:underline}
+    .console :global(.gen summary){cursor:pointer;color:#7dd3fc}
+    .console :global(.gen pre){max-height:320px;overflow:auto;padding:12px;background:#01030a;border-radius:8px;line-height:1.5}
+    .console{max-height:420px;overflow:auto}
     .examples-bar{max-width:1720px;margin:auto;padding:18px 16px 4px;display:flex;
       align-items:center;gap:18px;flex-wrap:wrap}
     .examples-menu{position:relative;display:flex;align-items:center;gap:8px}

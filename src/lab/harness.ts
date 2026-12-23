@@ -70,10 +70,93 @@ function splitTopLevel(list: string): string[] {
   return parts;
 }
 
-function parseRange(text: string): number {
-  const m = text.match(/\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]/);
+type Constants = Map<string, number>;
+
+/** Evaluate a constant Verilog expression such as `WIDTH-1` or `$clog2(N)`. */
+export function evalConstant(text: string, env: Constants = new Map()): number | null {
+  const toks = text.match(/\d*\s*'\s*[sS]?[bodhBODH]\s*[0-9a-fA-F_]+|\d[\d_]*|\$clog2|`?[A-Za-z_]\w*|<<<?|>>>?|\*\*|[<>=!]=|&&|\|\||[-+*/%()?:<>&|^~!]/g);
+  if (!toks || toks.join('').length !== text.replace(/\s/g, '').length + (toks.join('').match(/\s/g) ?? []).length) return null;
+  let p = 0;
+  const LEVELS = [['||'], ['&&'], ['|'], ['^'], ['&'], ['==', '!='], ['<', '>', '<=', '>='], ['<<', '>>', '<<<', '>>>'], ['+', '-'], ['*', '/', '%'], ['**']];
+  const atom = (): number => {
+    const t = toks[p++];
+    if (t === undefined) return NaN;
+    if (t === '(') { const v = ternary(); return toks[p++] === ')' ? v : NaN; }
+    if (t === '-') return -atom();
+    if (t === '+') return atom();
+    if (t === '!') return atom() ? 0 : 1;
+    if (t === '~') return ~atom();
+    if (t === '$clog2') { const v = atom(); return v <= 1 ? 0 : Math.ceil(Math.log2(v)); }
+    const based = t.match(/'\s*[sS]?([bodhBODH])\s*([0-9a-fA-F_]+)$/);
+    if (based) return parseInt(based[2].replace(/_/g, ''), { b: 2, o: 8, d: 10, h: 16 }[based[1].toLowerCase()]);
+    if (/^\d/.test(t)) return parseInt(t.replace(/_/g, ''), 10);
+    return env.get(t) ?? NaN;
+  };
+  const level = (n: number): number => {
+    if (n === LEVELS.length) return atom();
+    let a = level(n + 1);
+    while (LEVELS[n].includes(toks[p])) {
+      const op = toks[p++], b = level(n + 1);
+      switch (op) {
+        case '||': a = a || b ? 1 : 0; break;
+        case '&&': a = a && b ? 1 : 0; break;
+        case '|': a |= b; break;
+        case '^': a ^= b; break;
+        case '&': a &= b; break;
+        case '==': a = +(a === b); break;
+        case '!=': a = +(a !== b); break;
+        case '<': a = +(a < b); break;
+        case '>': a = +(a > b); break;
+        case '<=': a = +(a <= b); break;
+        case '>=': a = +(a >= b); break;
+        case '<<': case '<<<': a *= 2 ** b; break;
+        case '>>': case '>>>': a = Math.floor(a / 2 ** b); break;
+        case '+': a += b; break;
+        case '-': a -= b; break;
+        case '*': a *= b; break;
+        case '/': a = Math.trunc(a / b); break;
+        case '%': a %= b; break;
+        default: a **= b;
+      }
+    }
+    return a;
+  };
+  const ternary = (): number => {
+    const c = level(0);
+    if (toks[p] !== '?') return c;
+    p++;
+    const a = ternary();
+    if (toks[p++] !== ':') return NaN;
+    const b = ternary();
+    return c ? a : b;
+  };
+  const v = ternary();
+  return p === toks.length && Number.isFinite(v) ? v : null;
+}
+
+/** Collect `define, parameter and localparam values, in order. */
+function readConstants(all: string, moduleText: string): Constants {
+  const env: Constants = new Map();
+  for (const m of all.matchAll(/`define\s+(\w+)[ \t]+([^\n]+)/g)) {
+    const v = evalConstant(m[2], env);
+    if (v !== null) env.set('`' + m[1], v);
+  }
+  const names = /\b(?:parameter|localparam)\b([\s\S]*?)(?=;|\)\s*(?:\(|;)|\b(?:parameter|localparam|input|output|inout)\b)/g;
+  for (const m of moduleText.matchAll(names)) {
+    for (const part of splitTopLevel(m[1])) {
+      const a = part.match(/(\w+)\s*=\s*([\s\S]+)$/);
+      const v = a && evalConstant(a[2].trim(), env);
+      if (a && v !== null) env.set(a[1], v as number);
+    }
+  }
+  return env;
+}
+
+function parseRange(text: string, env: Constants): number {
+  const m = text.match(/\[([^\]:]+):([^\]:]+)\]/);
   if (!m) return 1;
-  return Math.abs(parseInt(m[1], 10) - parseInt(m[2], 10)) + 1;
+  const a = evalConstant(m[1].trim(), env), b = evalConstant(m[2].trim(), env);
+  return a === null || b === null ? 1 : Math.abs(a - b) + 1;
 }
 
 /** Parse the top module's ANSI port list (plus simple body declarations). */
@@ -91,15 +174,19 @@ export function parseTopPorts(source: string, topModule: string): TopPort[] {
   const modMatch = modRe.exec(src);
   if (!modMatch) return ports;
   let rest = src.slice(modMatch.index + modMatch[0].length);
+  const end = rest.search(/\bendmodule\b/);
+  if (end >= 0) rest = rest.slice(0, end);
+  const env = readConstants(src, rest);
 
   // Optional parameter list #( ... )
-  rest = rest.replace(/^\s*#\s*\((?:[^()]|\([^()]*\))*\)/, '');
+  rest = rest.replace(/^\s*#\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/, '');
   const semi = rest.indexOf(';');
   const header = semi >= 0 ? rest.slice(0, semi) : rest;
   const body = semi >= 0 ? rest.slice(semi + 1) : '';
 
   const paren = header.match(/\(([\s\S]*)\)\s*$/);
-  if (paren) {
+  // Without directions in the header, the declarations in the body say it all.
+  if (paren && /\b(input|output|inout)\b/.test(paren[1])) {
     let lastDir: TopPort['direction'] = 'input';
     let lastWidth = 1;
     for (const raw of splitTopLevel(paren[1])) {
@@ -108,9 +195,9 @@ export function parseTopPorts(source: string, topModule: string): TopPort[] {
       const dirM = part.match(/^(input|output|inout)\b/);
       if (dirM) {
         lastDir = dirM[1] as TopPort['direction'];
-        lastWidth = parseRange(part);
+        lastWidth = parseRange(part, env);
       } else if (/\[/.test(part)) {
-        lastWidth = parseRange(part);
+        lastWidth = parseRange(part, env);
       }
       const nameM = part.match(/([A-Za-z_][A-Za-z0-9_$]*)\s*(?:=[^,]*)?$/);
       if (nameM && !/^(wire|reg|logic|signed|unsigned)$/.test(nameM[1])) {
@@ -120,10 +207,10 @@ export function parseTopPorts(source: string, topModule: string): TopPort[] {
   }
 
   // Non-ANSI body declarations: input [3:0] SW; output reg [6:0] seg;
-  const declRe = /\b(input|output|inout)\b\s*(?:wire|reg|logic)?\s*(?:signed)?\s*(\[\s*-?\d+\s*:\s*-?\d+\s*\])?\s*([A-Za-z_][A-Za-z0-9_$]*(?:\s*,\s*[A-Za-z_][A-Za-z0-9_$]*)*)\s*;/g;
+  const declRe = /\b(input|output|inout)\b\s*(?:wire|reg|logic)?\s*(?:signed)?\s*(\[[^\]]+\])?\s*([A-Za-z_][A-Za-z0-9_$]*(?:\s*,\s*[A-Za-z_][A-Za-z0-9_$]*)*)\s*;/g;
   let dm: RegExpExecArray | null;
   while ((dm = declRe.exec(body)) !== null) {
-    const width = dm[2] ? parseRange(dm[2]) : 1;
+    const width = dm[2] ? parseRange(dm[2], env) : 1;
     for (const name of dm[3].split(',')) {
       add(name.trim(), dm[1] as TopPort['direction'], width);
     }

@@ -30,7 +30,9 @@
     "perf": "node scripts/perf-report.mjs",
     "test:fpga": "tsc tests/fpga-tests.ts src/fpga/fabric.ts --outDir .fpga-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .fpga-test-build/tests/fpga-tests.js",
     "test:riscv": "tsc tests/riscv-tests.ts src/riscv/cpu.ts --outDir .riscv-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .riscv-test-build/tests/riscv-tests.js",
-    "test:correctness": "tsc tests/correctness-tests.ts src/maker/circuit.ts src/maker/dials.ts src/maker/wireless.ts src/wireless/rf.ts src/fpga/fabric.ts src/riscv/cpu.ts src/lab/waveform.ts src/lab/harness.ts src/pcb/model.ts --outDir .correctness-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .correctness-build/tests/correctness-tests.js"
+    "test:correctness": "tsc tests/correctness-tests.ts src/maker/circuit.ts src/maker/dials.ts src/maker/wireless.ts src/wireless/rf.ts src/fpga/fabric.ts src/riscv/cpu.ts src/lab/waveform.ts src/lab/harness.ts src/pcb/model.ts --outDir .correctness-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .correctness-build/tests/correctness-tests.js",
+    "test:vhdl": "tsc src/lab/project.ts src/lab/harness.ts src/lab/workspace.ts src/fpga/lab-designs.ts --rootDir src --outDir .vhdl-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node scripts/test-vhdl.mjs",
+    "test:lab-vhdl": "node scripts/test-lab-vhdl.mjs"
   },
   "type": "module",
   "version": "0.1.0"

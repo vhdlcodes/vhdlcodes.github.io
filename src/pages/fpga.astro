@@ -67,6 +67,7 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
         <div class="fp-side">
           <h3>Verilog</h3>
           <pre class="fp-code" id="fp-verilog"></pre>
+          <p><a class="fp-chip" id="fp-lab" href="/lab/">Edit and run this in the Lab</a></p>
           <h3>Run</h3>
           <div class="chip-row">
             <button type="button" class="fp-chip" id="fp-step" data-info="Advances the programmed design by one clock cycle. Use it to watch counters and state machines move step by step.">Step clock ⏭</button>
@@ -166,6 +167,8 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
     .fp-side input[type=number]{width:74px;background:#0b1220;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px}
   </style>
   <script>
+    import { LAB_DESIGNS } from '../fpga/lab-designs';
+    import { encodeShare } from '../lab/workspace';
     import {
       FABRIC_COLS, FABRIC_ROWS, cellKind, createSim, stepClock, settle, probeNet,
       Bram, CONFIG_TECH, FABRIC_SPEC, IO_PADS, configFrameOrder, criticalPathNs, type FabricSim, type PlacedLut,
@@ -668,6 +671,12 @@ import { FPGA_EXAMPLES } from '../fpga/fabric';
       drawClb();
       drawLut();
       $('fp-verilog').textContent = sim.example.verilog;
+      const design = LAB_DESIGNS[sim.example.id];
+      if (design) {
+        void encodeShare(design.name, [{ name: design.file, text: design.text }]).then((code) => {
+          if (sim.example.id in LAB_DESIGNS && LAB_DESIGNS[sim.example.id] === design) ($('fp-lab') as HTMLAnchorElement).href = `/lab/#code=${code}`;
+        });
+      }
       $('fp-teach').textContent = sim.example.teach;
       $('fp-status').textContent = STAGE_TEXT[stage];
       document.querySelectorAll('.fp-stage').forEach((b) =>

@@ -14,7 +14,7 @@ export type AiTarget = 'verilog' | 'vhdl' | 'arduino' | 'circuit' | 'pcb' | 'exp
 
 export const AI_TARGETS: { id: AiTarget; label: string }[] = [
   { id: 'verilog', label: 'Verilog / SystemVerilog (Lab)' },
-  { id: 'vhdl', label: 'VHDL (translated-example limits)' },
+  { id: 'vhdl', label: 'VHDL (Lab)' },
   { id: 'arduino', label: 'Arduino sketch (Maker)' },
   { id: 'circuit', label: 'Maker circuit (JSON)' },
   { id: 'pcb', label: 'PCB layout actions' },
@@ -32,7 +32,7 @@ const GROUNDING: Record<AiTarget, string> = {
     'Target: the vhdlcodes HDL Lab. Board ports by name: clk (10 MHz scaled bench clock), SW switches, KEY active-low pushbuttons, LEDR/LD LEDs, HEX seven-segment, uart_rx/uart_tx (1 Mbaud), VGA. ' +
     'Example that runs: module blink(input clk, output reg [3:0] LEDR); reg [23:0] c; always @(posedge clk) begin c <= c + 1; LEDR <= c[23:20]; end endmodule',
   vhdl:
-    'Target: VHDL for vhdlcodes. Note honestly: curated VHDL examples run translated ahead of time; edited VHDL is not yet simulated in-browser. Keep to synthesizable subset, CLOCK_50, SW, KEY (active-low), LEDR, HEX0.',
+    'Target: VHDL for vhdlcodes. It is compiled and simulated in the browser. Use std_logic_1164 and numeric_std, entities and processes; no procedures, inout ports or file I/O. Ports are wired by name: CLOCK_50, SW, KEY (active-low), LEDR, HEX0.',
   arduino:
     'Target: vhdlcodes Maker virtual Uno/Giga/ESP32-class board, Arduino API subset: setup/loop, pinMode, digitalWrite/Read, analogRead/Write (PWM), Serial.begin/println, delay, millis, tone, Servo. ' +
     'Example: void setup(){pinMode(13,OUTPUT);} void loop(){digitalWrite(13,HIGH);delay(500);digitalWrite(13,LOW);delay(500);}',
@@ -113,7 +113,7 @@ export function templateGenerate(target: AiTarget, ask: string): string | null {
     if (has('7-seg', 'seven', 'segment', 'hex', 'decoder')) return `// 7-segment decoder — instant template\nmodule seg7(input [3:0] SW, output reg [6:0] HEX0);\n  always @* case (SW)\n    4'd0: HEX0 = 7'b1000000; 4'd1: HEX0 = 7'b1111001;\n    4'd2: HEX0 = 7'b0100100; 4'd3: HEX0 = 7'b0110000;\n    default: HEX0 = 7'b1111111;\n  endcase\nendmodule`;
   }
   if (target === 'vhdl' && has('counter', 'divider', 'blink', 'clock')) {
-    return `-- Clock divider — instant template (translated-example limits apply)\nlibrary ieee;\nuse ieee.std_logic_1164.all;\nuse ieee.numeric_std.all;\nentity divider is\n  port (CLOCK_50 : in std_logic; LEDR : out std_logic_vector(3 downto 0));\nend entity;\narchitecture rtl of divider is\n  signal c : unsigned(23 downto 0) := (others => '0');\nbegin\n  process(CLOCK_50) begin\n    if rising_edge(CLOCK_50) then c <= c + 1; end if;\n  end process;\n  LEDR <= std_logic_vector(c(23 downto 20));\nend architecture;`;
+    return `-- Clock divider — instant template\nlibrary ieee;\nuse ieee.std_logic_1164.all;\nuse ieee.numeric_std.all;\nentity divider is\n  port (CLOCK_50 : in std_logic; LEDR : out std_logic_vector(3 downto 0));\nend entity;\narchitecture rtl of divider is\n  signal c : unsigned(23 downto 0) := (others => '0');\nbegin\n  process(CLOCK_50) begin\n    if rising_edge(CLOCK_50) then c <= c + 1; end if;\n  end process;\n  LEDR <= std_logic_vector(c(23 downto 20));\nend architecture;`;
   }
   if (target === 'circuit' && has('blink', 'led')) {
     return JSON.stringify({

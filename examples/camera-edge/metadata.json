@@ -17,7 +17,6 @@
   "engine": "demo",
   "topModule": "edge_detect",
   "files": [],
-  "translatedFile": null,
   "href": "/lab/?example=camera-edge",
   "order": 8
 }

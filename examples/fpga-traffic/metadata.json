@@ -20,7 +20,6 @@
   "files": [
     "traffic.v"
   ],
-  "translatedFile": null,
   "href": "/fpga/?example=fpga-traffic",
   "order": 202
 }

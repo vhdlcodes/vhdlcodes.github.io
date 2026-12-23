@@ -20,7 +20,6 @@
   "files": [
     "uart_tx.v"
   ],
-  "translatedFile": null,
   "href": "/fpga/?example=fpga-uart",
   "order": 204
 }

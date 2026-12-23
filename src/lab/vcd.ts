@@ -69,6 +69,8 @@ export function parseVcd(text: string): VcdSignal[] {
         const code = parts[3];
         let name = parts[4] ?? code;
         name = name.replace(/\[.*\]$/, '');
+        // Helpers that the VHDL translator adds are not part of the design.
+        if (/^vhdl_/.test(name) || (name === 'unused' && scopeStack[scopeStack.length - 1]?.startsWith('vhdl_'))) continue;
         if (byCode.has(code) || order.length >= MAX_SIGNALS) continue;
         // Drop the harness scope prefix; keep the design hierarchy.
         const scopes = scopeStack.filter((s) => s && s !== 'bench_tb');

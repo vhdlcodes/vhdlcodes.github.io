@@ -1,5 +1,9 @@
 # VHDL engine spike — Wave 1 report (2026-12-22)
 
+> Superseded. The Lab now runs VHDL typed by the visitor, through its own
+> front end. See `vhdl.md`. This report is kept as the record of why a
+> ready-made VHDL engine was not used.
+
 ## Verdict
 
 **In-browser VHDL compilation is not viable to integrate honestly in this

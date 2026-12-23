@@ -1,7 +1,7 @@
 {
   "id": "clock-divider",
   "title": "Clock divider (VHDL)",
-  "label": "Clock divider (VHDL) · translated example",
+  "label": "Clock divider (VHDL)",
   "surface": "lab",
   "language": "vhdl",
   "board": "DE1",
@@ -12,14 +12,13 @@
     "clock"
   ],
   "protocol": null,
-  "description": "The 2016 tutorial clock divider in VHDL, run as a labelled translated example.",
+  "description": "The 2016 tutorial clock divider in VHDL.",
   "expectedOutput": "LEDR shows counter bits XOR SW; pattern moves on the scaled bench clock.",
-  "engine": "translated",
+  "engine": "real",
   "topModule": "clock_divider",
   "files": [
     "clock_divider.vhd"
   ],
-  "translatedFile": "clock_divider.translated.v",
   "href": "/lab/?example=clock-divider",
   "order": 5
 }

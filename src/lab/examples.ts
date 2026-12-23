@@ -7,9 +7,8 @@
  * up automatically; nothing here needs editing to add an example.
  *
  * Engine labels stay honest: 'real' compiles + simulates in the
- * browser engine; 'translated' is curated VHDL translated ahead of
- * time (the translation simulates for real, edited VHDL is refused —
- * never faked); 'demo' is labelled roadmap/demo logic.
+ * browser engine (VHDL goes through src/lab/vhdl first); 'demo' is
+ * labelled roadmap/demo logic.
  */
 import type { SourceFile } from './engine';
 import type { ExampleMeta } from '../data/examples-catalog';
@@ -19,10 +18,7 @@ export interface LabExample {
   label: string;
   topModule: string;
   files: SourceFile[];
-  engine: 'real' | 'translated' | 'demo';
-  /** Build-time translated Verilog for 'translated' examples. */
-  translatedSource?: string;
-  translatedFile?: string;
+  engine: 'real' | 'demo';
   meta: ExampleMeta;
 }
 
@@ -54,13 +50,11 @@ export const EXAMPLES: LabExample[] = Object.values(metaModules)
     id: meta.id,
     label: meta.label,
     topModule: meta.topModule ?? meta.id,
-    engine: (meta.engine === 'real' || meta.engine === 'translated' ? meta.engine : 'demo') as LabExample['engine'],
+    engine: meta.engine === 'real' ? 'real' : 'demo',
     files: meta.files.map((name) => ({
       name,
       language: languageFor(name),
       text: codeFor(meta.id, name),
     })),
-    translatedSource: meta.translatedFile ? codeFor(meta.id, meta.translatedFile) : undefined,
-    translatedFile: meta.translatedFile ?? undefined,
     meta,
   }));

@@ -31,7 +31,7 @@ export async function GET(_context: APIContext) {
 ## Site map
 
 - / — Landing: pillars (HDL chip, Maker circuits, PCB, Wireless, Embedded/IoT/robotics, Learn), awesome-examples gallery, honest stats.
-- /lab/ — HDL Lab bench: real Verilog/SystemVerilog engine in a worker (lazy pack, size shown), VHDL translated examples labelled, emulated DE1/DE1-SoC/Zybo/Arty/iCEBreaker/ULX3S/Tang Nano boards, terminal + VGA tee, Ethernet virtual LAN, waveform viewer (signal browser, analog step, cursors), reorderable/minimizable panels, RISC-V Linux embed.
+- /lab/ — HDL Lab bench: real VHDL/Verilog/SystemVerilog simulation in a worker (lazy pack, size shown), own multi-file designs with share links, emulated DE1/DE1-SoC/Zybo/Arty/iCEBreaker/ULX3S/Tang Nano boards, terminal + VGA tee, Ethernet virtual LAN, waveform viewer (signal browser, analog step, cursors), reorderable/minimizable panels, RISC-V Linux embed.
 - /maker/ — Maker bench: breadboard + grid playground, virtual Uno/Giga R1/ESP32/Nano/Pico-class boards with thumbnails, circuit solver in a worker (nonlinear devices, parasitics, burning), pop-up knob cards with standard-value chips synced to inspector dials, wave viewer, sticky switches, piezo/speaker audio, relay/motors/robot arena, wireless components on the breadboard (antennas, RF/Wi-Fi/BLE modules, phased-array elements), custom protocol builder, real-hardware bridge (Web Bluetooth GATT, Web Serial UART, camera/mic, speaker) and virtual-real pairing (mirror/co-sim/HIL).
 - /learn/ — Five guided tracks (Circuits 101, PCB Design, Embedded & IoT, Wireless, HDL & Chip), lessons linking into live benches; interactive Ohm-law demo on-page.
 - /pcb/ — PCB Design Studio v1: drag footprints, 45-degree routing with net colours, vias, ground pour, silkscreen, DRC (clearance + unrouted nets), stackup/impedance calculator, Gerber-style layer viewer. Teaching preview only; no fabrication output promised.
@@ -70,7 +70,7 @@ Pin naming follows real board conventions (DE1: SW[9:0], KEY[3:0] active-low, LE
 
 - 100% static site (GitHub Pages): no backend, no accounts, no COOP/COEP dependence, single-threaded workers, self-hosted lazy packs with sizes shown and cached.
 - Real: Verilog/SystemVerilog simulation engine, RISC-V Linux boot, Maker circuit solver, array/resonance maths.
-- Translated examples: curated VHDL translated ahead of time and labelled; edited VHDL refused with guidance until an in-browser VHDL engine is viable.
+- VHDL: the everyday subset of VHDL-2008 is checked, translated and simulated in the browser; anything outside it is refused with its line.
 - Simplified teaching models (labelled in UI): wireless radio behaviour, robot physics, controller API-subset interpreter, PCB studio preview.
 - Emulation-first: the site does not produce board-programming or fabrication outputs; the emulation/simulation is the product.
 - Machinery invisible: primary UI uses Build/Run/Step/Test; engine identity and licences live in Advanced/Credits and pack SOURCE files.

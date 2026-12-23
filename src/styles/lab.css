@@ -417,3 +417,6 @@ canvas.wave:focus-visible{outline:2px solid rgba(46,230,200,.7);outline-offset:-
 @media(max-width:1180px){.panel-head{font-size:11px;letter-spacing:.08em}}
 .ctl-btns{flex-wrap:wrap}
 @media(max-width:1180px){.ctl-btns{width:100%}.ctl-btns .lab-btn{flex:1 1 30%;padding:10px 8px}}
+
+/* An info dot goes away with its control; per-row dots would crop the row names. */
+[hidden]+.info-tip,.tool-top[hidden] .info-tip,.wave-rowctrls .info-tip{display:none}

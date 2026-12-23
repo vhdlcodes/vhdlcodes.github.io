@@ -42,7 +42,7 @@ export interface StimEvent { tNs: number; code: 1 | 2; value: number }
 export interface UartByte { tNs: number; byte: number }
 
 type Request =
-  | { type: 'build'; id: number; source: string; fileName: string; topModule: string; board: BoardPins; engineBase: string }
+  | { type: 'build'; id: number; files: { name: string; text: string }[]; topModule: string; board: BoardPins; engineBase: string }
   | { type: 'slice'; id: number; endNs: number; dumpStartNs: number; events: StimEvent[]; uart: UartByte[] };
 
 const ctx = self as unknown as {
@@ -125,8 +125,11 @@ async function build(req: Extract<Request, { type: 'build' }>) {
   const started = performance.now();
   engineBase = req.engineBase;
   program = null;
-  const harness = buildHarness(req.source, req.topModule, req.board);
-  const userPath = `/work/${req.fileName}`;
+  const harness = buildHarness(req.files.map((f) => f.text).join('\n'), req.topModule, req.board);
+  const userFiles = Object.fromEntries(req.files.map((f) => [`/work/${f.name}`, f.text]));
+  // Headers are found through `include, so only sources go on the command line.
+  const sources = Object.keys(userFiles).filter((p) => !/\.s?vh$/i.test(p));
+  const mainFile = req.files[req.files.length - 1].name;
   const tbPath = '/work/bench_tb.v';
 
   // Engine pack size for the UI ("downloaded x MB, cached after first").
@@ -137,15 +140,15 @@ async function build(req: Extract<Request, { type: 'build' }>) {
 
   const flags = 'D:__ICARUS__=1\n';
   const pp = await runStage('ivlpp', {
-    [userPath]: req.source,
+    ...userFiles,
     [tbPath]: harness.testbench,
     '/.engine/flags': flags,
-  }, ['-F', '/.engine/flags', '-L', '-o', '/.engine/preprocessed.v', userPath, tbPath]);
+  }, ['-F', '/.engine/flags', '-L', '-o', '/.engine/preprocessed.v', ...sources, tbPath]);
 
   if (pp.exitCode !== 0) {
     return {
       ok: false,
-      diagnostics: humanizeDiagnostics(pp.stderr, pp.stdout, req.fileName),
+      diagnostics: humanizeDiagnostics(pp.stderr, pp.stdout, mainFile),
       boundPorts: harness.boundPorts, unboundPorts: harness.unboundPorts,
       hasUart: harness.hasUart, hasVga: harness.hasVga,
       engineBytes, compileMs: performance.now() - started,
@@ -177,7 +180,7 @@ async function build(req: Extract<Request, { type: 'build' }>) {
   }, ['-C/.engine/engine.conf', '--', '/.engine/preprocessed.v']);
 
   const diagnostics: HumanDiagnostic[] = humanizeDiagnostics(
-    `${pp.stderr}\n${cc.stderr}`, `${pp.stdout}\n${cc.stdout}`, req.fileName,
+    `${pp.stderr}\n${cc.stderr}`, `${pp.stdout}\n${cc.stdout}`, mainFile,
   );
   if (cc.exitCode !== 0 || !cc.runtime.FS.analyzePath('/.engine/program.vvp').exists) {
     if (!diagnostics.some((d) => d.severity === 'error')) {

@@ -26,9 +26,6 @@ for (const name of (await readdir(DIR)).sort()) {
   for (const f of meta.files ?? []) {
     if (!existsSync(join(DIR, name, f))) errors.push(`${name}: listed file ${f} not on disk`);
   }
-  if (meta.translatedFile && !existsSync(join(DIR, name, meta.translatedFile))) {
-    errors.push(`${name}: translatedFile ${meta.translatedFile} not on disk`);
-  }
   entries.push(meta);
 }
 if (errors.length) {

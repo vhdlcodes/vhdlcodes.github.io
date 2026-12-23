@@ -39,10 +39,6 @@ for (const e of catalog.filter((x) => x.surface === 'lab' && x.files.length)) {
   const code = await readFile(join(ROOT, 'examples', e.id, e.files[0]), 'utf8');
   check(`lab ${e.id}: code file has top ${e.topModule}`,
     code.includes(e.topModule) && code.length > 200);
-  if (e.engine === 'translated') {
-    const t = await readFile(join(ROOT, 'examples', e.id, e.translatedFile), 'utf8');
-    check(`lab ${e.id}: translated file is Verilog module`, t.includes(`module ${e.topModule}`));
-  }
 }
 check('lab roadmap examples labelled demo', catalog
   .filter((e) => ['audio-tone', 'camera-edge', 'pong'].includes(e.id))

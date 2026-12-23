@@ -529,7 +529,7 @@ export class WaveformViewer {
 
   zoom(factor: number, centerNs?: number) {
     const center = centerNs ?? this.viewStart + this.viewSpan / 2;
-    const span = Math.min(50_000_000, Math.max(2_000, this.viewSpan * factor));
+    const span = Math.min(50_000_000, Math.max(20, this.viewSpan * factor));
     const ratio = (center - this.viewStart) / this.viewSpan;
     this.viewSpan = span;
     this.viewStart = Math.max(0, center - span * ratio);
@@ -540,6 +540,19 @@ export class WaveformViewer {
     this.viewStart = 0;
     this.viewSpan = now;
     this.follow = false;
+    this.invalidate();
+  }
+  /** Show everything that happened, up to the last change (testbenches). */
+  showActivity() {
+    let last = 0;
+    for (const d of this.catalog) last = Math.max(last, d.transitions?.[d.transitions.length - 1]?.timeNs ?? 0);
+    if (!last) return;
+    this.follow = false;
+    this.viewStart = 0;
+    this.viewSpan = Math.max(20, last * 1.05);
+    this.cursorA = this.viewSpan * 0.35;
+    this.cursorB = this.viewSpan * 0.7;
+    this.renderRows();
     this.invalidate();
   }
   setFollow(on: boolean) {

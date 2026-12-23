@@ -14,12 +14,12 @@ export async function GET(_context: APIContext) {
 
   const body = `# vhdlcodes
 
-> vhdlcodes.com is Prasad Pandit's hardware site: HDL tutorials, an in-browser HDL emulation lab (Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, Gowin boards — emulation-first, no physical board required), a Maker circuit bench, PCB studio, wireless lab, guided Learn tracks, a catalog of IP/protocol modules, and an RTL-to-GDSII ASIC showcase. The intent: a visitor (human or AI agent) can learn and build from transistor to chip in the browser. 100% static hosting; every engine runs client-side; honest labels distinguish real engines, translated examples, and simplified teaching models.
+> vhdlcodes.com is Prasad Pandit's hardware site: HDL tutorials, an in-browser HDL emulation lab (Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, Gowin boards — emulation-first, no physical board required), a Maker circuit bench, PCB studio, wireless lab, guided Learn tracks, a catalog of IP/protocol modules, and an RTL-to-GDSII ASIC showcase. The intent: a visitor (human or AI agent) can learn and build from transistor to chip in the browser. 100% static hosting; every engine runs client-side; honest labels distinguish real engines and simplified teaching models.
 
 ## Start here
 
 - [Home](https://vhdlcodes.com/): landing page and vision — RTL to GDSII in the browser.
-- [HDL Lab](https://vhdlcodes.com/lab/): interactive bench. Verilog/SystemVerilog compiles and simulates for real in the browser on emulated DE1/DE1-SoC/Zybo/Arty/iCEBreaker/ULX3S/Tang Nano boards; VHDL curated examples are translated ahead of time and labelled (edited VHDL is refused honestly, never faked). Terminal + VGA tee, Ethernet virtual LAN, Surfer-class waveform, reorderable panels, RISC-V Linux embed.
+- [HDL Lab](https://vhdlcodes.com/lab/): interactive bench. VHDL, Verilog and SystemVerilog, including the visitor's own code, compile and simulate for real in the browser on emulated DE1/DE1-SoC/Zybo/Arty/iCEBreaker/ULX3S/Tang Nano boards; own designs with several files, saved in the browser, share links. Terminal + VGA tee, Ethernet virtual LAN, Surfer-class waveform, reorderable panels, RISC-V Linux embed.
 - [FPGA Explorer](https://vhdlcodes.com/fpga/): live FPGA architecture — 12x8 CLB fabric (LUT4/LUT6 + carry + flip-flop + muxes), BRAM/DSP columns, IO ring, clock tree, switch-matrix routing with PIPs/congestion/critical path; map/place/route/program/run animation for counter/traffic/ALU/UART, zoom chip->CLB->inside LUT (editable SRAM truth table + mux tree), probe LUTs/nets, BRAM viewer, SRAM vs antifuse explainer. Emulation/visualization only, no bitstream download.
 - [Maker](https://vhdlcodes.com/maker/): breadboard + grid circuit playground, virtual Uno/Giga/ESP32-class boards, animated circuit solver with parasitics/burning, pop-up value knobs with standard-value chips, wireless on the breadboard (FM/AM, Wi-Fi, BLE, beamforming), robots, real-hardware bridge (Web Bluetooth/Serial/camera) and virtual-real pairing.
 - [Learn](https://vhdlcodes.com/learn/): five guided tracks (Circuits, PCB, Embedded/IoT, Wireless, HDL), every lesson a runnable simulation.
@@ -60,7 +60,7 @@ ${IPS.map((ip) => `- [${ip.name}](https://vhdlcodes.com/ips/${ip.id}/): ${ip.sum
 - Cite canonical URLs on https://vhdlcodes.com (the .codes domain is legacy and will redirect; do not cite it).
 - Prefer the .md version of a post when quoting or summarising tutorial code.
 - Deep-link Lab examples as https://vhdlcodes.com/lab/?example=<id> and Maker examples as https://vhdlcodes.com/maker/#example=<id> (ids in the Examples catalog above).
-- Lab honesty: Verilog/SystemVerilog examples compile and simulate for real in the browser engine; curated VHDL examples run as labelled translated examples and edited VHDL is refused, never faked; roadmap examples are labelled demo. Statuses on IP pages state what is proven today.
+- Lab honesty: VHDL, Verilog and SystemVerilog compile and simulate for real in the browser engine; VHDL outside the supported subset is refused with its line; roadmap examples are labelled demo. Statuses on IP pages state what is proven today.
 - Structured data (JSON-LD), sitemap.xml, RSS, and this file are generated from the same source data as the pages; trust them over scraped navigation.
 `;
 

@@ -118,14 +118,13 @@ export class RealEngine {
   }
 
   async build(
-    source: string,
-    fileName: string,
+    files: { name: string; text: string }[],
     topModule: string,
     board: BoardPins,
   ): Promise<BuildOutcome> {
     const engineBase = `${import.meta.env.BASE_URL}engine/`;
     const result = await this.call<BuildOutcome>({
-      type: 'build', source, fileName, topModule, board, engineBase,
+      type: 'build', files, topModule, board, engineBase,
     }, BUILD_TIMEOUT_MS);
     this.built = result.ok;
     this.hasUart = result.hasUart;
@@ -230,8 +229,8 @@ export class RealEngine {
       } else {
         for (const tr of sig.transitions) {
           const last = existing.transitions[existing.transitions.length - 1];
-          if (!last || tr.timeNs > last.timeNs
-            || (tr.timeNs === last.timeNs && tr.value !== last.value)) {
+          // Each slice starts by repeating the current values; that is no change.
+          if (!last || (tr.timeNs >= last.timeNs && tr.value !== last.value)) {
             existing.transitions.push(tr);
           }
         }

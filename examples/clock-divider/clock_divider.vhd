@@ -1,7 +1,6 @@
--- Clock divider (VHDL) — translated example.
--- This curated VHDL was translated ahead of time and the
--- translation simulates for real. Editing this VHDL will not
--- run yet: in-browser VHDL is still in preview.
+-- Clock divider (VHDL).
+-- A counter divides the clock; each higher bit toggles half as often.
+-- Try it: change 19 downto 10 to other bits, or xor to and, then Build.
 -- Bench-scaled tap: LEDR shows count(19 downto 10) so the pattern
 -- moves visibly on the scaled bench clock. Flip SW to XOR the LEDs.
 library ieee;

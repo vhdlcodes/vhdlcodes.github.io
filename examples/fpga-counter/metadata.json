@@ -21,7 +21,6 @@
   "files": [
     "counter.v"
   ],
-  "translatedFile": null,
   "href": "/fpga/?example=fpga-counter",
   "order": 201
 }

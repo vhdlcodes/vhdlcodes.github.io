@@ -19,7 +19,6 @@
   "files": [
     "led_counter.v"
   ],
-  "translatedFile": null,
   "href": "/lab/?example=led-counter",
   "order": 1
 }

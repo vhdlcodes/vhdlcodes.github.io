@@ -20,7 +20,6 @@
   "files": [
     "alu.v"
   ],
-  "translatedFile": null,
   "href": "/fpga/?example=fpga-alu",
   "order": 203
 }

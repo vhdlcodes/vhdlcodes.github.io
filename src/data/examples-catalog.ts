@@ -22,7 +22,6 @@ export interface ExampleMeta {
   engine: string;
   topModule: string | null;
   files: string[];
-  translatedFile: string | null;
   href: string;
   order: number;
 }
@@ -35,7 +34,6 @@ export const FPGA_CATALOG = EXAMPLE_CATALOG.filter((e) => e.surface === 'fpga');
 
 export const ENGINE_LABEL: Record<string, string> = {
   real: 'real sim',
-  translated: 'translated example',
   demo: 'demo · planned',
   solver: 'circuit solver',
   fabric: 'FPGA fabric sim',

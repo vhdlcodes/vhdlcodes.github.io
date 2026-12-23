@@ -202,8 +202,10 @@ check('ai', 'close hides panel', await evaluate(`document.getElementById('ai-pan
 /* ---------- Lab ---------- */
 await goto('/lab/', 2400);
 check('lab', 'example bubbles = 9', await evaluate(`document.querySelectorAll('#examples .ex').length === 9`));
-check('lab', 'catalog cards = 42, count text', await evaluate(
-  `document.querySelectorAll('.catalog-card').length === 42 && document.getElementById('catalog-count').textContent.includes('42')`));
+const catalog = JSON.parse(await readFile(new URL('../src/data/examples-index.json', import.meta.url), 'utf8'));
+const catalogEntries = Array.isArray(catalog) ? catalog : catalog.examples;
+check('lab', 'catalog shows every example, count text', await evaluate(
+  `document.querySelectorAll('.catalog-card').length === ${catalogEntries.length} && document.getElementById('catalog-count').textContent.includes('${catalogEntries.length}')`));
 const catSearch = await evaluate(`(() => {
   const s = document.getElementById('catalog-search');
   s.value = 'uart'; s.dispatchEvent(new Event('input'));
@@ -273,15 +275,15 @@ await evaluate(`document.getElementById('vga-mode-bars').click()`);
 check('lab', 'VGA colour-bars mode toggles', await evaluate(
   `document.getElementById('vga-mode-bars').getAttribute('aria-pressed') === 'true'`));
 await evaluate(`document.getElementById('vga-mode-console').click()`);
-// Translated VHDL example
+// VHDL example
 await evaluate(`[...document.querySelectorAll('#examples .ex')].find(b => b.dataset.id === 'clock-divider').click()`);
 await sleep(500);
-check('lab', 'VHDL translated example labelled', await evaluate(
-  `/[Tt]ranslated/.test(document.getElementById('console').innerText) && document.getElementById('editor').value.includes('entity clock_divider')`));
+check('lab', 'VHDL example loads', await evaluate(
+  `/checks out/.test(document.getElementById('live-check').innerText) && document.getElementById('editor').value.includes('entity clock_divider')`));
 await evaluate(`document.getElementById('btn-build').click()`);
 await sleep(6000);
 const vhdlConsole = await evaluate(`document.getElementById('console').innerText`);
-check('lab', 'translated VHDL builds/simulates', !/error/i.test(vhdlConsole.split('\\n')[0]), vhdlConsole.slice(0, 200));
+check('lab', 'VHDL builds and simulates', !/error/i.test(vhdlConsole.split('\\n')[0]), vhdlConsole.slice(0, 200));
 // Demo roadmap honesty
 await evaluate(`[...document.querySelectorAll('#examples .ex')].find(b => b.dataset.id === 'pong').click()`);
 await sleep(700);
@@ -295,12 +297,14 @@ check('lab', 'no console errors during lab session', consoleErrors.length === 0,
 await goto('/maker/?example=antenna-2g4', 2600);
 check('maker', '?example= deep link loads antenna example', await evaluate(
   `document.body.innerText.includes('2.4 GHz antenna')`));
-check('maker', 'example cards = 24', await evaluate(`document.querySelectorAll('.example-card').length === 24`));
+const makerCount = catalogEntries.filter((e) => e.surface === 'maker').length;
+const makerShown = await evaluate(`new Set([...document.querySelectorAll('[data-example]')].map((e) => e.dataset.example)).size`);
+check('maker', 'every Maker example is offered', makerShown === makerCount, `${makerShown} of ${makerCount}`);
 await evaluate(`document.querySelector('[data-example="blink"]').click()`);
 await sleep(600);
 await evaluate(`document.getElementById('run-btn').click()`);
 await sleep(3000);
-const serial = await evaluate(`document.getElementById('serial').innerText`);
+const serial = await evaluate(`document.getElementById('serial').textContent`);
 check('maker', 'blink runs, serial output', /blink|ready/i.test(serial), serial.slice(0, 160));
 await evaluate(`document.getElementById('pause-btn')?.click()`);
 check('maker', 'pause responds', true);
@@ -321,7 +325,7 @@ await evaluate(`document.querySelector('[data-example="burn-demo"]').click()`);
 await sleep(500);
 await evaluate(`document.getElementById('run-btn').click()`);
 await sleep(3500);
-const burn = await evaluate(`document.getElementById('burn-log').innerText + '|' + document.getElementById('serial').innerText`);
+const burn = await evaluate(`document.getElementById('burn-log').textContent + '|' + document.getElementById('serial').textContent`);
 check('maker', 'burning demo logs the burn', /burn|smoke|over|current|power/i.test(burn), burn.slice(0, 200));
 // Wave viewer
 const wave = await evaluate(`(() => {
@@ -368,7 +372,7 @@ const j2 = await evaluate(`(() => {
   const q = document.getElementById('j2-q'); q.value = 160; q.dispatchEvent(new Event('input'));
   return document.getElementById('journey-step-label').textContent + '|' + document.getElementById('j2-out').innerText;
 })()`);
-check('wireless', 'step2 LC tank f0/Q/BW + RC fc readouts', /Step 2 of 7/.test(j2) && /1\/(2π√LC)/.test(j2) && /bandwidth/.test(j2) && /RC fc/.test(j2), j2.slice(0, 240));
+check('wireless', 'step2 LC tank f0/Q/BW + RC fc readouts', /Step 2 of 7/.test(j2) && /1\/\(2π√LC\)/.test(j2) && /bandwidth/.test(j2) && /RC fc/.test(j2), j2.slice(0, 240));
 await evaluate(`document.getElementById('jtab-3').click()`);
 const j3 = await evaluate(`(() => {
   const rx = document.getElementById('j3-rx'); rx.value = 145; rx.dispatchEvent(new Event('input'));
@@ -680,7 +684,7 @@ await goto('/processors/?example=riscv-fibonacci#execution', 1400);
 await evaluate(`document.querySelector('#rv-exec').scrollIntoView()`);
 await sleep(500);
 check('riscv-exec', 'execution viz + honest subset label', await evaluate(
-  `!!document.querySelector('#rv-canvas') && document.body.textContent.includes('RV32I-subset') && document.body.textContent.includes('not cycle-stepped')`));
+  `!!document.querySelector('#rv-canvas') && document.body.textContent.includes('Encodings are real RV32I') && document.body.textContent.includes('separate emulator')`));
 check('riscv-exec', 'listing asm+hex + regs x0-x31', await evaluate(
   `document.querySelectorAll('#rv-listing li').length >= 9 && document.querySelectorAll('#rv-regs span').length === 32`));
 for (let i = 0; i < 6; i++) { await evaluate(`document.querySelector('#rv-step').click()`); await sleep(220); }

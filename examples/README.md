@@ -30,14 +30,13 @@ examples/
 | `protocol` | `UART`, `Wi-Fi`, `Bluetooth LE`, … or `null` |
 | `description` | One-two sentences; shown in search results and llms.txt |
 | `expectedOutput` | What the visitor should see when it runs |
-| `engine` | Lab: `real` (compiles+simulates in browser), `translated` (curated VHDL translated ahead of time, labelled), `demo` (roadmap placeholder). Maker: `solver` |
+| `engine` | Lab: `real` (compiles+simulates in browser), `demo` (roadmap placeholder). Maker: `solver` |
 | `topModule` | Lab top module/entity name; `null` for Maker |
 | `files` | Code files in this folder, in editor-tab order |
-| `translatedFile` | For `translated` VHDL examples: the ahead-of-time translated Verilog file, else `null` |
 | `href` | Deep link that opens it running |
 | `order` | Sort order (Lab 1–99, Maker 100+) |
 
-## Add a Lab example (Verilog / SystemVerilog)
+## Add a Lab example (VHDL / Verilog / SystemVerilog)
 
 1. `mkdir examples/my-example`, write `my_example.v` (top module
    ports should match a bench board: `clk`, `SW`, `BTN`, `LD`, … —
@@ -48,11 +47,8 @@ examples/
    and the Lab glob loader picks the folder up. Done: bubbles,
    search, Home, Learn, llms all include it.
 
-VHDL examples: only curated, ahead-of-time translated examples run
-today (in-browser VHDL is in preview; edited VHDL is refused
-honestly, never faked). Add the `.vhd`, the translated `.v`, set
-`"engine": "translated"` and `translatedFile`. See
-`docs/vhdl-spike.md` for the translation recipe and provenance rules.
+VHDL examples work the same way with a `.vhd` file. `docs/vhdl.md` lists
+the supported VHDL.
 
 ## Add a Maker example
 

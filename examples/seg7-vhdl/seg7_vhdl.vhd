@@ -1,7 +1,5 @@
--- 7-segment decoder (VHDL) — translated example.
--- This curated VHDL was translated ahead of time and the
--- translation simulates for real. Editing this VHDL will not
--- run yet: in-browser VHDL is still in preview.
+-- 7-segment decoder (VHDL).
+-- Try it: change the pattern for one digit, press Build, flip switches.
 -- SW[3:0] selects the hex digit; HEX0 shows it (active-low).
 library ieee;
 use ieee.std_logic_1164.all;

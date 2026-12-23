@@ -23,7 +23,6 @@
       "files": [
         "led_counter.v"
       ],
-      "translatedFile": null,
       "href": "/lab/?example=led-counter",
       "order": 1
     },
@@ -48,7 +47,6 @@
       "files": [
         "uart_echo.v"
       ],
-      "translatedFile": null,
       "href": "/lab/?example=uart-echo",
       "order": 2
     },
@@ -73,7 +71,6 @@
       "files": [
         "seg7_decoder.v"
       ],
-      "translatedFile": null,
       "href": "/lab/?example=seg7",
       "order": 3
     },
@@ -98,14 +95,13 @@
       "files": [
         "vga_bars.sv"
       ],
-      "translatedFile": null,
       "href": "/lab/?example=vga-bars",
       "order": 4
     },
     {
       "id": "clock-divider",
       "title": "Clock divider (VHDL)",
-      "label": "Clock divider (VHDL) · translated example",
+      "label": "Clock divider (VHDL)",
       "surface": "lab",
       "language": "vhdl",
       "board": "DE1",
@@ -116,21 +112,20 @@
         "clock"
       ],
       "protocol": null,
-      "description": "The 2016 tutorial clock divider in VHDL, run as a labelled translated example.",
+      "description": "The 2016 tutorial clock divider in VHDL.",
       "expectedOutput": "LEDR shows counter bits XOR SW; pattern moves on the scaled bench clock.",
-      "engine": "translated",
+      "engine": "real",
       "topModule": "clock_divider",
       "files": [
         "clock_divider.vhd"
       ],
-      "translatedFile": "clock_divider.translated.v",
       "href": "/lab/?example=clock-divider",
       "order": 5
     },
     {
       "id": "seg7-vhdl",
       "title": "7-segment decoder (VHDL)",
-      "label": "7-seg decoder (VHDL) · translated example",
+      "label": "7-seg decoder (VHDL)",
       "surface": "lab",
       "language": "vhdl",
       "board": "DE1",
@@ -141,14 +136,13 @@
         "display"
       ],
       "protocol": null,
-      "description": "VHDL hex-to-seven-segment decoder, run as a labelled translated example.",
+      "description": "VHDL hex-to-seven-segment decoder.",
       "expectedOutput": "SW[3:0] selects the hex digit on HEX0 (active-low).",
-      "engine": "translated",
+      "engine": "real",
       "topModule": "seg7_vhdl",
       "files": [
         "seg7_vhdl.vhd"
       ],
-      "translatedFile": "seg7_vhdl.translated.v",
       "href": "/lab/?example=seg7-vhdl",
       "order": 6
     },
@@ -171,7 +165,6 @@
       "engine": "demo",
       "topModule": "tone_gen",
       "files": [],
-      "translatedFile": null,
       "href": "/lab/?example=audio-tone",
       "order": 7
     },
@@ -194,7 +187,6 @@
       "engine": "demo",
       "topModule": "edge_detect",
       "files": [],
-      "translatedFile": null,
       "href": "/lab/?example=camera-edge",
       "order": 8
     },
@@ -217,7 +209,6 @@
       "engine": "demo",
       "topModule": "pong",
       "files": [],
-      "translatedFile": null,
       "href": "/lab/?example=pong",
       "order": 9
     },
@@ -362,7 +353,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=blink",
       "order": 110,
       "wireless": null,
@@ -391,7 +381,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=pwm-fade",
       "order": 111,
       "wireless": null,
@@ -420,7 +409,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=button-debounce",
       "order": 112,
       "wireless": null,
@@ -449,7 +437,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=divider-adc",
       "order": 113,
       "wireless": null,
@@ -478,7 +465,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=transistor-switch",
       "order": 114,
       "wireless": null,
@@ -507,7 +493,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=cap-discharge",
       "order": 115,
       "wireless": null,
@@ -536,7 +521,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=tone-melody",
       "order": 116,
       "wireless": null,
@@ -565,7 +549,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=pwm-volume",
       "order": 117,
       "wireless": null,
@@ -594,7 +577,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=transistor-amp",
       "order": 118,
       "wireless": null,
@@ -624,7 +606,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=radio-audio",
       "order": 119,
       "wireless": "radio",
@@ -653,7 +634,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=crystal-radio",
       "order": 120,
       "wireless": "radio",
@@ -682,7 +662,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=fm-tank",
       "order": 121,
       "wireless": "radio",
@@ -711,7 +690,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=wifi-web-led",
       "order": 122,
       "wireless": "wifi",
@@ -740,7 +718,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=robot-line",
       "order": 123,
       "wireless": null,
@@ -777,7 +754,6 @@
       ],
       "title": "2.4 GHz antenna + matching network",
       "topModule": null,
-      "translatedFile": null,
       "wireless": "wifi"
     },
     {
@@ -801,7 +777,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=esp32-web-led",
       "order": 124,
       "wireless": "wifi",
@@ -830,7 +805,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=relay-servo",
       "order": 125,
       "wireless": null,
@@ -859,7 +833,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=switches",
       "order": 126,
       "wireless": null,
@@ -888,7 +861,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=burn-demo",
       "order": 127,
       "wireless": null,
@@ -916,7 +888,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=seven-seg",
       "order": 128,
       "wireless": null,
@@ -946,7 +917,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=fm-radio-breadboard",
       "order": 129,
       "wireless": "radio",
@@ -975,7 +945,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=wifi-module-breadboard",
       "order": 130,
       "wireless": "wifi",
@@ -1005,7 +974,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=ble-beacon-breadboard",
       "order": 131,
       "wireless": "ble",
@@ -1034,7 +1002,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=beamforming-grid",
       "order": 132,
       "wireless": "beam",
@@ -1064,7 +1031,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=opamp-amp",
       "order": 133,
       "wireless": null,
@@ -1094,7 +1060,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=comparator-thermostat",
       "order": 134,
       "wireless": null,
@@ -1124,7 +1089,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=timer555-blinker",
       "order": 135,
       "wireless": null,
@@ -1154,7 +1118,6 @@
       "files": [
         "sketch.ino"
       ],
-      "translatedFile": null,
       "href": "/maker/#example=logic-playground",
       "order": 136,
       "wireless": null,
@@ -1185,7 +1148,6 @@
       "files": [
         "counter.v"
       ],
-      "translatedFile": null,
       "href": "/fpga/?example=fpga-counter",
       "order": 201
     },
@@ -1211,7 +1173,6 @@
       "files": [
         "traffic.v"
       ],
-      "translatedFile": null,
       "href": "/fpga/?example=fpga-traffic",
       "order": 202
     },
@@ -1237,7 +1198,6 @@
       "files": [
         "alu.v"
       ],
-      "translatedFile": null,
       "href": "/fpga/?example=fpga-alu",
       "order": 203
     },
@@ -1263,7 +1223,6 @@
       "files": [
         "uart_tx.v"
       ],
-      "translatedFile": null,
       "href": "/fpga/?example=fpga-uart",
       "order": 204
     }

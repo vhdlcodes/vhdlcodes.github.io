@@ -6,3 +6,4 @@ dist/
 .*-test-build/
 .catalog-build/
 shots/
+.correctness-build/
