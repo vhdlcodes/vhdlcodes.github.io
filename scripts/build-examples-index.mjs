@@ -22,7 +22,7 @@ for (const name of (await readdir(DIR)).sort()) {
   }
   if (meta.id !== name) errors.push(`${name}: metadata id "${meta.id}" != folder name`);
   if (!DIFFICULTIES.includes(meta.difficulty)) errors.push(`${name}: bad difficulty "${meta.difficulty}"`);
-  if (!['lab', 'maker', 'fpga'].includes(meta.surface)) errors.push(`${name}: bad surface "${meta.surface}"`);
+  if (!['lab', 'maker', 'fpga', 'riscv'].includes(meta.surface)) errors.push(`${name}: bad surface "${meta.surface}"`);
   for (const f of meta.files ?? []) {
     if (!existsSync(join(DIR, name, f))) errors.push(`${name}: listed file ${f} not on disk`);
   }
@@ -40,4 +40,4 @@ await writeFile(
   join(ROOT, 'src/data/examples-index.json'),
   JSON.stringify({ generated: 'scripts/build-examples-index.mjs', count: entries.length, examples: entries }, null, 2) + '\n',
 );
-console.log(`examples index: ${entries.length} examples (${entries.filter((e) => e.surface === 'lab').length} lab, ${entries.filter((e) => e.surface === 'maker').length} maker, ${entries.filter((e) => e.surface === 'fpga').length} fpga)`);
+console.log(`examples index: ${entries.length} examples (${entries.filter((e) => e.surface === 'lab').length} lab, ${entries.filter((e) => e.surface === 'maker').length} maker, ${entries.filter((e) => e.surface === 'fpga').length} fpga, ${entries.filter((e) => e.surface === 'riscv').length} riscv)`);

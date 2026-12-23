@@ -1,6 +1,6 @@
 {
   "generated": "scripts/build-examples-index.mjs",
-  "count": 37,
+  "count": 42,
   "examples": [
     {
       "id": "led-counter",
@@ -220,6 +220,126 @@
       "translatedFile": null,
       "href": "/lab/?example=pong",
       "order": 9
+    },
+    {
+      "id": "riscv-add-loop",
+      "title": "Add loop (sum 1..5)",
+      "label": "Add loop (sum 1..5)",
+      "surface": "riscv",
+      "language": "asm",
+      "board": "RV32I core",
+      "difficulty": "beginner",
+      "tags": [
+        "riscv",
+        "cpu",
+        "pipeline"
+      ],
+      "protocol": "loop",
+      "description": "Sum 1..5 with a backwards branch; PC sequence and accumulator visible per cycle.",
+      "expectedOutput": "x1 = 15 at halt",
+      "engine": "rv32i",
+      "topModule": "main",
+      "files": [
+        "main.s"
+      ],
+      "href": "/processors/?example=riscv-add-loop#execution",
+      "order": 60
+    },
+    {
+      "id": "riscv-fibonacci",
+      "title": "Fibonacci in registers",
+      "label": "Fibonacci in registers",
+      "surface": "riscv",
+      "language": "asm",
+      "board": "RV32I core",
+      "difficulty": "beginner",
+      "tags": [
+        "riscv",
+        "cpu",
+        "pipeline"
+      ],
+      "protocol": "fibonacci",
+      "description": "Eight Fibonacci iterations in registers; dense dependencies show forwarding in pipeline view.",
+      "expectedOutput": "x2 = 34 at halt",
+      "engine": "rv32i",
+      "topModule": "main",
+      "files": [
+        "main.s"
+      ],
+      "href": "/processors/?example=riscv-fibonacci#execution",
+      "order": 61
+    },
+    {
+      "id": "riscv-load-store",
+      "title": "Load / store + load-use hazard",
+      "label": "Load / store + load-use hazard",
+      "surface": "riscv",
+      "language": "asm",
+      "board": "RV32I core",
+      "difficulty": "beginner",
+      "tags": [
+        "riscv",
+        "cpu",
+        "pipeline"
+      ],
+      "protocol": "memory",
+      "description": "Store, load back, double. The add after lw triggers the classic load-use bubble.",
+      "expectedOutput": "x4 = 84, mem[1] = 84",
+      "engine": "rv32i",
+      "topModule": "main",
+      "files": [
+        "main.s"
+      ],
+      "href": "/processors/?example=riscv-load-store#execution",
+      "order": 62
+    },
+    {
+      "id": "riscv-branch",
+      "title": "Branch taken / not taken",
+      "label": "Branch taken / not taken",
+      "surface": "riscv",
+      "language": "asm",
+      "board": "RV32I core",
+      "difficulty": "beginner",
+      "tags": [
+        "riscv",
+        "cpu",
+        "pipeline"
+      ],
+      "protocol": "branch",
+      "description": "beq taken, bne not taken; predictor learns and flushes on mispredict in pipeline view.",
+      "expectedOutput": "x3 = 2, x4 = 102",
+      "engine": "rv32i",
+      "topModule": "main",
+      "files": [
+        "main.s"
+      ],
+      "href": "/processors/?example=riscv-branch#execution",
+      "order": 63
+    },
+    {
+      "id": "riscv-uart-out",
+      "title": "UART out via MMIO",
+      "label": "UART out via MMIO",
+      "surface": "riscv",
+      "language": "asm",
+      "board": "RV32I core",
+      "difficulty": "beginner",
+      "tags": [
+        "riscv",
+        "cpu",
+        "pipeline"
+      ],
+      "protocol": "uart",
+      "description": "Store characters to 0x1000 — memory-mapped UART TX, exactly like real hardware.",
+      "expectedOutput": "OUT = Hi!",
+      "engine": "rv32i",
+      "topModule": "main",
+      "files": [
+        "main.s"
+      ],
+      "href": "/processors/?example=riscv-uart-out#execution",
+      "order": 64
     },
     {
       "id": "blink",

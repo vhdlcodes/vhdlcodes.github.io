@@ -1,0 +1,24 @@
+{
+  "id": "riscv-uart-out",
+  "title": "UART out via MMIO",
+  "label": "UART out via MMIO",
+  "surface": "riscv",
+  "language": "asm",
+  "board": "RV32I core",
+  "difficulty": "beginner",
+  "tags": [
+    "riscv",
+    "cpu",
+    "pipeline"
+  ],
+  "protocol": "uart",
+  "description": "Store characters to 0x1000 \u2014 memory-mapped UART TX, exactly like real hardware.",
+  "expectedOutput": "OUT = Hi!",
+  "engine": "rv32i",
+  "topModule": "main",
+  "files": [
+    "main.s"
+  ],
+  "href": "/processors/?example=riscv-uart-out#execution",
+  "order": 64
+}

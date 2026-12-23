@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RiscvLinux from '../components/RiscvLinux.astro';
+import RiscvExecution from '../components/RiscvExecution.astro';
 ---
 
 <BaseLayout
@@ -17,7 +18,8 @@ import RiscvLinux from '../components/RiscvLinux.astro';
         web itself — with honest labels on how.
       </p>
       <div class="cta">
-        <a class="btn solid" href="#boot">Boot Linux below ↓</a>
+        <a class="btn solid" href="#execution">Step the core ↓</a>
+        <a class="btn" href="#boot">Boot Linux</a>
         <a class="btn" href="/lab/">Open the Lab console →</a>
         <a class="btn" href="/ips/riscv-linux/">Catalog entry</a>
       </div>
@@ -85,9 +87,18 @@ import RiscvLinux from '../components/RiscvLinux.astro';
         .card .meta a{color:#2dd4bf;text-decoration:none}
       </style>
     </section>
+
+    <section class="block reveal" id="execution" style="padding-top:36px">
+      <div class="sec-head">
+        <span class="no">03</span><h2 style="font-size:32px">Watch a RISC-V core execute, cycle by cycle</h2>
+        <p>Single-cycle or 5-stage pipeline — same program, two lenses. Step it, reverse it, break on it.</p>
+      </div>
+      <RiscvExecution />
+    </section>
+
     <section class="block reveal" id="boot" style="padding-top:36px">
       <div class="sec-head">
-        <span class="no">02</span><h2 style="font-size:32px">Boot Linux — for real, in this tab</h2>
+        <span class="no">04</span><h2 style="font-size:32px">Boot Linux — for real, in this tab</h2>
         <p>Real kernel, real shell, root filesystem built for this site. Nothing is a recording.</p>
       </div>
       <RiscvLinux />
@@ -95,7 +106,7 @@ import RiscvLinux from '../components/RiscvLinux.astro';
 
     <section class="block reveal" style="padding-top:36px;margin-bottom:84px">
       <div class="sec-head">
-        <span class="no">03</span><h2 style="font-size:32px">Why it matters</h2>
+        <span class="no">05</span><h2 style="font-size:32px">Why it matters</h2>
       </div>
       <div class="prose" style="padding-bottom:0;max-width:860px">
         <p>

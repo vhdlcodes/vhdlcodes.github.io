@@ -17,7 +17,7 @@ const check = (name, ok, extra = '') => {
 
 const index = JSON.parse(await readFile(join(ROOT, 'src/data/examples-index.json'), 'utf8'));
 const catalog = index.examples;
-check('catalog has >= 37 examples', catalog.length >= 37, String(catalog.length));
+check('catalog has >= 37 examples', catalog.length >= 42, String(catalog.length));
 check('index count matches entries', index.count === catalog.length);
 
 const folders = (await readdir(join(ROOT, 'examples'))).filter((f) =>
@@ -31,6 +31,7 @@ check('all metadata complete', catalog.every((e) =>
 check('hrefs are deep links', catalog.every((e) =>
   e.surface === 'lab' ? e.href === `/lab/?example=${e.id}`
   : e.surface === 'fpga' ? e.href === `/fpga/?example=${e.id}`
+  : e.surface === 'riscv' ? e.href === `/processors/?example=${e.id}#execution`
   : e.href === `/maker/#example=${e.id}`));
 
 // Lab code files: real HDL, top module present.

@@ -1,0 +1,24 @@
+{
+  "id": "riscv-fibonacci",
+  "title": "Fibonacci in registers",
+  "label": "Fibonacci in registers",
+  "surface": "riscv",
+  "language": "asm",
+  "board": "RV32I core",
+  "difficulty": "beginner",
+  "tags": [
+    "riscv",
+    "cpu",
+    "pipeline"
+  ],
+  "protocol": "fibonacci",
+  "description": "Eight Fibonacci iterations in registers; dense dependencies show forwarding in pipeline view.",
+  "expectedOutput": "x2 = 34 at halt",
+  "engine": "rv32i",
+  "topModule": "main",
+  "files": [
+    "main.s"
+  ],
+  "href": "/processors/?example=riscv-fibonacci#execution",
+  "order": 61
+}

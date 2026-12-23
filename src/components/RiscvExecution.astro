@@ -1,0 +1,348 @@
+
+---
+// RISC-V execution visualization (build19): single-cycle + 5-stage
+// pipeline views of an RV32I-subset teaching core. Original design
+// in site OLED/liquid-glass style. Linux lane below stays a WASM
+// emulator and is NOT cycle-stepped — labelled as such.
+import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
+---
+<div class="rv" id="rv-exec">
+  <div class="rv-bar" role="group" aria-label="Program">
+    {RISCV_PROGRAMS.map((p, i) => (
+      <button type="button" class="rv-prog" data-prog={p.id} aria-pressed={i === 1 ? 'true' : 'false'}>{p.title}</button>
+    ))}
+  </div>
+  <div class="rv-bar" role="group" aria-label="View and controls">
+    <button type="button" class="rv-view" data-view="single" aria-pressed="true">Single-cycle</button>
+    <button type="button" class="rv-view" data-view="pipe" aria-pressed="false">5-stage pipeline</button>
+    <span class="rv-sep"></span>
+    <button type="button" id="rv-step">Step ⏭</button>
+    <button type="button" id="rv-back">◀ Reverse</button>
+    <button type="button" id="rv-run" aria-pressed="false">▶ Run</button>
+    <button type="button" id="rv-reset">↺ Reset</button>
+    <label class="rv-speed">speed <input id="rv-speed" type="range" min="1" max="10" value="4" aria-label="Execution speed" /></label>
+    <label class="rv-speed">watch
+      <select id="rv-watch" aria-label="Watchpoint register">
+        <option value="-1">none</option>
+        {Array.from({ length: 32 }, (_, i) => <option value={i}>x{i}</option>)}
+      </select>
+    </label>
+  </div>
+  <p class="rv-status mono" id="rv-status" aria-live="polite"></p>
+  <div class="rv-grid">
+    <div class="rv-col">
+      <canvas id="rv-canvas" width="720" height="430" aria-label="CPU datapath diagram"></canvas>
+      <div class="rv-phases mono" id="rv-phases" aria-label="Instruction phases">
+        <span data-phase="fetch">FETCH</span><span data-phase="decode">DECODE</span><span data-phase="execute">EXECUTE</span><span data-phase="memory">MEMORY</span><span data-phase="writeback">WRITEBACK</span>
+      </div>
+      <div class="rv-stages mono" id="rv-stages" hidden aria-label="Pipeline stages"></div>
+      <canvas id="rv-wave" width="720" height="120" aria-label="Clock PC and register waveform"></canvas>
+      <p class="rv-note" id="rv-teach"></p>
+    </div>
+    <div class="rv-col">
+      <h3>Program <span class="rv-hint">(click line = breakpoint ●)</span></h3>
+      <ol class="rv-listing mono" id="rv-listing"></ol>
+      <h3>IR decode</h3>
+      <p class="mono rv-ir" id="rv-ir">—</p>
+      <h3>Control signals</h3>
+      <p class="mono rv-ctrl" id="rv-ctrl">—</p>
+      <h3>OUT (UART MMIO 0x1000)</h3>
+      <p class="mono rv-out" id="rv-out" aria-live="polite">—</p>
+      <h3>Counters</h3>
+      <p class="mono" id="rv-counters">—</p>
+      <div id="rv-predictor-wrap" hidden>
+        <h3>Branch predictor (2-bit, simplified)</h3>
+        <p class="mono rv-pred" id="rv-predictor">—</p>
+      </div>
+    </div>
+  </div>
+  <h3>Register file x0–x31 <span class="rv-hint">(glow = recently written)</span></h3>
+  <div class="rv-regs mono" id="rv-regs"></div>
+  <h3>Data memory (words)</h3>
+  <div class="rv-mem mono" id="rv-mem"></div>
+  <p class="rv-note">
+    Honest label: a bare-metal <strong>RV32I-subset</strong> teaching core
+    ({SUPPORTED.join(', ')}; pseudo li/mv/j). Real RV32I encodings, simplified
+    pipeline hazards/predictor. The Linux machine below is a separate WASM
+    emulator lane — fast, not cycle-stepped. Two lenses, don't conflate them.
+  </p>
+</div>
+
+<style>
+  .rv-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+  .rv-bar button{padding:8px 14px;border-radius:999px;border:1px solid rgba(148,197,216,.35);background:rgba(16,24,32,.6);color:var(--text);cursor:pointer}
+  .rv-bar button[aria-pressed="true"]{background:linear-gradient(135deg,#2dd4bf,#0ea5b7);color:#04202a;font-weight:700}
+  .rv-sep{width:14px}
+  .rv-speed{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+  .rv-status{color:#5eead4;min-height:20px}
+  .rv-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}
+  @media (max-width:900px){.rv-grid{grid-template-columns:1fr}}
+  #rv-canvas,#rv-wave{width:100%;height:auto;border-radius:18px;border:1px solid rgba(148,197,216,.22);background:#05090d}
+  .rv-phases,.rv-stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  :global(.rv-phases span),:global(.rv-stages span){padding:6px 10px;border-radius:10px;border:1px solid rgba(148,197,216,.3);font-size:12px;color:var(--muted)}
+  :global(.rv-phases span.on){background:rgba(45,212,191,.25);color:#5eead4;border-color:#2dd4bf}
+  :global(.rv-stages span){flex:1;text-align:center;min-width:110px}
+  :global(.rv-stages b){display:block;color:#5eead4;font-size:11px;letter-spacing:.08em}
+  :global(.rv-stages .bubble){border-color:#f59e0b;color:#fbbf24}
+  :global(.rv-stages .fwd){border-color:#a78bfa}
+  .rv-listing{list-style:none;padding:0;margin:0;font-size:13px}
+  :global(.rv-listing li){padding:5px 9px;border-radius:8px;cursor:pointer;display:flex;gap:10px;justify-content:space-between}
+  :global(.rv-listing li.cur){background:rgba(45,212,191,.18);color:#ccfbf1}
+  :global(.rv-listing li .bp){color:#f87171;visibility:hidden}
+  :global(.rv-listing li.hasbp .bp){visibility:visible}
+  :global(.rv-listing .hex){color:var(--muted)}
+  .rv-ir,.rv-ctrl,.rv-out,.rv-pred{font-size:13px;color:#a5f3fc;word-break:break-all}
+  .rv-out{font-size:20px;color:#fbbf24;min-height:26px}
+  .rv-regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;font-size:12.5px}
+  :global(.rv-regs span){padding:6px 8px;border-radius:10px;background:rgba(16,24,32,.65);border:1px solid rgba(148,197,216,.18);transition:box-shadow .6s,border-color .6s}
+  :global(.rv-regs span.hot){border-color:#2dd4bf;box-shadow:0 0 14px rgba(45,212,191,.55)}
+  .rv-mem{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;font-size:12.5px}
+  :global(.rv-mem span){padding:6px 8px;border-radius:10px;background:rgba(16,24,32,.65);border:1px solid rgba(148,197,216,.18)}
+  :global(.rv-mem span.hot){border-color:#f59e0b;box-shadow:0 0 12px rgba(245,158,11,.5)}
+  .rv-stages[hidden]{display:none}
+  .rv-note{color:var(--muted);font-size:14px;line-height:1.55}
+  .rv-hint{color:var(--muted);font-size:12px;font-weight:400}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+</style>
+
+<script>
+  import {
+    assemble, decode, freshState, stepSingle, freshPipeline, stepPipeline,
+    cpi, RISCV_PROGRAMS, MMIO_OUT,
+  } from '../riscv/cpu';
+
+  const $ = (s: string) => document.querySelector(s) as HTMLElement;
+  let progId = new URLSearchParams(location.search).get('example') || 'riscv-fibonacci';
+  if (!RISCV_PROGRAMS.some((p) => p.id === progId)) progId = 'riscv-fibonacci';
+  let view: 'single' | 'pipe' = 'single';
+  let program = assemble(RISCV_PROGRAMS.find((p) => p.id === progId)!.source);
+  let state = freshState();
+  let pipe = freshPipeline();
+  let history: string[] = [];
+  let breakpoints = new Set<number>();
+  let running = false;
+  let timer: number | undefined;
+  let phaseIdx = -1;
+  let lastInstr: any = null;
+  let waveHist: { pc: number; reg: number }[] = [];
+
+  const curState = () => (view === 'single' ? state : pipe.state);
+  const snapshot = () => JSON.stringify({ state, pipe, lastInstr, waveHist });
+  const restore = (snap: string) => {
+    const o = JSON.parse(snap);
+    state = o.state; pipe = o.pipe; lastInstr = o.lastInstr; waveHist = o.waveHist;
+  };
+
+  function loadProgram(id: string) {
+    progId = id;
+    const prog = RISCV_PROGRAMS.find((p) => p.id === id)!;
+    program = assemble(prog.source);
+    state = freshState(); pipe = freshPipeline();
+    history = []; breakpoints = new Set(); lastInstr = null; waveHist = []; phaseIdx = -1;
+    $('#rv-teach').textContent = prog.teach;
+    document.querySelectorAll('.rv-prog').forEach((b) =>
+      b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.prog === id)));
+    render();
+  }
+
+  function doStep() {
+    history.push(snapshot());
+    if (history.length > 400) history.shift();
+    if (view === 'single') {
+      lastInstr = stepSingle(state, program);
+      phaseIdx = 0;
+      const iv = window.setInterval(() => {
+        phaseIdx++;
+        renderPhases();
+        if (phaseIdx >= 4) window.clearInterval(iv);
+      }, 110);
+    } else {
+      stepPipeline(pipe, program);
+      const ex = pipe.stages.MEM;
+      lastInstr = ex && !ex.bubble ? ex.instr : lastInstr;
+    }
+    const s = curState();
+    waveHist.push({ pc: s.pc, reg: s.regs[Number((document.querySelector('#rv-watch') as HTMLSelectElement).value)] || s.regs[1] });
+    if (waveHist.length > 48) waveHist.shift();
+    render();
+    // watchpoint / breakpoint stop
+    const watch = Number((document.querySelector('#rv-watch') as HTMLSelectElement).value);
+    if (running && watch >= 0 && s.lastRd === watch) stopRun(`watchpoint: x${watch} written = ${s.regs[watch]}`);
+    if (running && breakpoints.has(s.pc)) stopRun(`breakpoint at pc 0x${s.pc.toString(16)}`);
+    if (s.halted && (view === 'single' || (!pipe.stages.EX && !pipe.stages.MEM && !pipe.stages.WB))) {
+      stopRun('halted (ecall) — reverse-step or reset to replay');
+    }
+  }
+
+  function stopRun(msg?: string) {
+    running = false;
+    if (timer) window.clearInterval(timer);
+    const btn = $('#rv-run');
+    btn.textContent = '▶ Run'; btn.setAttribute('aria-pressed', 'false');
+    if (msg) $('#rv-status').textContent = msg;
+  }
+
+  function renderPhases() {
+    document.querySelectorAll('#rv-phases span').forEach((el, i) => {
+      (el as HTMLElement).className = i === phaseIdx ? 'on' : '';
+    });
+  }
+
+  function drawDatapath() {
+    const cv = document.querySelector('#rv-canvas') as HTMLCanvasElement;
+    const ctx = cv.getContext('2d')!;
+    const s = curState();
+    const W = cv.width, H = cv.height;
+    ctx.fillStyle = '#05090d'; ctx.fillRect(0, 0, W, H);
+    const box = (x: number, y: number, w: number, h: number, title: string, body: string, glow = false) => {
+      ctx.fillStyle = glow ? 'rgba(45,212,191,.16)' : 'rgba(16,24,32,.9)';
+      ctx.strokeStyle = glow ? '#2dd4bf' : 'rgba(148,197,216,.4)';
+      ctx.lineWidth = glow ? 2 : 1;
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5eead4'; ctx.font = 'bold 12px ui-monospace,monospace';
+      ctx.fillText(title, x + 12, y + 22);
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '15px ui-monospace,monospace';
+      body.split('\n').forEach((line, i) => ctx.fillText(line, x + 12, y + 46 + i * 20));
+    };
+    const wire = (x1: number, y1: number, x2: number, y2: number, label: string, active: boolean) => {
+      ctx.strokeStyle = active ? '#fbbf24' : 'rgba(148,197,216,.35)';
+      ctx.lineWidth = active ? 2.5 : 1.2;
+      ctx.beginPath(); ctx.moveTo(x1, y1);
+      ctx.lineTo((x1 + x2) / 2, y1); ctx.lineTo((x1 + x2) / 2, y2); ctx.lineTo(x2, y2); ctx.stroke();
+      // travelling value dot
+      if (active) {
+        const t = (Date.now() % 900) / 900;
+        const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+        ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = active ? '#fbbf24' : '#64748b'; ctx.font = '11px ui-monospace,monospace';
+      ctx.fillText(label, (x1 + x2) / 2 - 14, Math.min(y1, y2) - 6);
+    };
+    const instr = lastInstr || program[s.pc / 4];
+    box(24, 30, 150, 84, 'PC', `0x${s.pc.toString(16).padStart(4, '0')}\ncycle ${s.cycles}`, true);
+    box(24, 150, 210, 84, 'INSTRUCTION MEM', instr ? `${instr.asm}\n0x${instr.word.toString(16).padStart(8, '0')}` : '—');
+    box(24, 300, 210, 84, 'CONTROL', Object.entries(s.control).filter(([, v]) => v).map(([k]) => k).join(' ') || '—');
+    box(290, 60, 180, 110, 'REGISTER FILE', `rs1 x${instr?.rs1 ?? 0} = ${instr ? s.regs[instr.rs1] : 0}\nrs2 x${instr?.rs2 ?? 0} = ${instr ? s.regs[instr.rs2] : 0}\nrd  x${instr?.rd ?? 0}`, s.lastRd >= 0);
+    box(520, 60, 176, 110, 'ALU', `${s.alu.op}\n${s.alu.a} , ${s.alu.b}\n= ${s.alu.result}`, !!instr);
+    box(520, 220, 176, 96, 'DATA MEM / IO', s.lastMemAddr >= 0
+      ? `addr 0x${s.lastMemAddr.toString(16)}${s.lastMemAddr === MMIO_OUT ? ' (UART)' : ''}` : 'idle',
+      s.lastMemAddr >= 0);
+    box(290, 250, 180, 96, 'OUT', s.out || '—', !!s.out);
+    wire(174, 72, 290, 100, 'addr', true);
+    wire(234, 190, 290, 130, 'IR', true);
+    wire(470, 100, 520, 100, 'A/B', true);
+    wire(608, 170, 608, 220, 'addr/data', s.lastMemAddr >= 0);
+    wire(520, 268, 470, 290, 'wb', s.lastRd >= 0);
+    ctx.fillStyle = '#94a3b8'; ctx.font = '12px ui-monospace,monospace';
+    ctx.fillText(view === 'single' ? 'single-cycle datapath — one instruction per cycle' : '5-stage pipeline datapath — forwarding + hazards below', 24, H - 14);
+  }
+
+  function drawWave() {
+    const cv = document.querySelector('#rv-wave') as HTMLCanvasElement;
+    const ctx = cv.getContext('2d')!;
+    ctx.fillStyle = '#05090d'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const rows: [string, (h: any) => number, string][] = [
+      ['clk', (_h, i = 0) => i % 2, '#5eead4'],
+      ['pc', (h) => h.pc, '#fbbf24'],
+      ['reg', (h) => h.reg, '#a78bfa'],
+    ];
+    rows.forEach(([label, fn, color], r) => {
+      const y0 = 14 + r * 36;
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px ui-monospace,monospace';
+      ctx.fillText(label, 8, y0 + 14);
+      const vals = waveHist.map((h, i) => (label === 'clk' ? i % 2 : fn(h)));
+      const max = Math.max(1, ...vals);
+      ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.beginPath();
+      vals.forEach((v, i) => {
+        const x = 48 + i * ((cv.width - 60) / 47);
+        const y = y0 + 22 - (v / max) * 20;
+        if (i === 0) ctx.moveTo(x, y); else { ctx.lineTo(x, y); }
+      });
+      ctx.stroke();
+    });
+  }
+
+  function render() {
+    const s = curState();
+    drawDatapath(); drawWave(); renderPhases();
+    // listing
+    $('#rv-listing').innerHTML = program.map((ins) => `
+      <li data-pc="${ins.pc}" class="${ins.pc === s.pc ? 'cur' : ''} ${breakpoints.has(ins.pc) ? 'hasbp' : ''}">
+        <span><span class="bp">●</span> ${ins.label ? ins.label + ': ' : ''}${ins.asm}</span>
+        <span class="hex">0x${ins.pc.toString(16).padStart(2, '0')} · ${ins.word.toString(16).padStart(8, '0')}</span>
+      </li>`).join('');
+    document.querySelectorAll('#rv-listing li').forEach((li) => {
+      li.addEventListener('click', () => {
+        const pc = Number((li as HTMLElement).dataset.pc);
+        breakpoints.has(pc) ? breakpoints.delete(pc) : breakpoints.add(pc);
+        render();
+      });
+    });
+    const instr = lastInstr || program[s.pc / 4];
+    if (instr) {
+      const d = decode(instr);
+      $('#rv-ir').textContent =
+        `${instr.word.toString(2).padStart(32, '0')}  opcode=${d.opcode.toString(2).padStart(7, '0')} rd=x${d.rd} funct3=${d.funct3} rs1=x${d.rs1} rs2=x${d.rs2} funct7=${d.funct7} imm=${d.imm}`;
+    }
+    $('#rv-ctrl').textContent = Object.entries(s.control).map(([k, v]) => `${k}=${v}`).join('  ') || '—';
+    $('#rv-out').textContent = s.out || '—';
+    $('#rv-counters').textContent = view === 'single'
+      ? `cycles ${s.cycles} · retired ${s.retired} · CPI ${cpi(s).toFixed(2)} · pc 0x${s.pc.toString(16)}`
+      : `cycles ${s.cycles} · retired ${s.retired} · CPI ${cpi(s).toFixed(2)} · stalls ${pipe.stalls} · forwards ${pipe.forwards} · flushes ${pipe.flushes} · mispredicts ${pipe.mispredicts}`;
+    // pipeline stages
+    const stagesEl = $('#rv-stages');
+    stagesEl.hidden = view !== 'pipe';
+    ($('#rv-phases') as HTMLElement).style.display = view === 'pipe' ? 'none' : 'flex';
+    ($('#rv-predictor-wrap') as HTMLElement).hidden = view !== 'pipe';
+    if (view === 'pipe') {
+      stagesEl.innerHTML = (['IF', 'ID', 'EX', 'MEM', 'WB'] as const).map((name) => {
+        const slot = pipe.stages[name];
+        const cls = slot?.bubble ? 'bubble' : slot?.forwarded ? 'fwd' : '';
+        const body = !slot ? '—' : slot.bubble ? 'bubble (stall)' : slot.instr.asm + (slot.forwarded ? ' ⇢fwd' : '');
+        return `<span class="${cls}"><b>${name}</b>${body}</span>`;
+      }).join('');
+      $('#rv-predictor').textContent = pipe.predictor.map((v, i) => `${i}:${'▁▂▅█'[v]}`).join(' ');
+      if (pipe.lastEvent) $('#rv-status').textContent = pipe.lastEvent;
+    }
+    // regs + mem with heat
+    $('#rv-regs').innerHTML = s.regs.map((v, i) =>
+      `<span class="${i === s.lastRd ? 'hot' : ''}">x${i} = ${v}</span>`).join('');
+    $('#rv-mem').innerHTML = s.mem.slice(0, 16).map((v, i) =>
+      `<span class="${s.lastMemAddr === i * 4 ? 'hot' : ''}">[0x${(i * 4).toString(16)}] ${v}</span>`).join('');
+    if (!running && view === 'single') {
+      $('#rv-status').textContent = s.halted
+        ? 'halted (ecall) — reverse-step or reset to replay'
+        : `pc 0x${s.pc.toString(16)} · next: ${program[s.pc / 4]?.asm ?? '—'}`;
+    }
+  }
+
+  document.querySelectorAll('.rv-prog').forEach((b) =>
+    b.addEventListener('click', () => { stopRun(); loadProgram((b as HTMLElement).dataset.prog!); }));
+  document.querySelectorAll('.rv-view').forEach((b) =>
+    b.addEventListener('click', () => {
+      stopRun();
+      view = (b as HTMLElement).dataset.view as 'single' | 'pipe';
+      document.querySelectorAll('.rv-view').forEach((x) =>
+        x.setAttribute('aria-pressed', String(x === b)));
+      history = [];
+      render();
+    }));
+  $('#rv-step').addEventListener('click', () => { stopRun(); doStep(); });
+  $('#rv-back').addEventListener('click', () => {
+    stopRun();
+    const snap = history.pop();
+    if (snap) { restore(snap); phaseIdx = -1; render(); $('#rv-status').textContent = 'reverse-stepped'; }
+  });
+  $('#rv-reset').addEventListener('click', () => { stopRun(); loadProgram(progId); });
+  $('#rv-run').addEventListener('click', () => {
+    if (running) { stopRun(); return; }
+    running = true;
+    const btn = $('#rv-run');
+    btn.textContent = '⏸ Pause'; btn.setAttribute('aria-pressed', 'true');
+    const speed = Number((document.querySelector('#rv-speed') as HTMLInputElement).value);
+    timer = window.setInterval(doStep, Math.max(60, 900 - speed * 85));
+  });
+  loadProgram(progId);
+  // travelling-dot animation while idle-ish
+  window.setInterval(() => { if (!document.hidden) drawDatapath(); }, 450);
+</script>

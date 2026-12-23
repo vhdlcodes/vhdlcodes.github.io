@@ -1,0 +1,24 @@
+{
+  "id": "riscv-load-store",
+  "title": "Load / store + load-use hazard",
+  "label": "Load / store + load-use hazard",
+  "surface": "riscv",
+  "language": "asm",
+  "board": "RV32I core",
+  "difficulty": "beginner",
+  "tags": [
+    "riscv",
+    "cpu",
+    "pipeline"
+  ],
+  "protocol": "memory",
+  "description": "Store, load back, double. The add after lw triggers the classic load-use bubble.",
+  "expectedOutput": "x4 = 84, mem[1] = 84",
+  "engine": "rv32i",
+  "topModule": "main",
+  "files": [
+    "main.s"
+  ],
+  "href": "/processors/?example=riscv-load-store#execution",
+  "order": 62
+}

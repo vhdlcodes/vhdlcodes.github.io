@@ -1,0 +1,24 @@
+{
+  "id": "riscv-add-loop",
+  "title": "Add loop (sum 1..5)",
+  "label": "Add loop (sum 1..5)",
+  "surface": "riscv",
+  "language": "asm",
+  "board": "RV32I core",
+  "difficulty": "beginner",
+  "tags": [
+    "riscv",
+    "cpu",
+    "pipeline"
+  ],
+  "protocol": "loop",
+  "description": "Sum 1..5 with a backwards branch; PC sequence and accumulator visible per cycle.",
+  "expectedOutput": "x1 = 15 at halt",
+  "engine": "rv32i",
+  "topModule": "main",
+  "files": [
+    "main.s"
+  ],
+  "href": "/processors/?example=riscv-add-loop#execution",
+  "order": 60
+}

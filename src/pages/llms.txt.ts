@@ -29,6 +29,7 @@ export async function GET(_context: APIContext) {
 - [Projects](https://vhdlcodes.com/projects/): board-aligned projects (DE1/Zybo), ASIC-flow showcase, and tools.
 - [IPs & Protocols](https://vhdlcodes.com/ips/): catalog of reusable blocks, each with a page and a Lab deep-link.
 - [Processors](https://vhdlcodes.com/processors/): RISC-V + Linux in the browser — WASM emulator path (usable speed) vs RTL-simulated core (cycle showcase), labelled honestly.
+- [RISC-V execution](https://vhdlcodes.com/processors/#execution): RV32I-subset core stepped cycle by cycle — single-cycle vs 5-stage pipeline (forwarding, load-use bubble, branch flush, 2-bit predictor), breakpoints/watchpoints/reverse-step, datapath + waveform. Examples: /processors/?example=riscv-fibonacci#execution (also riscv-add-loop, riscv-load-store, riscv-branch, riscv-uart-out). Linux is a separate WASM emulator lane, not cycle-stepped.
 - [About](https://vhdlcodes.com/about/): who Prasad is, and the chip-to-product quality-first mission.
 - [Search](https://vhdlcodes.com/search/): full-text search (Pagefind).
 - [RSS](https://vhdlcodes.com/rss.xml): writing feed.

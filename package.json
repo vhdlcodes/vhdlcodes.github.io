@@ -28,7 +28,8 @@
     "test:catalog": "node scripts/build-examples-index.mjs && rm -rf .catalog-build && tsc src/maker/examples.ts src/wireless/rf.ts --outDir .catalog-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node scripts/test-catalog.mjs",
     "test:qa": "node scripts/test-qa.mjs",
     "perf": "node scripts/perf-report.mjs",
-    "test:fpga": "tsc tests/fpga-tests.ts src/fpga/fabric.ts --outDir .fpga-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .fpga-test-build/tests/fpga-tests.js"
+    "test:fpga": "tsc tests/fpga-tests.ts src/fpga/fabric.ts --outDir .fpga-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .fpga-test-build/tests/fpga-tests.js",
+    "test:riscv": "tsc tests/riscv-tests.ts src/riscv/cpu.ts --outDir .riscv-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .riscv-test-build/tests/riscv-tests.js"
   },
   "type": "module",
   "version": "0.1.0"

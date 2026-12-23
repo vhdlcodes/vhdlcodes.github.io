@@ -85,7 +85,7 @@ const waitFor = async (expr, timeout = 20000, step = 400) => {
 };
 const shot = async (name) => {
   const r = await send('Page.captureScreenshot', { format: 'png' });
-  await writeFile(join(SHOTS, `${name.startsWith('fpga-') ? 'build19' : 'build18'}-${name}.png`), Buffer.from(r.result.data, 'base64'));
+  await writeFile(join(SHOTS, `${(name.startsWith('fpga-') || name.startsWith('riscv-')) ? 'build19' : 'build18'}-${name}.png`), Buffer.from(r.result.data, 'base64'));
 };
 const viewport = async (w, h, mobile) => {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
@@ -202,8 +202,8 @@ check('ai', 'close hides panel', await evaluate(`document.getElementById('ai-pan
 /* ---------- Lab ---------- */
 await goto('/lab/', 2400);
 check('lab', 'example bubbles = 9', await evaluate(`document.querySelectorAll('#examples .ex').length === 9`));
-check('lab', 'catalog cards = 37, count text', await evaluate(
-  `document.querySelectorAll('.catalog-card').length === 37 && document.getElementById('catalog-count').textContent.includes('37')`));
+check('lab', 'catalog cards = 42, count text', await evaluate(
+  `document.querySelectorAll('.catalog-card').length === 42 && document.getElementById('catalog-count').textContent.includes('42')`));
 const catSearch = await evaluate(`(() => {
   const s = document.getElementById('catalog-search');
   s.value = 'uart'; s.dispatchEvent(new Event('input'));
@@ -607,6 +607,55 @@ for (const kind of ['uart', 'spi', 'i2c']) {
 await goto('/ips/uart/');
 check('ips', 'detail page lab deep-link', await evaluate(
   `[...document.querySelectorAll('a')].some(a => (a.getAttribute('href') || '').includes('/lab/'))`));
+
+
+/* ---------- RISC-V execution viz (build19) ---------- */
+await goto('/processors/?example=riscv-fibonacci#execution', 1400);
+await evaluate(`document.querySelector('#rv-exec').scrollIntoView()`);
+await sleep(500);
+check('riscv-exec', 'execution viz + honest subset label', await evaluate(
+  `!!document.querySelector('#rv-canvas') && document.body.textContent.includes('RV32I-subset') && document.body.textContent.includes('not cycle-stepped')`));
+check('riscv-exec', 'listing asm+hex + regs x0-x31', await evaluate(
+  `document.querySelectorAll('#rv-listing li').length >= 9 && document.querySelectorAll('#rv-regs span').length === 32`));
+for (let i = 0; i < 6; i++) { await evaluate(`document.querySelector('#rv-step').click()`); await sleep(220); }
+check('riscv-exec', 'single-step advances pc/regs + IR decode', await evaluate(
+  `document.querySelector('#rv-ir').textContent.includes('opcode=') && /cycles [1-9]/.test(document.querySelector('#rv-counters').textContent)`));
+await shot('riscv-step');
+await evaluate(`document.querySelector('#rv-back').click()`);
+await sleep(300);
+check('riscv-exec', 'reverse-step restores', await evaluate(
+  `document.querySelector('#rv-status').textContent.includes('reverse')`));
+// breakpoint: click loop line then run
+await evaluate(`document.querySelector('[data-prog="riscv-add-loop"]').click()`);
+await sleep(300);
+await evaluate(`document.querySelectorAll('#rv-listing li')[3].click()`);
+await evaluate(`document.querySelector('#rv-run').click()`);
+await sleep(2600);
+check('riscv-exec', 'breakpoint stops run', await evaluate(
+  `document.querySelector('#rv-status').textContent.includes('breakpoint')`));
+// pipeline view: load-store hazard
+await evaluate(`document.querySelector('[data-prog="riscv-load-store"]').click()`);
+await sleep(300);
+await evaluate(`document.querySelector('[data-view="pipe"]').click()`);
+await sleep(300);
+for (let i = 0; i < 12; i++) { await evaluate(`document.querySelector('#rv-step').click()`); await sleep(160); }
+check('riscv-exec', 'pipeline stages + load-use stall + CPI', await evaluate(
+  `document.querySelectorAll('#rv-stages span').length === 5 && /stalls [1-9]/.test(document.querySelector('#rv-counters').textContent) && /CPI/.test(document.querySelector('#rv-counters').textContent)`));
+await shot('riscv-pipeline');
+// uart out single-cycle
+await evaluate(`document.querySelector('[data-view="single"]').click()`);
+await evaluate(`document.querySelector('[data-prog="riscv-uart-out"]').click()`);
+await sleep(300);
+for (let i = 0; i < 8; i++) { await evaluate(`document.querySelector('#rv-step').click()`); await sleep(160); }
+check('riscv-exec', 'UART MMIO OUT = Hi!', await evaluate(
+  `document.querySelector('#rv-out').textContent.trim() === 'Hi!'`));
+await evaluate(`document.querySelector('[data-prog="riscv-fibonacci"]').click()`);
+await sleep(300);
+for (let i = 0; i < 10; i++) { await evaluate(`document.querySelector('#rv-step').click()`); await sleep(140); }
+await evaluate(`document.querySelector('#rv-exec').scrollIntoView()`);
+await sleep(400);
+await shot('riscv-execution');
+check('riscv-exec', 'no console errors on processors exec', consoleErrors.length === 0, consoleErrors.join('; '));
 
 await goto('/processors/', 1600);
 check('processors', 'riscv pack lazy before boot', await evaluate(
