@@ -613,6 +613,26 @@ void loop() { delay(1000); }`,
   });
 
 
+  examples.push({
+    id: 'antenna-2g4', title: '2.4 GHz antenna + matching network', board: 'esp32', wireless: 'wifi',
+    teach: 'A 2.4 GHz IFA trace antenna is only ~19 mm on FR4 (the substrate slows the wave: lambda/4 in free space is 31 mm). The 2.2 nH + 1.0 pF network matches it to 50 ohm so power radiates instead of bouncing back — S11 below -10 dB is the shipping bar. Design your own lengths, bands and matching in the Wireless antenna lab, then build it here.',
+    code: `// 2.4 GHz antenna bench: radio on, watch RSSI in the wireless panel.
+void setup() {
+  Serial.begin(115200);
+  Serial.println("IFA antenna + L/C match: try removing the match parts");
+}
+void loop() { delay(1000); }`,
+    comps: [
+      c('wifi-module', 12, 4, 0, 'Wi-Fi module', ['rail', 'gnd', 'nen'], { params: { drawA: 0.08 } }),
+      wire(4, 2, 12, 2, 'pin:D9', 'nen', '#38bdf8'),
+      c('inductor', 17, 3, 2.2e-9, '2.2 nH match', ['nrf', 'nant'], { params: { rw: 0.4 } }),
+      c('capacitor', 19, 6, 1.0e-12, '1.0 pF match', ['nant', 'gnd'], { params: { rating: 50 } }),
+      c('antenna', 22, 3, 0, 'IFA trace antenna ~19 mm', ['nant', 'gnd'], { params: { radiationR: 50, kind: 'ifa' } }),
+      c('led', 22, 8, 0, 'TX LED', ['nled', 'gnd'], { color: '#2dd4bf', params: { vf: 2.4 } }),
+      c('resistor', 18, 8, 330, '330 ohm', ['nen', 'nled']),
+    ],
+  });
+
   return examples;
 }
 

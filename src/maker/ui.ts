@@ -3491,7 +3491,10 @@ function init(): void {
     <p>${escapeHtml(entry.note)}</p></div>`).join('');
 
   const examples = buildExamples();
+  // Deep links: #example=<id> (canonical) and ?example=<id> (llms.txt / external AIs).
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(location.search);
+  for (const [k, v] of query) if (!hash.has(k)) hash.set(k, v);
   const wanted = examples.find((e) => e.id === hash.get('example')) ?? examples[0];
   loadExample(wanted);
   const hashBoard = hash.get('board') as BoardKind | null;
