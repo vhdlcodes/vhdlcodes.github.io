@@ -29,6 +29,15 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
     </label>
   </div>
   <p class="rv-status mono" id="rv-status" aria-live="polite"></p>
+  <details class="rv-edit" id="rv-edit">
+    <summary>Edit assembly — write your own RV32I-subset program, assemble, step it</summary>
+    <label class="rv-edit-label" for="rv-asm">Assembly source (labels, # comments; subset listed below)</label>
+    <textarea id="rv-asm" class="mono" rows="9" spellcheck="false" aria-label="RISC-V assembly source"></textarea>
+    <div class="rv-bar">
+      <button type="button" id="rv-assemble">Assemble &amp; load</button>
+      <span class="rv-hint" id="rv-asm-status" aria-live="polite">Pick a preset above to start from its source, edit, then assemble.</span>
+    </div>
+  </details>
   <div class="rv-grid">
     <div class="rv-col">
       <canvas id="rv-canvas" width="720" height="430" aria-label="CPU datapath diagram"></canvas>
@@ -103,6 +112,10 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
   .rv-note{color:var(--muted);font-size:14px;line-height:1.55}
   .rv-hint{color:var(--muted);font-size:12px;font-weight:400}
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .rv-edit{margin:10px 0;border:1px solid rgba(148,197,216,.3);border-radius:14px;padding:10px 14px}
+  .rv-edit summary{cursor:pointer;color:#5eead4;font-weight:600}
+  .rv-edit-label{display:block;margin:10px 0 6px;color:var(--muted);font-size:13px}
+  #rv-asm{width:100%;box-sizing:border-box;background:rgba(5,9,13,.85);color:#e2e8f0;border:1px solid rgba(148,197,216,.35);border-radius:10px;padding:10px;font-size:14px;line-height:1.5}
 </style>
 
 <script>
@@ -140,6 +153,7 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
     state = freshState(); pipe = freshPipeline();
     history = []; breakpoints = new Set(); lastInstr = null; waveHist = []; phaseIdx = -1;
     $('#rv-teach').textContent = prog.teach;
+    (document.querySelector('#rv-asm') as HTMLTextAreaElement).value = prog.source;
     document.querySelectorAll('.rv-prog').forEach((b) =>
       b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.prog === id)));
     render();
@@ -327,6 +341,24 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
       history = [];
       render();
     }));
+  $('#rv-assemble').addEventListener('click', () => {
+    const src = (document.querySelector('#rv-asm') as HTMLTextAreaElement).value;
+    const status = $('#rv-asm-status');
+    try {
+      const assembled = assemble(src);
+      if (!assembled.length) throw new Error('empty program — write at least one instruction');
+      stopRun();
+      program = assembled;
+      state = freshState(); pipe = freshPipeline();
+      history = []; breakpoints = new Set(); lastInstr = null; waveHist = []; phaseIdx = -1;
+      document.querySelectorAll('.rv-prog').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      $('#rv-teach').textContent = 'Your edited program, assembled in your browser to real RV32I words. Step or Run it; click a listing line for a breakpoint.';
+      status.textContent = `Assembled ${assembled.length} instruction(s) — press Step.`;
+      render();
+    } catch (e) {
+      status.textContent = `Assembler: ${(e as Error).message}. The previous program is still loaded.`;
+    }
+  });
   $('#rv-step').addEventListener('click', () => { stopRun(); doStep(); });
   $('#rv-back').addEventListener('click', () => {
     stopRun();
