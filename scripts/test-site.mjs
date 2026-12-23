@@ -105,17 +105,14 @@ const beam = await evaluate(`(() => { const p=document.getElementById('beam-p');
 check('beamforming steers', /main beam at/.test(beam), beam);
 // PCB routing + DRC
 await goto('/pcb/');
-await evaluate(`document.querySelector('[data-tool="route"]').click()`);
 const pcbResult = await evaluate(`(() => {
-  const c = document.getElementById('pcb-canvas'); const r = c.getBoundingClientRect();
-  const click = (x, y) => c.dispatchEvent(new PointerEvent('pointerdown', {
-    clientX: r.left + x / c.width * r.width, clientY: r.top + y / c.height * r.height, bubbles: true }));
-  click(265, 210); click(360, 210); click(440, 210); // U1.D13 -> R1.1
-  document.getElementById('pcb-drc').click();
-  return document.getElementById('pcb-status').textContent + ' | ' + document.getElementById('pcb-nets').innerText;
+  const c = document.getElementById('pcb-canvas'), b = window.__pcb;
+  const click = ([x, y]) => c.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
+  click(b.pad('R1', 1)); click(b.at(43, 17)); click(b.pad('D1', 0)); // LED_A
+  return document.getElementById('pcb-verdict').textContent + ' | ' + document.getElementById('pcb-nets').innerText;
 })()`);
-check('pcb route completes D13 net', /✓ net D13/.test(pcbResult), pcbResult);
-check('pcb DRC reports unrouted nets', /unrouted net/.test(pcbResult), pcbResult);
+check('pcb track completes the LED_A wire', /✓ LED_A/.test(pcbResult), pcbResult);
+check('pcb counts the missing connections', /3 connections to go/.test(pcbResult), pcbResult);
 await shot('pcb-routed');
 // IPs protocol playground
 await goto('/ips/');

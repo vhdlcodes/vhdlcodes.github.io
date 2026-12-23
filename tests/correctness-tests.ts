@@ -13,6 +13,8 @@ import { lutConfig, lutEval, createSim, stepClock, settle, FABRIC_SPEC } from '.
 import { assemble, decode, freshState, stepSingle, aluCompute, cpi } from '../src/riscv/cpu.js';
 import { formatValue, formatTime } from '../src/lab/waveform.js';
 import { UART_BIT_NS, CLOCK_PERIOD_NS } from '../src/lab/harness.js';
+import { STARTERS, autoroute, check as checkBoard, dogleg, segSeg, trackAmps, trackOhms } from '../src/pcb/board.js';
+import type { Board } from '../src/pcb/board.js';
 import { microstripZ0, segmentDistance, routeLength, clearanceViolations } from '../src/pcb/model.js';
 
 let passed = 0, failed = 0;
@@ -143,6 +145,24 @@ const comp = (p: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp =>
   check('PCB', 'segment distance perpendicular', near(segmentDistance([5, 3], [0, 0], [10, 0]), 3, 1e-9), '3', String(segmentDistance([5, 3], [0, 0], [10, 0])));
   check('PCB', 'segment distance clamps to endpoint', near(segmentDistance([-4, 3], [0, 0], [10, 0]), 5, 1e-9), '5', String(segmentDistance([-4, 3], [0, 0], [10, 0])));
   check('PCB', 'route length Manhattan+45', near(routeLength([[0, 0], [3, 0], [3, 4], [6, 7]]), 3 + 4 + Math.hypot(3, 3), 1e-9), (7 + Math.hypot(3, 3)).toFixed(3), routeLength([[0, 0], [3, 0], [3, 4], [6, 7]]).toFixed(3));
+  // Two-layer board: rules and connections come from the copper itself.
+  const blink = STARTERS[0].make(), start = checkBoard(blink), bare = checkBoard({ ...blink, pour: false });
+  check('PCB', 'pour joins the ground pins', bare.missing.length - start.missing.length === 3, '3', String(bare.missing.length - start.missing.length));
+  for (const s of STARTERS) for (const pour of [true, false]) {
+    const done = checkBoard(autoroute({ ...s.make(), pour }).board);
+    check('PCB', `autorouter finishes ${s.id}, pour ${pour ? 'on' : 'off'}`, !done.missing.length && !done.issues.length, '0/0', `${done.missing.length}/${done.issues.length}`);
+  }
+  const cross: Board = { w: 40, h: 30, parts: [], vias: [], pour: false, tracks: [{ net: 'A', layer: 0, w: 0.4, pts: [[5, 5], [30, 25]] }, { net: 'B', layer: 0, w: 0.4, pts: [[5, 25], [30, 5]] }] };
+  check('PCB', 'crossing tracks are a short', checkBoard(cross).issues[0]?.kind === 'short', 'short', String(checkBoard(cross).issues[0]?.kind));
+  cross.tracks[1].layer = 1; check('PCB', 'no short on opposite sides', !checkBoard(cross).issues.length, '0', String(checkBoard(cross).issues.length));
+  const spaced = (gap: number) => checkBoard({ ...cross, tracks: [{ net: 'A', layer: 0, w: 0.4, pts: [[5, 5], [30, 5]] }, { net: 'B', layer: 0, w: 0.4, pts: [[5, 5.4 + gap], [30, 5.4 + gap]] }] }).issues.length;
+  check('PCB', 'clearance limit is 0.25 mm', spaced(0.24) === 1 && spaced(0.26) === 0, '1,0', `${spaced(0.24)},${spaced(0.26)}`);
+  const cut = { ...blink, tracks: [{ net: 'LED_A', layer: 1 as const, w: 0.4, pts: [[30, 0.7], [30, 31.3]] as [number, number][] }] };
+  check('PCB', 'a track across the bottom cuts the pour', checkBoard(cut).missing.filter((m) => m.net === 'GND').length === 1, '1', String(checkBoard(cut).missing.filter((m) => m.net === 'GND').length));
+  check('PCB', 'dogleg turns by 45 degrees', dogleg([0, 0], [10, 3]).every((p, i, a) => !i || a[i - 1][1] === p[1] || Math.abs(p[0] - a[i - 1][0]) === Math.abs(p[1] - a[i - 1][1])), '45', JSON.stringify(dogleg([0, 0], [10, 3])));
+  check('PCB', 'crossing segments are 0 apart', segSeg([0, 0], [2, 2], [0, 2], [2, 0]) === 0, '0', String(segSeg([0, 0], [2, 2], [0, 2], [2, 0])));
+  check('PCB', 'IPC-2221: 1 mm of 1 oz carries 2.4 A', Math.abs(trackAmps(1) - 2.39) < 0.02, '2.39', trackAmps(1).toFixed(2));
+  check('PCB', '100 mm of 0.25 mm track is 0.197 ohm', Math.abs(trackOhms(100, 0.25) - 0.197) < 0.001, '0.197', trackOhms(100, 0.25).toFixed(3));
   const viol = clearanceViolations(
     [{ net: 'A', pts: [[0, 0], [100, 0]] }],
     [{ id: 'P1', net: 'B', pos: [50, 10] }, { id: 'P2', net: 'B', pos: [50, 60] }, { id: 'P3', net: 'A', pos: [50, 2] }],

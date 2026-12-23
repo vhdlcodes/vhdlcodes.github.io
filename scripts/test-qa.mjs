@@ -654,19 +654,16 @@ check('learn', '5 tracks + antenna/QAM lessons', await evaluate(
   `document.querySelectorAll('section[id]').length >= 5 && document.body.innerText.includes('QAM & OFDM')`));
 
 await goto('/pcb/', 1600);
-await evaluate(`document.querySelector('[data-tool="route"]').click()`);
 const pcbResult = await evaluate(`(() => {
-  const c = document.getElementById('pcb-canvas'); const r = c.getBoundingClientRect();
-  const click = (x, y) => c.dispatchEvent(new PointerEvent('pointerdown', {
-    clientX: r.left + x / c.width * r.width, clientY: r.top + y / c.height * r.height, bubbles: true }));
-  click(265, 210); click(360, 210); click(440, 210);
-  document.getElementById('pcb-drc').click();
-  return document.getElementById('pcb-status').textContent + ' | ' + document.getElementById('pcb-nets').innerText;
+  const c = document.getElementById('pcb-canvas'), b = window.__pcb;
+  const click = ([x, y]) => c.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
+  click(b.pad('R1', 1)); click(b.at(43, 17)); click(b.pad('D1', 0)); // LED_A
+  return document.getElementById('pcb-verdict').textContent + ' | ' + document.getElementById('pcb-nets').innerText;
 })()`);
-check('pcb', 'route completes net + DRC reports', /✓ net D13/.test(pcbResult) && /unrouted net/.test(pcbResult), pcbResult.slice(0, 200));
+check('pcb', 'route completes net + DRC reports', /✓ LED_A/.test(pcbResult) && /3 connections to go/.test(pcbResult), pcbResult.slice(0, 200));
 const imp = await evaluate(`(() => { const w = document.getElementById('imp-w'); w.value = Number(w.max); w.dispatchEvent(new Event('input')); return document.getElementById('imp-out').innerText; })()`);
 check('pcb', 'impedance calculator responds', /Ω|ohm/i.test(imp), imp.slice(0, 140));
-await evaluate(`document.getElementById('pcb-layer').click(); document.getElementById('pcb-pour').click(); document.getElementById('pcb-undo').click()`);
+await evaluate(`document.querySelector('[data-side="1"]').click(); document.getElementById('pcb-pour').click(); document.getElementById('pcb-undo').click()`);
 check('pcb', 'layer/pour/undo respond, no errors', consoleErrors.length === 0, consoleErrors.join(' | '));
 
 await goto('/ips/');
