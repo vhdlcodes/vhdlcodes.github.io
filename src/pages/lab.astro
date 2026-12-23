@@ -4,6 +4,11 @@ import '../styles/lab.css';
 import '../styles/pcb.css';
 import { BOARDS, DEFAULT_BOARD } from '../lab/boards';
 import RiscvLinux from '../components/RiscvLinux.astro';
+import { EXAMPLE_CATALOG, ENGINE_LABEL } from '../data/examples-catalog';
+
+const catalogLanguages = [...new Set(EXAMPLE_CATALOG.map((e) => e.language))].sort();
+const catalogBoards = [...new Set(EXAMPLE_CATALOG.map((e) => e.board))].sort();
+const catalogProtocols = [...new Set(EXAMPLE_CATALOG.map((e) => e.protocol).filter(Boolean))].sort();
 
 const boardOptions = Object.values(BOARDS);
 ---
@@ -24,6 +29,87 @@ const boardOptions = Object.values(BOARDS);
         browser; curated VHDL examples run as clearly-labelled translated examples while in-browser VHDL is in preview — edited VHDL is not faked.
       </p>
     </div>
+
+
+    <div class="examples-head">
+      <span class="eyebrow">// examples — tap a bubble to load it on the bench</span>
+    </div>
+    <div class="examples" id="examples" aria-label="Example bubbles">
+      <span class="examples-loading" id="examples-loading">loading examples…</span>
+    </div>
+
+    <section class="catalog" aria-label="Searchable examples and projects">
+      <div class="catalog-head">
+        <h2>Search examples &amp; projects</h2>
+        <p>Every Lab and Maker example, from one catalog (<span class="mono">examples/</span> in the repo — one folder per example). Filter by language, board, difficulty or protocol.</p>
+      </div>
+      <div class="catalog-controls" role="search">
+        <label>Search
+          <input id="catalog-search" type="search" placeholder="uart, antenna, pwm, vhdl…" aria-label="Search examples" />
+        </label>
+        <label>Language
+          <select id="catalog-language" aria-label="Filter by language">
+            <option value="">All languages</option>
+            {catalogLanguages.map((l) => <option value={l}>{l}</option>)}
+          </select>
+        </label>
+        <label>Board
+          <select id="catalog-board" aria-label="Filter by board">
+            <option value="">All boards</option>
+            {catalogBoards.map((b) => <option value={b}>{b}</option>)}
+          </select>
+        </label>
+        <label>Difficulty
+          <select id="catalog-difficulty" aria-label="Filter by difficulty">
+            <option value="">All levels</option>
+            <option value="beginner">beginner</option>
+            <option value="intermediate">intermediate</option>
+            <option value="advanced">advanced</option>
+          </select>
+        </label>
+        <label>Protocol
+          <select id="catalog-protocol" aria-label="Filter by protocol">
+            <option value="">All protocols</option>
+            {catalogProtocols.map((pr) => <option value={pr}>{pr}</option>)}
+          </select>
+        </label>
+        <label>Bench
+          <select id="catalog-surface" aria-label="Filter by bench">
+            <option value="">Lab + Maker</option>
+            <option value="lab">HDL Lab</option>
+            <option value="maker">Maker</option>
+          </select>
+        </label>
+      </div>
+      <p class="catalog-count mono" id="catalog-count" aria-live="polite"></p>
+      <div class="catalog-grid" id="catalog-grid">
+        {EXAMPLE_CATALOG.map((e) => (
+          <a
+            class="catalog-card"
+            href={e.href}
+            data-example-id={e.id}
+            data-surface={e.surface}
+            data-language={e.language}
+            data-board={e.board}
+            data-difficulty={e.difficulty}
+            data-protocol={e.protocol ?? ''}
+            data-search={`${e.title} ${e.description} ${e.tags.join(' ')} ${e.language} ${e.board} ${e.protocol ?? ''}`.toLowerCase()}
+          >
+            <span class="catalog-tags">
+              <i>{e.surface === 'lab' ? 'HDL Lab' : 'Maker'}</i>
+              <i>{e.language}</i>
+              <i>{e.difficulty}</i>
+              {e.protocol && <i>{e.protocol}</i>}
+              <i>{ENGINE_LABEL[e.engine] ?? e.engine}</i>
+            </span>
+            <b>{e.title}</b>
+            <span class="catalog-desc">{e.description}</span>
+            <span class="catalog-meta">{e.board} · {e.files.join(', ') || 'planned'} →</span>
+          </a>
+        ))}
+      </div>
+      <p class="catalog-empty" id="catalog-empty" hidden>No examples match — clear a filter or try “uart”, “antenna”, “pwm”.</p>
+    </section>
 
     <div class="controlbar" role="toolbar" aria-label="Bench controls">
       <label class="ctl"><span>Board</span>
@@ -55,9 +141,9 @@ const boardOptions = Object.values(BOARDS);
         <span class="ctl-stats"><span id="stat-cycles">0</span> cycles · <span id="stat-time">0 ns</span></span>
       </div>
     </div>
-    <div class="examples" id="examples" aria-label="Examples"></div>
     <p class="layout-hint">Drag a panel header to reorder · <b>−</b> minimize · <b>⤢</b> expand · layout is remembered on this device</p>
 
+    <div class="bench-loading" id="bench-loading" role="status">warming up the bench…</div>
     <div class="bench">
       <section class="panel panel-board" data-panel-id="board" data-span="7" aria-label="Virtual board">
         <div class="panel-head"><span><b>01</b> · Virtual board — click ports</span><span id="engine-label">real simulation · press Build</span></div>
@@ -440,6 +526,7 @@ const boardOptions = Object.values(BOARDS);
       exampleSelect.appendChild(opt);
     });
     exampleSelect.addEventListener('change', () => loadExample(exampleSelect.value));
+    examplesEl.innerHTML = '';
     EXAMPLES.forEach((ex) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1581,6 +1668,85 @@ const boardOptions = Object.values(BOARDS);
     }
     initBench();
     loadExample(params.get('example') ?? EXAMPLES[0].id);
+    window.addEventListener('vhdlcodes:load-example', (ev) => {
+      const id = (ev as CustomEvent<string>).detail;
+      loadExample(id);
+      document.querySelector('.bench')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    document.getElementById('bench-loading')?.remove();
     if (engineMode !== 'real') stepOnce(4096);
+  </script>
+
+  <style>
+    .examples-head{max-width:1720px;margin:auto;padding:6px 16px 0}
+    .examples{gap:12px}
+    .examples .ex{border-radius:999px;padding:14px 22px;font-size:15px;font-weight:650;
+      background:radial-gradient(circle at 30% 25%,rgba(94,234,212,.28),rgba(13,25,34,.85) 65%);
+      box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14)}
+    .examples .ex.on{border-color:#2dd4bf;color:#5eead4;box-shadow:0 0 22px rgba(45,212,191,.45),inset 0 1px 0 rgba(255,255,255,.2)}
+    .examples-loading{color:var(--faint);font-family:ui-monospace,monospace;font-size:13px}
+    .catalog{max-width:1720px;margin:auto;padding:10px 16px 26px}
+    .catalog-head h2{font-size:28px}
+    .catalog-head p{color:var(--faint);max-width:760px}
+    .catalog-controls{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 8px}
+    .catalog-controls label{display:grid;gap:5px;font-size:13px;color:var(--faint)}
+    .catalog-controls input,.catalog-controls select{background:#0b1220;color:var(--text);
+      border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;min-width:150px}
+    .catalog-controls input[type=search]{min-width:260px}
+    .catalog-count{color:#5eead4;font-size:13px;margin:6px 0 12px}
+    .catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;max-height:560px;overflow:auto;padding-right:4px}
+    .catalog-card{display:grid;gap:7px;padding:16px;border-radius:16px;border:1px solid var(--line);
+      background:linear-gradient(160deg,rgba(20,36,50,.7),rgba(8,14,24,.9));color:var(--text)}
+    .catalog-card:hover{border-color:rgba(45,212,191,.6);box-shadow:0 12px 30px rgba(0,0,0,.4)}
+    .catalog-card b{font-size:16.5px}
+    .catalog-tags{display:flex;flex-wrap:wrap;gap:6px}
+    .catalog-tags i{font-style:normal;font-family:ui-monospace,monospace;font-size:11px;color:#5eead4;
+      border:1px solid rgba(45,212,191,.4);border-radius:999px;padding:2px 8px}
+    .catalog-desc{color:var(--faint);font-size:13.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .catalog-meta{font-family:ui-monospace,monospace;font-size:12px;color:var(--amber)}
+    .catalog-empty{color:var(--faint);padding:18px 0}
+    .bench-loading{max-width:1720px;margin:0 auto 12px;padding:14px 16px;border-radius:14px;
+      border:1px dashed rgba(45,212,191,.4);color:#5eead4;font-family:ui-monospace,monospace;font-size:13px;
+      background:linear-gradient(90deg,rgba(45,212,191,.08),rgba(167,139,250,.08),rgba(45,212,191,.08))}
+  </style>
+  <script>
+    // Catalog search/filter (build18). Lab cards load in place; Maker
+    // cards navigate to the Maker bench deep link.
+    const cards = [...document.querySelectorAll('.catalog-card')] as HTMLElement[];
+    const count = document.getElementById('catalog-count') as HTMLElement;
+    const empty = document.getElementById('catalog-empty') as HTMLElement;
+    const field = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement).value;
+    function applyCatalog() {
+      const q = field('catalog-search').trim().toLowerCase();
+      const lang = field('catalog-language');
+      const board = field('catalog-board');
+      const diff = field('catalog-difficulty');
+      const proto = field('catalog-protocol');
+      const surface = field('catalog-surface');
+      let shown = 0;
+      for (const card of cards) {
+        const ok =
+          (!q || (card.dataset.search ?? '').includes(q)) &&
+          (!lang || card.dataset.language === lang) &&
+          (!board || card.dataset.board === board) &&
+          (!diff || card.dataset.difficulty === diff) &&
+          (!proto || card.dataset.protocol === proto) &&
+          (!surface || card.dataset.surface === surface);
+        card.hidden = !ok;
+        if (ok) shown++;
+      }
+      count.textContent = `${shown} of ${cards.length} examples`;
+      empty.hidden = shown !== 0;
+    }
+    ['catalog-search', 'catalog-language', 'catalog-board', 'catalog-difficulty', 'catalog-protocol', 'catalog-surface']
+      .forEach((id) => document.getElementById(id)?.addEventListener('input', applyCatalog));
+    cards.forEach((card) => card.addEventListener('click', (ev) => {
+      if (card.dataset.surface === 'lab') {
+        ev.preventDefault();
+        window.dispatchEvent(new CustomEvent('vhdlcodes:load-example', { detail: card.dataset.exampleId }));
+        history.replaceState(null, '', `/lab/?example=${card.dataset.exampleId}`);
+      }
+    }));
+    applyCatalog();
   </script>
 </BaseLayout>

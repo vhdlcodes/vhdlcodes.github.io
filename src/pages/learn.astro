@@ -40,7 +40,10 @@ const tracks = [
     blurb: 'Radio from first principles: resonance, antennas, beamforming, Wi-Fi, Bluetooth — then build your own protocol.',
     lessons: [
       ['LC resonance = station selection', 'Build the FM tank on the breadboard; dial L and C.', '/maker/'],
-      ['Antennas & field strength', 'Quarter-wave whips, wavefronts, 1/distance falloff.', '/wireless/'],
+      ['Antenna design: length, S11, matching', 'Size a trace/patch/IFA for 433 MHz → 6 GHz, match it to 50 Ω, read the pattern.', '/wireless/#antenna'],
+      ['Two antennas: sender → receiver', 'Bits → modulation → carrier → channel → demodulate; ASK/FSK/PSK/QAM on the same message, plus FDM channel multiplexing.', '/wireless/#link'],
+      ['Noise cancellation', 'Filtering, shielding, differential signalling — buy back your SNR dB by dB.', '/wireless/#noise'],
+      ['QAM & OFDM: how Wi-Fi gets fast', 'Constellations, BER vs SNR, subcarriers, MIMO rate maths.', '/wireless/#qam'],
       ['Beamforming', 'Phase an array, steer the beam, place a null.', '/wireless/'],
       ['How Wi-Fi shares the air', 'Association, CSMA/CA backoff, channels, RSSI vs rate.', '/wireless/'],
       ['Bluetooth LE & GATT', 'Advertising, scanning, services and characteristics.', '/wireless/'],

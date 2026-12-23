@@ -4,6 +4,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/pcb.css';
 import { BOARDS } from '../lab/boards';
 import { renderBoardPcb } from '../lab/pcb';
+import { EXAMPLE_CATALOG, ENGINE_LABEL } from '../data/examples-catalog';
+
+const galleryIds = ['led-counter', 'antenna-2g4', 'uart-echo', 'fm-radio-breadboard', 'beamforming-grid', 'burn-demo'];
+const gallery = galleryIds.map((id) => EXAMPLE_CATALOG.find((e) => e.id === id)).filter(Boolean);
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
@@ -155,19 +159,16 @@ const fmt = (d: Date) =>
         <p>Best of everything: very-low-level HDL on one side, embedded/IoT and wireless on the other — everything simulates in your browser.</p>
       </div>
       <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
-        <a class="card" href="/lab/"><span class="tag">HDL · Chip</span><h3 style="font-size:21px">HDL Lab</h3><p>Verilog/SystemVerilog compiles and simulates for real on emulated boards; VHDL examples translated and labelled. Waveforms, terminal, VGA, Ethernet bench.</p><div class="meta"><span>OPEN LAB →</span><span>●</span></div></a>
-        <a class="card" href="/maker/"><span class="tag">Circuits · Maker</span><h3 style="font-size:21px">Maker bench</h3><p>Breadboard + grid playground, virtual Uno/Giga/ESP32 boards, animated circuit solver with parasitics — and funny burning when you wire it wrong.</p><div class="meta"><span>BUILD A CIRCUIT →</span><span>●</span></div></a>
-        <a class="card" href="/pcb/"><span class="tag">PCB Design</span><h3 style="font-size:21px">PCB Studio</h3><p>Footprints, 45° routing, ground pour, vias, DRC lessons, stackup impedance, layer viewer. Breadboard worked? Lay out the board.</p><div class="meta"><span>LAY OUT →</span><span>●</span></div></a>
-        <a class="card" href="/wireless/"><span class="tag">Wireless</span><h3 style="font-size:21px">Wireless Lab</h3><p>FM/AM radio on the breadboard, beamforming you can steer, how Wi-Fi and Bluetooth really behave — then build your own protocol.</p><div class="meta"><span>STEER THE BEAM →</span><span>●</span></div></a>
-        <a class="card" href="/maker/"><span class="tag">Embedded · IoT · Robotics</span><h3 style="font-size:21px">Controllers &amp; robots</h3><p>Relays, motors, servos, sensors, a line-follower arena — plus pairing the virtual board with your real Arduino/ESP32 over USB or Bluetooth.</p><div class="meta"><span>PAIR HARDWARE →</span><span>●</span></div></a>
-        <a class="card" href="/learn/"><span class="tag">Learn</span><h3 style="font-size:21px">Guided tracks</h3><p>Circuits 101 → PCB → Embedded → Wireless → HDL. Every lesson is a runnable simulation, not just text.</p><div class="meta"><span>START LEARNING →</span><span>●</span></div></a>
+        {gallery.map((e) => e && (
+          <a class="card" href={e.href}>
+            <span class="tag">{e.surface === 'lab' ? 'Lab' : 'Maker'} · {e.language} · {ENGINE_LABEL[e.engine] ?? e.engine}</span>
+            <h3 style="font-size:20px">{e.title}</h3>
+            <p>{e.description}</p>
+            <div class="meta"><span>RUN →</span><span>{e.difficulty}</span></div>
+          </a>
+        ))}
       </div>
-      <div class="stats" style="margin-top:26px">
-        <div class="stat"><b>21+</b><span>Maker examples, blink → robot</span></div>
-        <div class="stat"><b>13</b><span>protocols proven in RTL</span></div>
-        <div class="stat"><b>~2 s</b><span>RISC-V Linux boot to shell</span></div>
-        <div class="stat"><b>0</b><span>servers — 100% static, in-browser</span></div>
-      </div>
+      <p style="margin-top:16px;color:var(--faint)">{EXAMPLE_CATALOG.length} examples in the catalog — <a href="/lab/" style="color:var(--teal)">search them all on the Lab page →</a></p>
     </section>
 
     <section class="block reveal" id="examples">
@@ -266,9 +267,12 @@ const fmt = (d: Date) =>
         trace(490, 46, (p) => (Math.sin(p * 0.5 + 1.4) > 0.25 ? 1 : -1), '#a78bfa');
         t += 0.035;
         if (tEl) tEl.textContent = String(Math.round(t * 28.57) % 1000);
-        requestAnimationFrame(draw);
       };
-      draw();
+      let visible = true;
+      new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }).observe(canvas);
+      const loop = () => { if (visible && !document.hidden) draw(); requestAnimationFrame(loop); };
+      // draw() itself schedules via loop; keep single rAF chain.
+      requestAnimationFrame(loop);
     }
   </script>
 </BaseLayout>

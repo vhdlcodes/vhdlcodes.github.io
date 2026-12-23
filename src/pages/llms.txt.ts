@@ -1,5 +1,6 @@
 import { getCollection } from 'astro:content';
 import { IPS, STATUS_LABEL } from '../data/catalog';
+import { EXAMPLE_CATALOG } from '../data/examples-catalog';
 import type { APIContext } from 'astro';
 
 /**
@@ -22,7 +23,7 @@ export async function GET(_context: APIContext) {
 - [Maker](https://vhdlcodes.com/maker/): breadboard + grid circuit playground, virtual Uno/Giga/ESP32-class boards, animated circuit solver with parasitics/burning, pop-up value knobs with standard-value chips, wireless on the breadboard (FM/AM, Wi-Fi, BLE, beamforming), robots, real-hardware bridge (Web Bluetooth/Serial/camera) and virtual-real pairing.
 - [Learn](https://vhdlcodes.com/learn/): five guided tracks (Circuits, PCB, Embedded/IoT, Wireless, HDL), every lesson a runnable simulation.
 - [PCB Studio](https://vhdlcodes.com/pcb/): interactive layout teaching — footprints, 45-degree routing, ground pour, vias, DRC, stackup impedance, Gerber-style layer viewer. No fabrication promise.
-- [Wireless](https://vhdlcodes.com/wireless/): beamforming playground (exact array maths), Wi-Fi/Bluetooth explainers, FM/AM, build-your-own-protocol.
+- [Wireless](https://vhdlcodes.com/wireless/): antenna designer (trace/patch/dipole/monopole/loop/IFA/PIFA, length/width/substrate, S11/VSWR, pattern, L/C matching), bands explorer (FM, 433, 868/915 LoRa, GPS L1, 2.4 GHz Bluetooth/Wi-Fi, 5 GHz, 6 GHz Wi-Fi 6E), two-antenna TX/RX link (bits→modulation ASK/FSK/BPSK/QPSK/16/64-QAM→upconvert→channel path-loss/noise/multipath/obstacle→filter/downconvert/demodulate→recovered bits+BER), FDM frequency multiplexing (3 simultaneous channels, receiver filter selection, guard bands/overlap), noise-cancellation play (filter/shield/differential/grounding, SNR+BER), QAM playground (QPSK–256-QAM constellation, EVM/BER, OFDM, Wi-Fi rate scaling, ASK/FSK/PSK comparison), beamforming (exact array maths), Wi-Fi/Bluetooth explainers, build-your-own-protocol.
 - [Read](https://vhdlcodes.com/blog/): tutorials and writing archive (2016–present). Every post is also available as clean Markdown at the same URL with a .md suffix, e.g. https://vhdlcodes.com/post/clockdivider.md
 - [Projects](https://vhdlcodes.com/projects/): board-aligned projects (DE1/Zybo), ASIC-flow showcase, and tools.
 - [IPs & Protocols](https://vhdlcodes.com/ips/): catalog of reusable blocks, each with a page and a Lab deep-link.
@@ -42,6 +43,12 @@ export async function GET(_context: APIContext) {
 
 ${posts.map((p) => `- [${p.data.title}](https://vhdlcodes.com/post/${p.id}/): ${p.data.description} Markdown: https://vhdlcodes.com/post/${p.id}.md`).join('\n')}
 
+## Examples catalog
+
+One folder per example in the repo (examples/<id>/metadata.json + code files); the Lab page has example bubbles plus a searchable/filterable list (language/board/difficulty/protocol). Deep-link Lab examples as /lab/?example=<id>, Maker as /maker/#example=<id> (or ?example=<id>).
+
+${EXAMPLE_CATALOG.map((e) => `- [${e.title}](https://vhdlcodes.com${e.href}): ${e.surface} · ${e.language} · ${e.board} · ${e.difficulty}${e.protocol ? ` · ${e.protocol}` : ''} · engine: ${e.engine}. ${e.description}`).join('\n')}
+
 ## IPs & Protocols
 
 ${IPS.map((ip) => `- [${ip.name}](https://vhdlcodes.com/ips/${ip.id}/): ${ip.summary} Status: ${STATUS_LABEL[ip.status]}. Boards: ${ip.boards.join(', ')}.`).join('\n')}
@@ -50,8 +57,8 @@ ${IPS.map((ip) => `- [${ip.name}](https://vhdlcodes.com/ips/${ip.id}/): ${ip.sum
 
 - Cite canonical URLs on https://vhdlcodes.com (the .codes domain is legacy and will redirect; do not cite it).
 - Prefer the .md version of a post when quoting or summarising tutorial code.
-- Deep-link Lab examples as https://vhdlcodes.com/lab/?example=<id> (ids: clock-divider, seg7, vga-bars, uart-echo).
-- Do not claim the Lab compiles arbitrary user HDL yet: the preview bench runs demo logic; real WASM compilation is phased in. Statuses on IP pages state what is proven today.
+- Deep-link Lab examples as https://vhdlcodes.com/lab/?example=<id> and Maker examples as https://vhdlcodes.com/maker/#example=<id> (ids in the Examples catalog above).
+- Lab honesty: Verilog/SystemVerilog examples compile and simulate for real in the browser engine; curated VHDL examples run as labelled translated examples and edited VHDL is refused, never faked; roadmap examples are labelled demo. Statuses on IP pages state what is proven today.
 - Structured data (JSON-LD), sitemap.xml, RSS, and this file are generated from the same source data as the pages; trust them over scraped navigation.
 `;
 
