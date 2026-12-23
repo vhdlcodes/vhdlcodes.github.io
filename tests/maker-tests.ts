@@ -7,7 +7,7 @@
  * Run: npm run test:maker   (tsc -> node)
  */
 import { Circuit, voltageColor, currentDot, bounceClosed, resistorBands, probeReading, thermistorResistance, timer555AstableHz, timer555MonostableS, logicEval, type Comp } from '../src/maker/circuit.js';
-import { Controller, preprocessSketch, BOARDS } from '../src/maker/controller.js';
+import { Controller, preprocessSketch, BOARDS, boardPins } from '../src/maker/controller.js';
 import {
   lcResonanceHz, generateRadio, fftMagnitudesDb, peakBin, arrayFactor, beamPeakDeg,
   simulateCsma, analyseProtocol, crc16, virtualBleDevices, bleAdvertisement,
@@ -964,6 +964,26 @@ async function controllerTests(): Promise<void> {
     }
     check(`example solves finite: ${ex.id}`, ok);
   }
+}
+
+/* ---- Every board: an LED on its first pin lights through 220 ohms ---- */
+for (const spec of Object.values(BOARDS)) {
+  const pins = boardPins(spec);
+  check(`${spec.kind}: each pin listed once`, new Set(pins).size === pins.length);
+  const led = spec.digitalPins[0];
+  const ckt = new Circuit([
+    comp({ id: 'r', type: 'resistor', pins: [`pin:${led}`, 'n2'], value: 220 }),
+    comp({ id: 'd', type: 'led', pins: ['n2', 'gnd'], params: { vf: 2.0 } }),
+    ...pins.map((pin) => comp({
+      id: `pincomp:${pin}`, type: 'pin', pins: [`pin:${pin}`, 'gnd'],
+      params: { mode: pin === led ? 'output' : 'input', level: 1, vcc: spec.vcc, rs: spec.pinRs, limit: spec.pinLimit },
+    })),
+  ]);
+  let r = ckt.step(0.0005);
+  for (let i = 0; i < 40; i++) r = ckt.step(0.0005);
+  const expected = (spec.vcc - 2.0) / (220 + spec.pinRs);
+  check(`${spec.kind}: LED current near (Vcc - Vf) / R`, approx(Math.abs(r.currents.d), expected, expected * 0.25),
+    `got ${r.currents.d}, expected ${expected}`);
 }
 
 async function main(): Promise<void> {

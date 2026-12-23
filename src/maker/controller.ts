@@ -91,6 +91,12 @@ export const BOARDS: Record<BoardKind, BoardSpec> = {
   },
 };
 
+/** Every pin once. Some boards list a pin as both digital and analog (ESP32
+ * GPIO32/33), and a repeated pin gives the solver two sources with one id. */
+export function boardPins(spec: BoardSpec): string[] {
+  return [...new Set([...spec.digitalPins, ...spec.analogPins])];
+}
+
 export interface PinState {
   mode: 'input' | 'input-pullup' | 'output' | 'pwm' | 'adc' | 'dac';
   level: number;

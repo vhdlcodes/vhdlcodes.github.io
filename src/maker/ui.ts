@@ -7,7 +7,7 @@
  * state — never decoration.
  */
 import { Circuit, voltageColor, rgbCss, currentDot, resistorBands, BAND_HEX, bounceClosed, probeReading, type Comp, type SolveResult } from './circuit';
-import { Controller, BOARDS, type BoardKind } from './controller';
+import { Controller, BOARDS, boardPins, type BoardKind } from './controller';
 import { buildExamples, CATALOG, EXAMPLE_CATEGORIES, type Example, type UiComp } from './examples';
 import { RobotArena } from './robot';
 import {
@@ -100,7 +100,7 @@ function solverComps(): Comp[] {
     id: 'rail-supply', type: 'supply', pins: ['rail', 'gnd'], value: state.supplyV,
     label: `${state.supplyV} V rail`, params: { limit: state.supplyLimit, rs: 0.15 },
   });
-  for (const pin of [...spec.digitalPins, ...spec.analogPins]) {
+  for (const pin of boardPins(spec)) {
     comps.push({
       id: `pincomp:${pin}`, type: 'pin', pins: [`pin:${pin}`, 'gnd'], value: 0,
       label: pin, params: controller ? controller.pinElectrical(pin) : { mode: 'input', vcc: spec.vcc },
@@ -180,7 +180,7 @@ function stepSolver(simDt: number): void {
   const steps = Math.max(1, Math.min(48, Math.round(simDt / stepDt)));
   const spec = BOARDS[state.board];
   const pinParams: Record<string, Record<string, number | string | boolean>> = {};
-  for (const pin of [...spec.digitalPins, ...spec.analogPins]) {
+  for (const pin of boardPins(spec)) {
     pinParams[`pincomp:${pin}`] = controller.pinElectrical(pin);
   }
   const externals: Record<string, { params?: Record<string, number | string | boolean>; state?: Record<string, number> }> = {};
@@ -2827,7 +2827,7 @@ function refreshWaveOptions(): void {
     if (c.type === 'button' || c.type === 'switch') opts.push([`state:${c.id}`, `${c.label} contact (bounce)`]);
   }
   const spec = BOARDS[state.board];
-  for (const pin of [...spec.digitalPins, ...spec.analogPins]) opts.push([`pin:${pin}`, `pin ${pin} (digital/PWM)`]);
+  for (const pin of boardPins(spec)) opts.push([`pin:${pin}`, `pin ${pin} (digital/PWM)`]);
   opts.push(['supply-i:rail', 'supply current']);
   sel.innerHTML = opts.map(([v, label]) => `<option value="${escapeHtml(v)}">${escapeHtml(label)}</option>`).join('');
 }
