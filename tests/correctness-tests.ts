@@ -3,12 +3,13 @@
  * references, not copied from implementation constants. */
 import { Circuit, resistorBands, type Comp } from '../src/maker/circuit.js';
 import { snapE, STANDARD_VALUES, diodeType, diodeCurrent } from '../src/maker/dials.js';
-import { lcResonanceHz, arrayFactor, beamPeakDeg } from '../src/maker/wireless.js';
+import { lcResonanceHz, arrayFactor, beamPeakDeg, ber } from '../src/maker/wireless.js';
 import {
   wavelengthMm, resonantLengthMm, antennaResponse, s11Curve, qamMetrics,
   pathLossDb, modulationBer, fdmModel, polarizationLossDb, forkResponse,
+  qFunction, qamPoints, simulateLink, linkBudget, resonantFreqMHz, lcResonanceHz as rfLcHz,
 } from '../src/wireless/rf.js';
-import { lutConfig, lutEval, createSim, stepClock, FABRIC_SPEC } from '../src/fpga/fabric.js';
+import { lutConfig, lutEval, createSim, stepClock, settle, FABRIC_SPEC } from '../src/fpga/fabric.js';
 import { assemble, decode, freshState, stepSingle, aluCompute, cpi } from '../src/riscv/cpu.js';
 import { formatValue, formatTime } from '../src/lab/waveform.js';
 import { UART_BIT_NS, CLOCK_PERIOD_NS } from '../src/lab/harness.js';
@@ -153,6 +154,57 @@ const comp = (p: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp =>
 {
   // V=IR: 9V, 470Ω -> 19.15mA; P=172mW
   check('Learn', "Ohm demo 9V/470Ω", near(9 / 470 * 1000, 19.15, 0.01) && near(81 / 470, 0.172, 0.001), '19.15mA/172mW', `${(9 / 470 * 1000).toFixed(2)}mA`);
+}
+
+/* Textbook reference values */
+{
+  const ref: [number, number][] = [[0, 0.5], [1, 0.158655254], [2, 0.0227501319], [3, 1.34989803e-3], [4.753424, 1e-6], [6, 9.86587645e-10]];
+  check('RF', 'Q-function table, relative error', ref.every(([x, q]) => Math.abs(qFunction(x) / q - 1) < 1e-5), 'tables', ref.map(([x]) => qFunction(x).toExponential(3)).join(' '));
+  const need = ([4, 16, 64, 256] as const).map((m) => qamMetrics(m, 0).requiredSnrDb);
+  check('RF', 'SNR for BER 1e-6, QPSK/16/64/256-QAM', need.join() === '13.5,20.4,26.6,32.5' || need.join() === '13.5,20.4,26.6,32.6', '13.5/20.4/26.6/32.6 dB', need.join('/'));
+  let grayOk = true;
+  for (const m of [4, 16, 64, 256] as const) {
+    const pts = qamPoints(m);
+    const step = Math.min(...pts.slice(1).map((p) => Math.hypot(p.i - pts[0].i, p.q - pts[0].q)));
+    for (const a of pts) for (const b of pts) {
+      if (a !== b && Math.hypot(a.i - b.i, a.q - b.q) < step * 1.01
+        && [...a.bits].filter((c, k) => c !== b.bits[k]).length !== 1) grayOk = false;
+    }
+  }
+  check('RF', 'QAM neighbours differ by one bit (Gray)', grayOk, 'true', String(grayOk));
+  // The simulated link must agree with the printed error rate.
+  const text = 'The quick brown fox jumps over the lazy dog. '.repeat(400);
+  const base = { distanceM: 1, freqMHz: 2440, txPowerDbm: 0, noiseDb: 0, interferenceDb: 0, multipath: false, obstacle: false };
+  for (const [mod, snr] of [['ask', 7], ['fsk', 7], ['bpsk', 4], ['qpsk', 7], ['qam16', 14], ['qam64', 20]] as const) {
+    const p = { ...base, modulation: mod };
+    const noiseDb = linkBudget(p).snrDb - snr;
+    const r = simulateLink(text, { ...p, noiseDb }, 3);
+    check('RF', `simulated ${mod} error rate matches formula at ${snr} dB`, near(r.measuredBer / r.ber, 1, 0.12), r.ber.toExponential(2), r.measuredBer.toExponential(2));
+  }
+  check('Maker', '16-QAM BER at 10 dB Eb/N0', near(ber('QAM16', 10), 1.754e-3, 2e-5), '1.754e-3', ber('QAM16', 10).toExponential(3));
+  check('RF', 'LC 10 nH + 1 pF', near(rfLcHz(10e-9, 1e-12) / 1e6, 1591.55, 0.01), '1591.55 MHz', (rfLcHz(10e-9, 1e-12) / 1e6).toFixed(2));
+  // Balanis example 14.1: 10 GHz, er 2.2, h 1.588 mm gives L = 9.06 mm.
+  check('RF', 'patch length, Balanis example 14.1', near(resonantLengthMm('patch', 10000, 2.2, 1.588), 9.06, 0.02), '9.06 mm', resonantLengthMm('patch', 10000, 2.2, 1.588).toFixed(3));
+  check('RF', 'patch length to frequency round trip', near(resonantFreqMHz('patch', resonantLengthMm('patch', 2440, 4.4, 0.8), 4.4, 0.8), 2440, 0.1), '2440', '');
+  check('RF', 'circular link unaffected by rotation', polarizationLossDb('circular', 'circular', 0) === polarizationLossDb('circular', 'circular', 180), 'equal', '');
+
+  const alu = createSim('fpga-alu');
+  let aluBad = 0;
+  for (let v = 0; v < 32; v++) {
+    const [a0, a1, b0, b1, op] = [0, 1, 2, 3, 4].map((k) => (v >> k) & 1);
+    Object.assign(alu.inputs, { a0, a1, b0, b1, op });
+    settle(alu);
+    const a = a0 + 2 * a1, b = b0 + 2 * b1, want = op ? (a + b) & 3 : a & b;
+    if (alu.outputs.sum0 + 2 * alu.outputs.sum1 !== want || alu.outputs.zero !== Number(want === 0)) aluBad++;
+  }
+  check('FPGA', 'ALU, all 32 input combinations', aluBad === 0, '0 wrong', `${aluBad} wrong`);
+  const cnt = createSim('fpga-counter');
+  for (let i = 0; i < 7; i++) stepClock(cnt);
+  cnt.inputs.en = 0;
+  const held = [1, 2, 3].map(() => { stepClock(cnt); return cnt.outputs.count; });
+  check('FPGA', 'counter holds at 7 with enable off', held.join() === '7,7,7', '7,7,7', held.join());
+  cnt.example.luts[0].config[0] ^= 1;
+  check('FPGA', 'reset restores edited truth tables', createSim('fpga-counter').example.luts[0].config[0] === 0, '0', '');
 }
 
 console.log('| Area | Feature/formula | Expected | Measured | Result |');

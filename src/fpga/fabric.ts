@@ -45,7 +45,7 @@ export interface PlacedLut {
   col: number;
   row: number;
   inputs: string[]; // net names
-  config: number[]; // truth table (LUT4: 16 bits)
+  config: number[]; // truth table, one bit per input combination
   /** Flip-flop on this LUT output (registered). */
   registered: boolean;
   stateBit?: string;
@@ -86,7 +86,7 @@ const counterLuts: PlacedLut[] = [
   place('lut-q0', 'q0 next', 1, 2, ['q0', 'en'], lutConfig(2, ([q0, en]) => en ? q0 ^ 1 : q0), true, 'q0'),
   place('lut-q1', 'q1 next', 2, 2, ['q0', 'q1', 'en'], lutConfig(3, ([q0, q1, en]) => en ? q1 ^ q0 : q1), true, 'q1'),
   place('lut-q2', 'q2 next', 4, 2, ['q0', 'q1', 'q2', 'en'], lutConfig(4, ([q0, q1, q2, en]) => en ? q2 ^ (q0 & q1) : q2), true, 'q2'),
-  place('lut-q3', 'q3 next', 5, 2, ['q0', 'q1', 'q2', 'q3'], lutConfig(4, ([q0, q1, q2, q3]) => q3 ^ (q0 & q1 & q2)), true, 'q3'),
+  place('lut-q3', 'q3 next', 5, 2, ['q0', 'q1', 'q2', 'q3', 'en'], lutConfig(5, ([q0, q1, q2, q3, en]) => en ? q3 ^ (q0 & q1 & q2) : q3), true, 'q3'),
   place('lut-carry', 'carry chain', 2, 3, ['q0', 'q1'], lutConfig(2, ([a, b]) => a & b)),
   place('lut-led', 'LED decode', 6, 3, ['q3', 'q2'], lutConfig(2, ([a, b]) => a | b)),
 ];
@@ -101,17 +101,17 @@ const trafficLuts: PlacedLut[] = [
 
 const aluLuts: PlacedLut[] = [
   place('lut-sum0', 'sum bit0 (LUT)', 1, 2, ['a0', 'b0', 'op'], lutConfig(3, ([a, b, op]) => op ? a ^ b : a & b)),
-  place('lut-sum1', 'sum bit1 (LUT)', 2, 2, ['a1', 'b1', 'carry'], lutConfig(3, ([a, b, c]) => a ^ b ^ c)),
+  place('lut-sum1', 'sum bit1 (LUT)', 2, 2, ['a1', 'b1', 'op', 'carry'], lutConfig(4, ([a, b, op, c]) => op ? a ^ b ^ c : a & b)),
   place('lut-carry', 'carry generate', 4, 2, ['a0', 'b0'], lutConfig(2, ([a, b]) => a & b)),
   place('lut-zero', 'zero flag', 5, 3, ['sum0', 'sum1'], lutConfig(2, ([a, b]) => (a | b) ^ 1)),
   place('lut-dsp', 'DSP slice hint', 8, 2, ['a0', 'b0'], lutConfig(2, ([a, b]) => a & b)),
 ];
 
 const uartLuts: PlacedLut[] = [
-  place('lut-shift0', 'shift reg b0', 1, 2, ['b1', 'load'], lutConfig(2, ([b1]) => b1), true, 'b0'),
-  place('lut-shift1', 'shift reg b1', 2, 2, ['b2', 'load'], lutConfig(2, ([b2]) => b2), true, 'b1'),
-  place('lut-shift2', 'shift reg b2', 4, 2, ['b3', 'load'], lutConfig(2, ([b3]) => b3), true, 'b2'),
-  place('lut-shift3', 'shift reg b3', 5, 2, ['load', 'data'], lutConfig(2, ([load, data]) => load ? data : 1), true, 'b3'),
+  place('lut-shift0', 'shift reg b0', 1, 2, ['b1'], lutConfig(1, ([b1]) => b1), true, 'b0'),
+  place('lut-shift1', 'shift reg b1', 2, 2, ['b2'], lutConfig(1, ([b2]) => b2), true, 'b1'),
+  place('lut-shift2', 'shift reg b2', 4, 2, ['b3'], lutConfig(1, ([b3]) => b3), true, 'b2'),
+  place('lut-shift3', 'shift reg b3', 5, 2, ['data'], lutConfig(1, ([data]) => data), true, 'b3'),
   place('lut-baud', 'baud tick', 6, 3, ['b0', 'b1'], lutConfig(2, ([a, b]) => a & b)),
 ];
 
@@ -169,8 +169,11 @@ export const FPGA_EXAMPLES: FpgaExample[] = [
     stateBits: [],
     luts: aluLuts,
     ioPins: [
-      { name: 'a[1:0]', direction: 'in', net: 'a0' }, { name: 'b[1:0]', direction: 'in', net: 'b0' },
-      { name: 'sum', direction: 'out', net: 'sum0' },
+      { name: 'a[1]', direction: 'in', net: 'a1' }, { name: 'a[0]', direction: 'in', net: 'a0' },
+      { name: 'b[1]', direction: 'in', net: 'b1' }, { name: 'b[0]', direction: 'in', net: 'b0' },
+      { name: 'op', direction: 'in', net: 'op' },
+      { name: 'sum[1]', direction: 'out', net: 'sum1' }, { name: 'sum[0]', direction: 'out', net: 'sum0' },
+      { name: 'zero', direction: 'out', net: 'zero' },
     ],
     evaluate: (_state, _inputs, lutOut) => ({
       next: {},
@@ -233,11 +236,13 @@ export function routeExample(example: FpgaExample): Route[] {
 }
 
 export function createSim(exampleId: string): FabricSim {
-  const example = FPGA_EXAMPLES.find((e) => e.id === exampleId) ?? FPGA_EXAMPLES[0];
+  const master = FPGA_EXAMPLES.find((e) => e.id === exampleId) ?? FPGA_EXAMPLES[0];
+  // Own copy of the truth tables, so edited LUT bits go back on reset.
+  const example = { ...master, luts: master.luts.map((l) => ({ ...l, config: [...l.config] })) };
   const state: Record<string, number> = {};
   for (const b of example.stateBits) state[b] = example.id === 'fpga-uart' ? 1 : 0;
   const inputs: Record<string, number> = {
-    en: 1, tick: 1, op: 1, load: 0, data: 1,
+    en: 1, tick: 1, op: 1, data: 1,
     a0: 1, a1: 0, b0: 1, b1: 1, clk: 0,
   };
   const routes = routeExample(example);

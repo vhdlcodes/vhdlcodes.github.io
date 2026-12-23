@@ -106,5 +106,68 @@ check('breakpoint stops at loop head', stoppedAt === 12);
 // Phase order labels exist in model
 check('phase recorded after step', st.phase === 'writeback');
 
+// Reference machine words (RISC-V ISA manual formats)
+const words: [string, number][] = [
+  ['addi x1, x2, -1', 0xfff10093], ['srai x5, x6, 3', 0x40335293], ['lbu x7, 9(x8)', 0x00944383],
+  ['sh x9, -2(x10)', 0xfe951f23], ['bge x1, x2, -4', 0xfe20dee3], ['jalr x0, 0(x1)', 0x00008067],
+  ['lui x5, 0x12345', 0x123452b7], ['auipc x5, 1', 0x00001297], ['jal x1, 2048', 0x001000ef],
+];
+for (const [asm, word] of words) {
+  const got = (() => { try { return assemble(asm)[0].word; } catch (e) { return (e as Error).message; } })();
+  check(`encodes ${asm}`, got === word, String(typeof got === 'number' ? got.toString(16) : got));
+}
+// Mistakes are reported with the line, never guessed at
+for (const [bad, say] of [
+  ['addi x99, x0, 1', 'register'], ['nop\nbeq x1, x2, nowhere', 'line 2'], ['addi x1, x0, 5000', 'range'],
+  ['lw x1, x2', 'address'], ['add x1, x2', 'operand'], ['mul x1, x2, x3', 'not an RV32I'], ['a: nop\na: nop', 'already'],
+] as const) {
+  let msg = '';
+  try { assemble(bad); } catch (e) { msg = (e as Error).message; }
+  check(`rejects ${JSON.stringify(bad)}`, msg.includes(say), msg || 'accepted');
+}
+check('label on its own line adds no instruction', assemble('start:\n  nop\n  j start').length === 2);
+const run = (source: string, piped: boolean) => {
+  const program = assemble(source);
+  if (!piped) { const s1 = freshState(); for (let i = 0; i < 4000 && !s1.halted; i++) stepSingle(s1, program); return s1; }
+  const p1 = freshPipeline();
+  for (let i = 0; i < 9000 && !(p1.state.halted && !p1.stages.EX && !p1.stages.MEM && !p1.stages.WB); i++) stepPipeline(p1, program);
+  return p1.state;
+};
+check('li builds any 32-bit value', [0x12345fff, -1, 0x80000000, 2047, -2049, 0xfffff800].every((v) => run(`li x1, ${v}\necall`, false).regs[1] === (v | 0)));
+check('nothing after ecall takes effect in the pipeline', (() => {
+  const s1 = run('ecall\naddi x9, x0, 2\nsw x9, 0(x0)', true);
+  return s1.regs[9] === 0 && s1.mem[0] === 0;
+})());
+check('bad address stops the core with a reason', /outside data memory/.test(run('li x1, 4000\nlw x2, 0(x1)', true).trap));
+// Random programs: both views must end in the same state
+let seed = 12345;
+const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+const pick = <T>(xs: T[]) => xs[rnd(xs.length)];
+let mismatches = 0, finished = 0;
+for (let t = 0; t < 4000; t++) {
+  const lines: string[] = ['li x1, 0x9abcdef0', 'li x2, 77', 'li x3, -5'];
+  const n = 8 + rnd(24);
+  const reg = () => `x${rnd(8)}`;
+  for (let i = 0; i < n; i++) {
+    const k = rnd(10);
+    lines.push(`L${i}:`);
+    if (k < 3) lines.push(`${pick(['add', 'sub', 'sll', 'slt', 'sltu', 'xor', 'srl', 'sra', 'or', 'and'])} ${reg()}, ${reg()}, ${reg()}`);
+    else if (k < 5) lines.push(`${pick(['addi', 'slti', 'sltiu', 'xori', 'ori', 'andi'])} ${reg()}, ${reg()}, ${rnd(4096) - 2048}`);
+    else if (k < 6) lines.push(`${pick(['lb', 'lbu', 'lh', 'lhu', 'lw'])} ${reg()}, ${rnd(8) * 4}(x0)`);
+    else if (k < 7) lines.push(`${pick(['sb', 'sh', 'sw'])} ${reg()}, ${rnd(8) * 4}(${rnd(12) ? 'x0' : reg()})`);
+    else if (k < 9) lines.push(`${pick(['beq', 'bne', 'blt', 'bge', 'bltu', 'bgeu'])} ${reg()}, ${reg()}, L${rnd(5) ? Math.min(n, i + 1 + rnd(4)) : rnd(n)}`);
+    else lines.push(pick([`jal ${reg()}, L${Math.min(n, i + 1 + rnd(3))}`, 'ecall', `auipc ${reg()}, 1`, `lui ${reg()}, 99`, `jalr ${reg()}, ${rnd(n) * 4}(x0)`]));
+  }
+  lines.push(`L${n}: ecall`);
+  const a1 = run(lines.join('\n'), false);
+  if (!a1.halted) continue; // endless loop
+  finished++;
+  const b1 = run(lines.join('\n'), true);
+  if (a1.regs.join() !== b1.regs.join() || a1.mem.join() !== b1.mem.join() || a1.trap !== b1.trap || !b1.halted) {
+    if (!mismatches++) console.log(lines.join('\n'), a1.regs.join(), b1.regs.join(), a1.trap, b1.trap, b1.halted);
+  }
+}
+check(`single-cycle and pipeline agree on ${finished} random programs`, mismatches === 0 && finished > 1500, `${mismatches} differ`);
+
 console.log(`riscv tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

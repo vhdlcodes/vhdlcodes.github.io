@@ -8,6 +8,8 @@
  * modulation/BER), and phased-array beamforming via the array factor.
  * No real radio is involved.
  */
+import { qFunction } from '../math/erfc.js';
+
 
 export function lcResonanceHz(lHenries: number, cFarads: number): number {
   if (lHenries <= 0 || cFarads <= 0) return 0;
@@ -354,22 +356,16 @@ export function crc8(data: number[]): number {
   return crc;
 }
 
-/** Q-function approximation for BER curves. */
-export function qFunction(x: number): number {
-  if (x < 0) return 1 - qFunction(-x);
-  const t = 1 / (1 + 0.2316419 * x);
-  const poly = t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-  return (Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI)) * poly;
-}
+export { qFunction };
 
 /** Bit error rate vs Eb/N0 for common modulations (textbook curves). */
 export function ber(modulation: Modulation, ebN0Db: number): number {
   const g = Math.pow(10, ebN0Db / 10);
   switch (modulation) {
-    case 'ASK': return qFunction(Math.sqrt(g)); // non-coherent-ish approx
+    case 'ASK': return qFunction(Math.sqrt(g)); // coherent on-off keying
     case 'FSK': return qFunction(Math.sqrt(g));
     case 'PSK': return qFunction(Math.sqrt(2 * g)); // BPSK
-    case 'QAM16': return Math.min(0.5, 0.75 * qFunction(Math.sqrt(0.4 * g)));
+    case 'QAM16': return Math.min(0.5, 0.75 * qFunction(Math.sqrt(0.8 * g))); // Gray-coded
   }
 }
 

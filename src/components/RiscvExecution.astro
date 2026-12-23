@@ -4,7 +4,7 @@
 // pipeline views of an RV32I-subset teaching core. Original design
 // in site OLED/liquid-glass style. Linux lane below stays a WASM
 // emulator and is NOT cycle-stepped — labelled as such.
-import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
+import { RISCV_PROGRAMS, SUPPORTED, PSEUDO } from '../riscv/cpu';
 ---
 <div class="rv" id="rv-exec">
   <div class="rv-bar" role="group" aria-label="Program">
@@ -29,9 +29,9 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
     </label>
   </div>
   <p class="rv-status mono" id="rv-status" aria-live="polite"></p>
-  <details class="rv-edit" id="rv-edit">
-    <summary>Edit assembly — write your own RV32I-subset program, assemble, step it</summary>
-    <label class="rv-edit-label" for="rv-asm">Assembly source (labels, # comments; subset listed below)</label>
+  <details class="rv-edit" id="rv-edit" open>
+    <summary>Write your own program: edit the assembly, assemble it, then step or run</summary>
+    <label class="rv-edit-label" for="rv-asm">Assembly source (labels and # comments work; every instruction is listed below)</label>
     <textarea id="rv-asm" class="mono" rows="9" spellcheck="false" aria-label="RISC-V assembly source"></textarea>
     <div class="rv-bar">
       <button type="button" id="rv-assemble" data-info="Assembles the RISC-V assembly you edited and loads it into the core, ready to step. Errors are reported line by line.">Assemble &amp; load</button>
@@ -70,10 +70,10 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
   <h3>Data memory (words)</h3>
   <div class="rv-mem mono" id="rv-mem"></div>
   <p class="rv-note">
-    Honest label: a bare-metal <strong>RV32I-subset</strong> teaching core
-    ({SUPPORTED.join(', ')}; pseudo li/mv/j). Real RV32I encodings, simplified
-    pipeline hazards/predictor. The Linux machine below is a separate WASM
-    emulator lane — fast, not cycle-stepped. Two lenses, don't conflate them.
+    Instructions: {SUPPORTED.join(', ')}. Shorthand: {PSEUDO.join(', ')}.
+    Encodings are real RV32I. The pipeline's hazards and branch predictor follow the
+    simplified textbook model. The Linux machine below is a separate emulator and
+    is not stepped cycle by cycle.
   </p>
 </div>
 
@@ -138,7 +138,9 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
   let phaseIdx = -1;
   let lastInstr: any = null;
   let waveHist: { pc: number; reg: number }[] = [];
+  let customSource: string | null = null; // the visitor's own program, kept across Reset
 
+  const haltText = (s: { trap: string }) => (s.trap ? `stopped: ${s.trap}` : 'program finished') + '. Step back or reset to replay.';
   const curState = () => (view === 'single' ? state : pipe.state);
   const snapshot = () => JSON.stringify({ state, pipe, lastInstr, waveHist });
   const restore = (snap: string) => {
@@ -148,6 +150,7 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
 
   function loadProgram(id: string) {
     progId = id;
+    customSource = null;
     const prog = RISCV_PROGRAMS.find((p) => p.id === id)!;
     program = assemble(prog.source);
     state = freshState(); pipe = freshPipeline();
@@ -184,7 +187,7 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
     if (running && watch >= 0 && s.lastRd === watch) stopRun(`watchpoint: x${watch} written = ${s.regs[watch]}`);
     if (running && breakpoints.has(s.pc)) stopRun(`breakpoint at pc 0x${s.pc.toString(16)}`);
     if (s.halted && (view === 'single' || (!pipe.stages.EX && !pipe.stages.MEM && !pipe.stages.WB))) {
-      stopRun('halted (ecall) — reverse-step or reset to replay');
+      stopRun(haltText(s));
     }
   }
 
@@ -325,7 +328,7 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
       `<span class="${s.lastMemAddr === i * 4 ? 'hot' : ''}">[0x${(i * 4).toString(16)}] ${v}</span>`).join('');
     if (!running && view === 'single') {
       $('#rv-status').textContent = s.halted
-        ? 'halted (ecall) — reverse-step or reset to replay'
+        ? haltText(s)
         : `pc 0x${s.pc.toString(16)} · next: ${program[s.pc / 4]?.asm ?? '—'}`;
     }
   }
@@ -348,6 +351,7 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
       const assembled = assemble(src);
       if (!assembled.length) throw new Error('empty program — write at least one instruction');
       stopRun();
+      customSource = src;
       program = assembled;
       state = freshState(); pipe = freshPipeline();
       history = []; breakpoints = new Set(); lastInstr = null; waveHist = []; phaseIdx = -1;
@@ -365,7 +369,13 @@ import { RISCV_PROGRAMS, SUPPORTED } from '../riscv/cpu';
     const snap = history.pop();
     if (snap) { restore(snap); phaseIdx = -1; render(); $('#rv-status').textContent = 'reverse-stepped'; }
   });
-  $('#rv-reset').addEventListener('click', () => { stopRun(); loadProgram(progId); });
+  $('#rv-reset').addEventListener('click', () => {
+    stopRun();
+    if (customSource === null) { loadProgram(progId); return; }
+    state = freshState(); pipe = freshPipeline();
+    history = []; lastInstr = null; waveHist = []; phaseIdx = -1;
+    render();
+  });
   $('#rv-run').addEventListener('click', () => {
     if (running) { stopRun(); return; }
     running = true;

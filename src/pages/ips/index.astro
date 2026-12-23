@@ -100,8 +100,8 @@ const groups = [
           } else {
             const a = bits(addr & 0x7f, 7, true), data = bits(byte, 8, true);
             lanes = [
-              { name: 'SCL', cells: [1, ...Array(18).fill('⎍'), 1], color: '#38bdf8' },
-              { name: 'SDA', cells: [1, 0, ...a, 0, 0, ...data, 0, 1], color: '#a78bfa' },
+              { name: 'SCL', cells: [1, 'fall', ...Array(18).fill('scl'), 'rise', 1], color: '#38bdf8' },
+              { name: 'SDA', cells: [1, 0, ...a, 0, 0, ...data, 0, 0, 1], color: '#a78bfa' },
             ];
             note = `I2C write: START, address 0x${(addr & 0x7f).toString(16).toUpperCase()} + W, ACK, data 0x${byte.toString(16).toUpperCase().padStart(2,'0')}, ACK, STOP. SDA changes only while SCL is low.`;
           }
@@ -118,7 +118,13 @@ const groups = [
             ctx.beginPath();
             lane.cells.forEach((cell, i) => {
               const x = x0 + i * cw;
-              if (cell === '⎍') {
+              if (cell === 'fall' || cell === 'rise') { // START: SDA falls first; STOP: SCL rises first
+                const from = cell === 'fall' ? y0 : y0 + amp, to = cell === 'fall' ? y0 + amp : y0;
+                ctx.lineTo(x, from); ctx.lineTo(x + cw / 2, from); ctx.lineTo(x + cw / 2, to); ctx.lineTo(x + cw, to);
+              } else if (cell === 'scl') { // one pulse per bit, high only while SDA is steady
+                ctx.lineTo(x + cw * 0.3, y0 + amp); ctx.lineTo(x + cw * 0.3, y0);
+                ctx.lineTo(x + cw * 0.8, y0); ctx.lineTo(x + cw * 0.8, y0 + amp); ctx.lineTo(x + cw, y0 + amp);
+              } else if (cell === '⎍') {
                 ctx.moveTo(x, y0 + amp); ctx.lineTo(x + cw / 2, y0 + amp);
                 ctx.lineTo(x + cw / 2, y0); ctx.lineTo(x + cw, y0);
               } else {
@@ -130,7 +136,7 @@ const groups = [
             ctx.stroke(); ctx.shadowBlur = 0;
             ctx.fillStyle = 'rgba(207,234,240,.75)'; ctx.font = '11px ui-monospace, monospace';
             lane.cells.forEach((cell, i) => {
-              if (cell !== '⎍') ctx.fillText(String(cell), x0 + i * cw + cw / 2 - 3, y0 + amp + 16);
+              if (typeof cell === 'number') ctx.fillText(String(cell), x0 + i * cw + cw / 2 - 3, y0 + amp + 16);
             });
           });
           out.textContent = note;

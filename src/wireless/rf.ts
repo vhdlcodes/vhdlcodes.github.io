@@ -8,6 +8,9 @@
  * Pure module: no DOM, unit-tested in tests/rf-tests.ts.
  */
 
+import { qFunction } from '../math/erfc.js';
+export { qFunction };
+
 export const C_MM_PER_MHZ = 299_792.458; // c in mm·MHz (λ[mm] = c / f[MHz])
 
 export type AntennaKind =
@@ -114,12 +117,27 @@ export function effectiveEr(er: number, substrateBound: boolean): number {
 }
 
 /**
+ * Microstrip patch length (mm), standard transmission-line design
+ * equations (Balanis): most of the field is in the board, so the wave is
+ * slower than on a trace, and fringing adds a little length at each end.
+ */
+export function patchLengthMm(freqMHz: number, er: number, thicknessMm: number): number {
+  const half = wavelengthMm(freqMHz) / 2;
+  const w = half * Math.sqrt(2 / (er + 1)); // efficient radiator width
+  const eEff = (er + 1) / 2 + ((er - 1) / 2) / Math.sqrt(1 + (12 * thicknessMm) / w);
+  const u = w / thicknessMm;
+  const extension = 0.412 * thicknessMm * ((eEff + 0.3) * (u + 0.264)) / ((eEff - 0.258) * (u + 0.8));
+  return half / Math.sqrt(eEff) - 2 * extension;
+}
+
+/**
  * Resonant physical length (mm) for an antenna kind at a frequency.
  * Wire antennas get the classic 0.95 end-effect shortening; substrate
  * antennas slow by 1/sqrt(er_eff) — that is why a 2.4 GHz trace on FR4
  * is ~23 mm, not the free-space 31 mm.
  */
-export function resonantLengthMm(kind: AntennaKind, freqMHz: number, er = 4.4): number {
+export function resonantLengthMm(kind: AntennaKind, freqMHz: number, er = 4.4, thicknessMm = 1.6): number {
+  if (kind === 'patch') return patchLengthMm(freqMHz, er, thicknessMm);
   const spec = ANTENNAS[kind];
   const lambda = wavelengthMm(freqMHz);
   const slow = 1 / Math.sqrt(effectiveEr(er, spec.substrateBound));
@@ -128,7 +146,15 @@ export function resonantLengthMm(kind: AntennaKind, freqMHz: number, er = 4.4): 
 }
 
 /** Inverse: resonant frequency (MHz) of a physical length. */
-export function resonantFreqMHz(kind: AntennaKind, lengthMm: number, er = 4.4): number {
+export function resonantFreqMHz(kind: AntennaKind, lengthMm: number, er = 4.4, thicknessMm = 1.6): number {
+  if (kind === 'patch') {
+    let lo = 10, hi = 100_000; // length falls steadily with frequency
+    for (let i = 0; i < 60; i++) {
+      const mid = Math.sqrt(lo * hi);
+      if (patchLengthMm(mid, er, thicknessMm) > lengthMm) lo = mid; else hi = mid;
+    }
+    return lo;
+  }
   const spec = ANTENNAS[kind];
   const slow = 1 / Math.sqrt(effectiveEr(er, spec.substrateBound));
   const endEffect = spec.substrateBound ? 1 : 0.95;
@@ -216,12 +242,13 @@ export function antennaResponse(p: AntennaParams): AntennaResult {
   const lambdaMm = wavelengthMm(p.freqMHz);
   // Thicker substrate: fields fringe more into air -> er_eff drops ->
   // resonance rises slightly; bandwidth widens. Thinner: opposite.
-  const thicknessShift = spec.substrateBound ? (thickness - 1.6) * 0.012 : 0;
+  // (A patch gets its thickness from the design equations instead.)
+  const thicknessShift = spec.substrateBound && p.kind !== 'patch' ? (thickness - 1.6) * 0.012 : 0;
   // Copper/ground inside the keepout capacitively loads the antenna:
   // resonance pulled down, efficiency eaten.
   const keepoutShortfall = Math.max(0, 6 - keepoutMm);
   const keepoutShift = spec.substrateBound ? -keepoutShortfall * 0.011 : 0;
-  const fRes = resonantFreqMHz(p.kind, p.lengthMm, p.er) * (1 + thicknessShift + keepoutShift);
+  const fRes = resonantFreqMHz(p.kind, p.lengthMm, p.er, thickness) * (1 + thicknessShift + keepoutShift);
   const ratio = p.freqMHz / fRes;
   // Wider trace/plate -> lower Q -> wider bandwidth (teaching scaling).
   const widthFactor = Math.min(2.2, Math.max(0.55, 0.7 + p.widthMm / 6));
@@ -268,20 +295,26 @@ export function antennaResponse(p: AntennaParams): AntennaResult {
 }
 
 export function s11Curve(p: AntennaParams, points = 81): { freqMHz: number; s11Db: number; vswr: number }[] {
-  const fRes = resonantFreqMHz(p.kind, p.lengthMm, p.er);
+  const fRes = resonantFreqMHz(p.kind, p.lengthMm, p.er, p.substrateThicknessMm);
   const lo = Math.min(p.freqMHz, fRes) * 0.55;
   const hi = Math.max(p.freqMHz, fRes) * 1.55;
   const out = [];
   for (let i = 0; i < points; i++) {
     const f = lo + ((hi - lo) * i) / (points - 1);
     const r = antennaResponse({ ...p, freqMHz: f });
-    // Trap/notch filter: a dip carved at the tuned frequency.
+    // A trap rejects its frequency by reflecting it, so S11 rises towards 0 dB there.
     let s11 = r.s11Db;
+    let vswr = r.vswr;
     if (p.filters?.notchOn) {
       const bw = p.filters.notchFreqMHz * 0.02;
-      s11 -= 22 * Math.exp(-Math.pow((f - p.filters.notchFreqMHz) / bw, 2));
+      // 22 dB of rejection at the centre passes 10^(-2.2) of the power that got in.
+      const rejection = 22 * Math.exp(-Math.pow((f - p.filters.notchFreqMHz) / bw, 2));
+      const accepted = (1 - r.gammaMag ** 2) * Math.pow(10, -rejection / 10);
+      const gamma = Math.max(1e-4, Math.sqrt(1 - accepted));
+      s11 = 20 * Math.log10(gamma);
+      vswr = gamma >= 0.999 ? 99 : (1 + gamma) / (1 - gamma);
     }
-    out.push({ freqMHz: f, s11Db: s11, vswr: r.vswr });
+    out.push({ freqMHz: f, s11Db: s11, vswr });
   }
   return out;
 }
@@ -309,50 +342,63 @@ export type QamOrder = 4 | 16 | 64 | 256;
 
 export interface ConstellationPoint { i: number; q: number; bits: string }
 
-/** Square QAM constellation, average power normalized to 1. */
+/**
+ * Square QAM constellation, average power normalized to 1. Each axis is
+ * Gray coded, so neighbouring points differ in exactly one bit.
+ */
 export function qamPoints(order: QamOrder): ConstellationPoint[] {
   const side = Math.sqrt(order);
   const bitsPerSymbol = Math.log2(order);
   const norm = Math.sqrt((2 * (order - 1)) / 3);
+  const gray = (n: number) => (n ^ (n >> 1)).toString(2).padStart(bitsPerSymbol / 2, '0');
   const pts: ConstellationPoint[] = [];
   for (let a = 0; a < side; a++) {
     for (let b = 0; b < side; b++) {
       pts.push({
         i: (2 * a - (side - 1)) / norm,
         q: (2 * b - (side - 1)) / norm,
-        bits: (a * side + b).toString(2).padStart(bitsPerSymbol, '0'),
+        bits: gray(a) + gray(b),
       });
     }
   }
   return pts;
 }
 
-/** Q-function approximation (Abramowitz–Stegun erfc). */
-export function qFunction(x: number): number {
-  if (x < 0) return 1 - qFunction(-x);
-  const t = 1 / (1 + 0.3275911 * x);
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
-  return 0.5 * (1 - y);
-}
-
 export interface QamMetrics {
   bitsPerSymbol: number;
   evmPct: number;
   ber: number;
-  /** SNR (dB) needed for BER ≈ 1e-6, teaching approximation. */
+  /** SNR (dB) at which the bit error rate reaches 1e-6. */
   requiredSnrDb: number;
   verdict: string;
 }
+
+/** Gray-coded square-QAM bit error rate in white noise (nearest-neighbour bound). */
+function qamBer(order: QamOrder, snrDb: number): number {
+  const bits = Math.log2(order);
+  const snr = Math.pow(10, snrDb / 10);
+  return Math.min(0.5, (4 / bits) * (1 - 1 / Math.sqrt(order)) * qFunction(Math.sqrt((3 * snr) / (order - 1))));
+}
+
+/** SNR at which qamBer reaches 1e-6, to 0.1 dB. */
+function snrForMillionth(order: QamOrder): number {
+  let lo = 0, hi = 60;
+  while (hi - lo > 1e-4) {
+    const mid = (lo + hi) / 2;
+    if (qamBer(order, mid) > 1e-6) lo = mid; else hi = mid;
+  }
+  return Math.round(hi * 10) / 10;
+}
+const REQUIRED_SNR_DB: Record<QamOrder, number> = {
+  4: snrForMillionth(4), 16: snrForMillionth(16), 64: snrForMillionth(64), 256: snrForMillionth(256),
+};
 
 export function qamMetrics(order: QamOrder, snrDb: number): QamMetrics {
   const bits = Math.log2(order);
   const snr = Math.pow(10, snrDb / 10);
   const evmPct = 100 / Math.sqrt(snr);
-  // Standard square-QAM BER approximation in AWGN.
-  const ebN0 = snr / bits;
-  const arg = Math.sqrt(((3 * bits) / (order - 1)) * ebN0);
-  const ber = Math.min(0.5, ((4 / bits) * (1 - 1 / Math.sqrt(order))) * qFunction(arg));
-  const requiredSnrDb = { 4: 10.5, 16: 17.5, 64: 23.5, 256: 29.5 }[order];
+  const ber = qamBer(order, snrDb);
+  const requiredSnrDb = REQUIRED_SNR_DB[order];
   const verdict =
     ber < 1e-6 ? 'Clean link — errors are rare; coding mops up the rest.'
     : ber < 1e-3 ? 'Workable — forward error correction earns its keep here.'
@@ -480,8 +526,9 @@ export interface LinkBudget {
 export function modulationBer(mod: ModulationId, snrDb: number): number {
   const snr = Math.pow(10, snrDb / 10);
   switch (mod) {
-    case 'ask': return Math.min(0.5, 0.5 * Math.exp(-snr / 4));
-    case 'fsk': return Math.min(0.5, 0.5 * Math.exp(-snr / 2));
+    // Coherent on-off keying and orthogonal FSK: symbols sit sqrt(2) apart
+    // at unit average power, so both need 3 dB more than BPSK.
+    case 'ask': case 'fsk': return qFunction(Math.sqrt(snr));
     case 'bpsk': return qFunction(Math.sqrt(2 * snr));
     case 'qpsk': return qFunction(Math.sqrt(snr)); // Eb/N0 = SNR/2, Pb=Q(sqrt(2Eb/N0))
     case 'qam16': return qamMetrics(16, snrDb).ber;
@@ -538,8 +585,8 @@ interface SymbolPoint { i: number; q: number; bits: number[] }
 
 function symbolTable(mod: ModulationId): SymbolPoint[] {
   switch (mod) {
-    case 'ask': return [{ i: 0, q: 0, bits: [0] }, { i: 1, q: 0, bits: [1] }];
-    case 'fsk': return [{ i: -1, q: 0, bits: [0] }, { i: 1, q: 0, bits: [1] }];
+    case 'ask': return [{ i: 0, q: 0, bits: [0] }, { i: Math.SQRT2, q: 0, bits: [1] }]; // unit average power
+    case 'fsk': return [{ i: 0, q: 1, bits: [0] }, { i: 1, q: 0, bits: [1] }]; // axes = energy in each tone
     case 'bpsk': return [{ i: -1, q: 0, bits: [0] }, { i: 1, q: 0, bits: [1] }];
     case 'qpsk': return qamPoints(4).map((p) => ({ i: p.i, q: p.q, bits: p.bits.split('').map(Number) }));
     case 'qam16': return qamPoints(16).map((p) => ({ i: p.i, q: p.q, bits: p.bits.split('').map(Number) }));
@@ -574,9 +621,10 @@ export function simulateLink(message: string, p: LinkParams, seed = 42): LinkSim
     const sym = table.find((t) => t.bits.every((b, k) => b === chunk[k])) ?? table[0];
     txSymbols.push({ i: sym.i, q: sym.q });
   }
-  const sigma = Math.sqrt(1 / Math.pow(10, budget.snrDb / 10)) / Math.SQRT2;
+  // Symbols have unit average power; noise power 1/SNR splits evenly over I and Q.
+  const sigma = Math.sqrt(1 / (2 * Math.pow(10, budget.snrDb / 10)));
   const rand = seededRng(seed);
-  const gauss = () => (rand() + rand() + rand() + rand() - 2) * 0.9;
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand()); // Box-Muller
   const recoveredBits: number[] = [];
   const rxSymbols = txSymbols.map((s) => {
     const rx = { i: s.i + gauss() * sigma, q: s.q + gauss() * sigma };
@@ -716,10 +764,11 @@ export type Polarization = 'linear' | 'circular';
 /**
  * Polarization mismatch loss, dB. Linear-to-linear follows cos^2
  * (cross-polarized = deep null); linear-to-circular is always 3 dB
- * whatever the rotation — exactly why drone FPV uses circular.
+ * whatever the rotation, and circular-to-circular (same hand) does not
+ * change with rotation at all, which is why drone FPV uses it.
  */
 export function polarizationLossDb(tx: Polarization, rx: Polarization, angleDeg: number): number {
-  if (tx === 'circular' && rx === 'circular') return angleDeg > 90 ? 22 : 0.4;
+  if (tx === 'circular' && rx === 'circular') return 0.4; // same hand: only imperfect axial ratio is lost
   if (tx !== rx) return 3;
   const c = Math.abs(Math.cos((angleDeg * Math.PI) / 180));
   return Math.min(32, -20 * Math.log10(Math.max(c, 0.025)));
@@ -776,9 +825,9 @@ export const ANTENNA_PRESETS: AntennaPreset[] = [
   },
   {
     id: 'drone-gps', label: 'Drone GPS patch', application: 'GPS L1 ceramic patch',
-    kind: 'patch', freqMHz: 1575.42, widthMm: 13, er: 9.8, substrateThicknessMm: 4,
+    kind: 'patch', freqMHz: 1575.42, widthMm: 29, er: 9.8, substrateThicknessMm: 4,
     groundPlaneMm: 40, keepoutMm: 6, polarization: 'circular', parasitics: { ...NO_PARASITICS },
-    teach: 'GPS signals arrive below the noise floor and right-hand circularly polarized. A ceramic patch (er ~10) shrinks the 1575 MHz patch to ~13 mm and points its beam at the sky; the ground plane underneath rejects reflections from below.',
+    teach: 'GPS signals arrive below the noise floor and right-hand circularly polarized. A ceramic patch (er ~10) shrinks the 1575 MHz patch to ~29 mm, against ~95 mm for a half wave in air (denser ceramics give the common 25 mm modules), and points its beam at the sky; the ground plane underneath rejects reflections from below.',
     extra: 'polarization',
   },
   {
@@ -887,16 +936,16 @@ export function standingWaveCurrent(x01: number, lengthLambda: number): number {
 /* ---------- Build21: LC / RC / resonator / array maths (exact) ---------- */
 /** LC tank resonance f0 = 1/(2π√LC). L in henries, C in farads, returns Hz. */
 export function lcResonanceHz(inductanceH: number, capacitanceF: number): number {
-  return 1 / (2 * Math.PI * Math.sqrt(Math.max(1e-18, inductanceH * capacitanceF)));
+  return 1 / (2 * Math.PI * Math.sqrt(inductanceH * capacitanceF));
 }
 /** Capacitance needed to resonate L at f: C = 1/((2πf)²L). */
 export function capacitanceForResonanceF(inductanceH: number, freqHz: number): number {
   const w = 2 * Math.PI * freqHz;
-  return 1 / (w * w * Math.max(1e-18, inductanceH));
+  return 1 / (w * w * inductanceH);
 }
 /** RC low/high-pass corner fc = 1/(2πRC). R in ohms, C in farads, returns Hz. */
 export function rcCutoffHz(resistanceOhm: number, capacitanceF: number): number {
-  return 1 / (2 * Math.PI * Math.max(1e-18, resistanceOhm * capacitanceF));
+  return 1 / (2 * Math.PI * resistanceOhm * capacitanceF);
 }
 /** First-order RC low-pass magnitude |H(f)| = 1/√(1+(f/fc)²). */
 export function rcLowpassResponse(freqHz: number, cutoffHz: number): number {

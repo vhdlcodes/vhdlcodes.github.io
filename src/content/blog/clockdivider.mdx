@@ -14,11 +14,12 @@ To blink an LED, the simplest method is dividing a clock. I have used a simple c
 
 This is clock divider code — just set the max-count value as per your requirement.
 
-For example, if I want a 1 Hz output from a 24 MHz input clock, the counter must count 24,000,000 input cycles per output period:
+For example, if I want a 1 Hz output from a 24 MHz input clock, one output period lasts 24,000,000 input cycles. The LED has to flip **twice** in that time, once on and once off, so the counter flips it every 12,000,000 cycles:
 
 ```text
-1 sec = 24000000 cycles   -- for input frequency of 24 MHz
-max_count = 24000000 * (1 / your required frequency)
+max_count = input frequency / (2 * output frequency)
+          = 24000000 / (2 * 1)
+          = 12000000
 ```
 
 ## Code
@@ -30,7 +31,7 @@ use ieee.numeric_std.all;
 
 entity clock_divider is
   generic (
-    MAX_COUNT : natural := 24_000_000  -- 24 MHz in -> 1 Hz out
+    MAX_COUNT : natural := 12_000_000  -- 24 MHz in -> 1 Hz out
   );
   port (
     clk     : in  std_logic;

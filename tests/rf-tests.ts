@@ -157,7 +157,7 @@ const notchCurve = s11Curve(notchParams);
 const plainCurve = s11Curve(pcbBase);
 const atNotch = notchCurve.reduce((a, b) => Math.abs(b.freqMHz - 2440) < Math.abs(a.freqMHz - 2440) ? b : a);
 const plainAt = plainCurve.reduce((a, b) => Math.abs(b.freqMHz - 2440) < Math.abs(a.freqMHz - 2440) ? b : a);
-check('notch filter carves dip at tuned frequency', atNotch.s11Db < plainAt.s11Db - 12,
+check('notch reflects its frequency (S11 rises to nearly 0 dB)', atNotch.s11Db > -0.1 && plainAt.s11Db < -12,
   `${atNotch.s11Db} vs ${plainAt.s11Db}`);
 check('harmonic filter suppresses 2nd harmonic',
   harmonicSuppressionDb({ notchOn: false, notchFreqMHz: 0, harmonicOn: true, harmonicCutoffMHz: 3000 }, 2440) > 15 &&

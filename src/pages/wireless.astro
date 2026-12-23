@@ -318,7 +318,7 @@ const antennaKinds = Object.values(ANTENNAS);
           <label class="wl-switch"><input id="ant-reflector" data-info="A reflector rod behind the driven element bounces energy forward, adding gain and rejecting signals from behind. Toggle and watch the pattern." type="checkbox" /> <span>Reflector behind (0.20 λ)</span></label>
           <label class="wl-switch"><input id="ant-parapatch" data-info="A parasitic patch nearby that couples energy and widens bandwidth — a second resonator helping the first. Toggle and watch the S11 dip widen." type="checkbox" /> <span>Parasitic stacked patch (wider bandwidth)</span></label>
           <p class="note"><b>Filter parasitics</b> — trap/notch and harmonic filters carve the spectrum.</p>
-          <label class="wl-switch"><input id="ant-notch-on" data-info="Turns on a notch: a deliberate dead band that rejects one frequency (for example a noisy neighbour band) while passing the rest." type="checkbox" /> <span>Trap / notch filter</span></label>
+          <label class="wl-switch"><input id="ant-notch-on" data-info="Turns on a notch: a deliberate dead band that rejects one frequency (for example a noisy neighbour band) while passing the rest. It works by reflecting that frequency, so S11 rises to nearly 0 dB there." type="checkbox" /> <span>Trap / notch filter</span></label>
           <label>Notch frequency <b id="ant-notch-read">2440 MHz</b>
             <input id="ant-notch" data-info="Centre frequency of the notch — the frequency being rejected. Slide it onto the interferer you want to kill." type="range" min="400" max="6500" step="10" value="2440" aria-label="Notch frequency megahertz" /></label>
           <label class="wl-switch"><input id="ant-harmonic-on" data-info="Turns on harmonic suppression: rejecting multiples of your frequency (2×, 3×) that transmitters accidentally produce and regulations forbid." type="checkbox" /> <span>Harmonic low-pass filter</span></label>
@@ -360,7 +360,7 @@ const antennaKinds = Object.values(ANTENNAS);
           );
         })}
       </div>
-      <p class="note" style="margin-top:14px">Why 2.4 GHz Bluetooth/Wi-Fi antennas are ~19–31 mm and 5 GHz ones about half that: length scales as 1/frequency, and the PCB substrate slows the wave further (εr). GPS patch antennas are ceramic because εr ≈ 10 shrinks a 1575 MHz patch to ~13 mm.</p>
+      <p class="note" style="margin-top:14px">Why 2.4 GHz Bluetooth/Wi-Fi antennas are ~19–31 mm and 5 GHz ones about half that: length scales as 1/frequency, and the PCB substrate slows the wave further (εr). GPS patch antennas are ceramic because εr ≈ 10 shrinks a 1575 MHz patch to ~29 mm, against ~95 mm for a half wave in air.</p>
     </section>
 
     <section class="block reveal" style="padding-top:44px" aria-label="Two antenna transmit receive link" id="link">
@@ -1447,7 +1447,7 @@ const antennaKinds = Object.values(ANTENNAS);
       $('ant-pol-read').textContent = `${polAngle}°`;
       $('ant-mimo-read').textContent = String(mimo);
       $('ant-dish-read').textContent = `${dishM.toFixed(1)} m`;
-      const ideal = resonantLengthMm(antKind, antFreq, p.er);
+      const ideal = resonantLengthMm(antKind, antFreq, p.er, p.substrateThicknessMm);
       $('ant-out').innerHTML =
         `${spec.label} @ ${fmtFreq(antFreq)} · λ=${wavelengthMm(antFreq).toFixed(1)} mm · ideal ≈ ${ideal.toFixed(1)} mm<br>` +
         `resonates at ${fmtFreq(r.fResMHz)} (${r.detunePct >= 0 ? '+' : ''}${r.detunePct.toFixed(0)}% detune) · Z = ${r.zinR.toFixed(0)} ${r.zinX >= 0 ? '+' : '−'} j${Math.abs(r.zinX).toFixed(0)} Ω<br>` +
@@ -1468,7 +1468,7 @@ const antennaKinds = Object.values(ANTENNAS);
     document.querySelectorAll('.ant-kind').forEach((b) => b.addEventListener('click', () => {
       antKind = (b as HTMLElement).dataset.kind as AntennaKind;
       const er = Number((document.getElementById('ant-er') as HTMLSelectElement).value);
-      input('ant-len').value = String(Math.min(120, resonantLengthMm(antKind, antFreq, er)));
+      input('ant-len').value = String(Math.min(120, resonantLengthMm(antKind, antFreq, er, Number(input('ant-thick').value))));
       updateAntenna();
     }));
     document.querySelectorAll('.ant-band').forEach((b) => b.addEventListener('click', () => {
@@ -1476,7 +1476,7 @@ const antennaKinds = Object.values(ANTENNAS);
       antFreq = Number(el.dataset.freq);
       if (el.dataset.antenna) antKind = el.dataset.antenna as AntennaKind;
       const er = Number((document.getElementById('ant-er') as HTMLSelectElement).value);
-      input('ant-len').value = String(Math.min(120, Math.max(2, resonantLengthMm(antKind, antFreq, er))));
+      input('ant-len').value = String(Math.min(120, Math.max(2, resonantLengthMm(antKind, antFreq, er, Number(input('ant-thick').value)))));
       document.querySelectorAll('.ant-band').forEach((x) =>
         x.setAttribute('aria-pressed', String(Number((x as HTMLElement).dataset.freq) === antFreq)));
       updateAntenna();
@@ -1489,7 +1489,7 @@ const antennaKinds = Object.values(ANTENNAS);
     (document.getElementById('ant-er') as HTMLSelectElement).addEventListener('change', updateAntenna);
     $('ant-tune').addEventListener('click', () => {
       const er = Number((document.getElementById('ant-er') as HTMLSelectElement).value);
-      input('ant-len').value = String(Math.min(120, Math.max(2, resonantLengthMm(antKind, antFreq, er))));
+      input('ant-len').value = String(Math.min(120, Math.max(2, resonantLengthMm(antKind, antFreq, er, Number(input('ant-thick').value)))));
       updateAntenna();
     });
     $('ant-match-clear').addEventListener('click', () => {
@@ -1510,7 +1510,7 @@ const antennaKinds = Object.values(ANTENNAS);
       input('ant-reflector').checked = preset.parasitics.reflector;
       input('ant-parapatch').checked = preset.parasitics.parasiticPatch;
       input('ant-notch').value = String(Math.round(preset.freqMHz));
-      input('ant-len').value = String(Math.min(120, Math.max(2, resonantLengthMm(preset.kind, preset.freqMHz, preset.er))));
+      input('ant-len').value = String(Math.min(120, Math.max(2, resonantLengthMm(preset.kind, preset.freqMHz, preset.er, preset.substrateThicknessMm))));
       document.querySelectorAll('.preset-card').forEach((x) =>
         x.setAttribute('aria-pressed', String(x === b)));
       $('preset-teach').textContent = `${preset.label} — ${preset.teach}`;
