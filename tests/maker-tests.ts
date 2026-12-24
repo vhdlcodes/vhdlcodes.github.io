@@ -7,6 +7,8 @@
  * Run: npm run test:maker   (tsc -> node)
  */
 import { Circuit, voltageColor, currentDot, bounceClosed, resistorBands, probeReading, thermistorResistance, timer555AstableHz, timer555MonostableS, logicEval, type Comp } from '../src/maker/circuit.js';
+import { pinCounts, readBench } from '../src/maker/store.js';
+import { pack, unpack } from '../src/share-code.js';
 import { Controller, BOARDS, boardPins } from '../src/maker/controller.js';
 import {
   lcResonanceHz, generateRadio, fftMagnitudesDb, peakBin, arrayFactor, beamPeakDeg,
@@ -238,6 +240,25 @@ function comp(partial: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp
   const res = ckt.step(0.001);
   check('NPN saturates: collector pulled low', res.voltages['nc'] < 0.6, `vc=${res.voltages['nc']}`);
   check('base ≈ 0.7 V', approx(res.voltages['nb'], 0.72, 0.2), `vb=${res.voltages['nb']}`);
+}
+
+/* ---- Saved projects and share links ---- */
+async function projectTests(): Promise<void> {
+  const examples = buildExamples(), counts = pinCounts(examples.flatMap((e) => e.comps));
+  let longest = 0;
+  for (const e of examples) {
+    const bench = { v: 1, name: e.title, board: e.board, mode: e.mode ?? 'breadboard', supplyV: 5, supplyLimit: 1, code: e.code, comps: e.comps, from: e.id };
+    const code = await pack(bench), back = readBench(await unpack(code), counts); longest = Math.max(longest, code.length);
+    const plain = (list: typeof e.comps) => JSON.stringify(list.map((c) => [c.id, c.type, c.x, c.y, c.value, c.label, c.pins, c.color ?? null, Object.entries(c.params ?? {})]));
+    check(`share link keeps ${e.id}`, !!back && back.code === e.code && back.name === e.title && back.board === e.board && plain(back.comps) === plain(e.comps), JSON.stringify(back)?.slice(0, 200));
+  }
+  check('share links stay short', longest < 4000, String(longest));
+  const led = examples.flatMap((e) => e.comps).find((c) => c.type === 'led')!, base = { v: 1, name: 'x', board: 'uno', mode: 'grid', code: '', comps: [led] };
+  const bad = '"><img src=x onerror=alert(1)>', dirty = readBench({ ...base, name: bad, comps: [{ ...led, id: bad, label: bad, color: 'red;background:url(x)', params: { gate: bad, [bad]: 1 }, value: 1e300 }] }, counts)!;
+  check('a link cannot carry markup', !/[<>"]/.test(dirty.name + dirty.comps[0].id + dirty.comps[0].label + Object.entries(dirty.comps[0].params!).join()) && dirty.comps[0].color === undefined, JSON.stringify(dirty));
+  check('a link cannot carry endless values', dirty.comps[0].value === 1e12);
+  for (const [why, x] of Object.entries({ 'unknown part': { ...base, comps: [{ ...led, type: 'bomb' }] }, 'wrong pin count': { ...base, comps: [{ ...led, pins: ['a'] }] }, 'unknown board': { ...base, board: 'constructor' }, 'bad node name': { ...base, comps: [{ ...led, pins: [bad, 'gnd'] }] }, 'no sketch': { ...base, code: 5 }, 'not an object': [], nothing: null })) check(`refuses ${why}`, readBench(x, counts) === null);
+  check('refuses a damaged link', (await unpack('not-a-code')) === null && (await unpack('')) === null);
 }
 
 /* ---- Controller interpreter ---- */
@@ -1019,6 +1040,7 @@ for (const spec of Object.values(BOARDS)) {
 
 async function main(): Promise<void> {
   await controllerTests();
+  await projectTests();
   console.log(`maker tests: ${passed} passed, ${failed} failed`);
   for (const f of failures) console.log(`  FAIL: ${f}`);
   if (failed > 0) process.exit(1);

@@ -1,5 +1,6 @@
 /** Saved circuits (this browser only) and share links. */
 import { readDoc, type Doc } from './model.js';
+import { pack, unpack } from '../share-code.js';
 
 const KEY = 'vhdlcodes.circuits.v1';
 export interface Saved { id: string; at: number; doc: Doc }
@@ -25,21 +26,5 @@ export function save(id: string, doc: Doc): boolean {
 export function setCurrent(id: string | null): void { write({ ...shelf(), current: id }); }
 export function remove(id: string): void { const s = shelf(); write({ current: s.current === id ? null : s.current, items: s.items.filter((i) => i.id !== id) }); }
 
-async function pipe(bytes: Uint8Array, t: GenericTransformStream, cap = Infinity): Promise<Uint8Array> {
-  const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(t as ReadableWritablePair<Uint8Array, Uint8Array>).getReader();
-  const parts: Uint8Array[] = []; let n = 0;
-  for (;;) { const { done, value } = await reader.read(); if (done) break; n += value.length; if (n > cap) throw new Error('too large'); parts.push(value); }
-  const out = new Uint8Array(n); let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
-export async function encode(doc: Doc): Promise<string> {
-  const packed = await pipe(new TextEncoder().encode(JSON.stringify(doc)), new CompressionStream('deflate-raw'));
-  return btoa(Array.from(packed, (b) => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-export async function decode(code: string): Promise<Doc | null> {
-  try {
-    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-    return readDoc(JSON.parse(new TextDecoder().decode(await pipe(bytes, new DecompressionStream('deflate-raw'), 500_000))));
-  } catch { return null; }
-}
+export const encode = (doc: Doc): Promise<string> => pack(doc);
+export const decode = async (code: string): Promise<Doc | null> => readDoc(await unpack(code));

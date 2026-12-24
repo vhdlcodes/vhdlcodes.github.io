@@ -18,19 +18,22 @@ import '../styles/maker.css';
                 <span class="ex-menu-meta" id="example-current-meta"></span>
                 <span class="ex-menu-caret" aria-hidden="true">▾</span>
               </button>
+              <button type="button" class="neu-btn" id="share-btn" aria-live="polite"
+                data-info="Copies a link that holds this whole project: the parts, the wiring and the sketch. Anyone who opens it gets their own copy to change. Nothing is uploaded.">Share</button>
               <div class="ex-backdrop" id="example-backdrop" hidden></div>
-              <div class="ex-menu" id="example-menu" role="dialog" aria-label="Choose an example" hidden>
+              <div class="ex-menu" id="example-menu" role="dialog" aria-label="Choose a project" hidden>
                 <div class="ex-menu-head">
                   <label class="ex-search">
-                    <span class="visually-hidden">Search examples</span>
+                    <span class="visually-hidden">Search projects and examples</span>
                     <input id="example-search" type="search" placeholder="Search: LED, motor, radio, 555"
                       autocomplete="off" aria-label="Search examples" />
                   </label>
                   <span class="ex-count" id="example-count" aria-live="polite"></span>
+                  <button type="button" class="neu-btn" id="new-bench">New bench</button>
                 </div>
                 <div class="ex-chips" id="example-chips" role="group" aria-label="Filter by board and voltage"></div>
                 <div class="ex-list" id="example-list"></div>
-                <p class="ex-menu-foot">Loads the circuit and its sketch. Change anything you like.
+                <p class="ex-menu-foot">Change an example and your copy is saved under My projects.
                   <span class="ex-keys">↑ ↓ move · Enter load · Esc close</span></p>
               </div>
             </div>

@@ -23,6 +23,8 @@ import {
 } from './bridge';
 import { ConsoleBus } from '../lab/console-bus';
 import * as bb from './board';
+import { Projects, pinCounts, readBench, type Bench } from './store';
+import { pack, unpack } from '../share-code';
 import { partThumbnail, boardLayout, boardSvg, BOARD_ART } from './art';
 import {
   DIAL_SPECS, STANDARD_VALUES, SUPPLY_V_SPEC, SUPPLY_I_SPEC, ANTENNA_LEN_SPEC, CRYSTAL_FREQ_SPEC,
@@ -393,32 +395,68 @@ function paletteItem(name: string) {
   return null;
 }
 
-function loadExample(ex: Example): void {
+/* ---------------- projects: examples, saved benches and shared links ---------------- */
+
+const examplesById = new Map(buildExamples().map((e) => [e.id, e]));
+const counts = pinCounts([...[...examplesById.values()].flatMap((e) => e.comps), ...PALETTE.flatMap((g) => g.items)]);
+const projects = new Projects(counts);
+/** The saved project on the bench, or null while it is an untouched example or link. */
+let slot: string | null = null;
+let benchName = '';
+/** The bench as opened, and as last saved, to see when it has changed. */
+let opened = '', kept = '';
+
+const codeEditor = () => $('code-editor') as HTMLTextAreaElement;
+function currentBench(): Bench {
+  return { v: 1, name: benchName, board: state.board, mode: state.mode, supplyV: state.supplyV, supplyLimit: state.supplyLimit, code: codeEditor().value, comps: state.comps, ...(state.example ? { from: state.example.id } : {}) };
+}
+/** Playing with a switch, dial or sensor does not make an example yours. Changing the circuit or the sketch does. */
+const PLAY = new Set(['closed', 'position', 'lux', 'tempC', 'count', 'a', 'b']);
+const work = (): string => JSON.stringify(currentBench(), (k, v) => (PLAY.has(k) ? undefined : v));
+
+function keepBench(): void {
+  if (dragComp) return;
+  if (!slot) {
+    if (work() === opened) return;
+    slot = `b${Date.now().toString(36)}`;
+    if (location.hash || location.search) history.replaceState(null, '', location.pathname); // a reload opens this copy, not the original
+  }
+  const now = JSON.stringify(currentBench()); if (now === kept) return;
+  const ok = projects.save(slot, currentBench()); if (kept === '' || !ok) showTitle(ok); kept = now;
+}
+function showTitle(saved = true): void {
+  $('example-current').textContent = benchName;
+  $('example-current-meta').textContent = !slot ? `${EXAMPLE_CATEGORIES.find((c) => c.id === state.example?.category)?.label ?? 'New'} · ${BOARDS[state.board].vcc} V`
+    : saved ? 'Saved in this browser' : 'Not saved: this browser is out of room. Use Share to keep a copy.';
+  document.title = `${benchName} · Maker bench | vhdlcodes`;
+}
+
+function openBench(b: Bench, id: string | null): void {
+  if (state.running) showRunning(false);
+  const ex = b.from ? examplesById.get(b.from) ?? null : null;
+  slot = id; benchName = b.name;
   state.example = ex;
-  state.board = ex.board;
-  state.comps = ex.comps.map((c) => ({ ...c, pins: [...c.pins], params: { ...(c.params ?? {}) } }));
-  state.selectedId = null; selectedLink = null; wireDrag = null; benchUndo.length = 0;
-  setMode(ex.mode ?? 'breadboard');
+  state.board = b.board;
+  state.comps = b.comps.map((c) => ({ ...c, pins: [...c.pins], params: { ...(c.params ?? {}) } }));
+  uid = Math.max(uid, ...state.comps.map((c) => Number(/-(\d{1,9})$/.exec(c.id)?.[1] ?? 0)));
+  state.selectedId = null; selectedLink = null; wireDrag = null; benchUndo.length = 0; state.burntIds.clear();
+  setMode(b.mode);
   controller.stop();
   controller = makeController();
   scrollToCircuit();
-  $('code-editor') && (($('code-editor') as HTMLTextAreaElement).value = ex.code);
+  codeEditor().value = b.code;
   highlightCode();
   showNotes([]);
-  $('teach').innerHTML = `${escapeHtml(ex.teach)}`;
-  const catLabel = EXAMPLE_CATEGORIES.find((c) => c.id === ex.category)?.label ?? '';
-  $('example-current').textContent = ex.title;
-  $('example-current-meta').textContent =
-    `${catLabel} · ${BOARDS[ex.board].vcc} V`;
+  $('teach').textContent = ex?.teach ?? 'An empty bench. Pick parts from the Parts tab, wire them up, write a sketch and press Run.';
   document.querySelectorAll('.ex-item').forEach((el) => {
-    const on = (el as HTMLElement).dataset.example === ex.id;
+    const on = (el as HTMLElement).dataset.example === (id ?? ex?.id);
     el.setAttribute('aria-current', on ? 'true' : 'false');
     el.classList.toggle('current', on);
   });
   // Progressive disclosure: only the panel this example actually uses opens.
-  if (ex.robot) expandPanel('robot');
-  if (ex.wireless) expandPanel('wireless');
-  state.supplyV = BOARDS[ex.board].vcc;
+  if (ex?.robot) expandPanel('robot');
+  if (ex?.wireless) expandPanel('wireless');
+  state.supplyV = b.supplyV; state.supplyLimit = b.supplyLimit;
   syncBoardButtons();
   renderBoardArt();
   renderControlStrip();
@@ -427,9 +465,57 @@ function loadExample(ex: Example): void {
   restoreWaveSelection();
   renderInspector();
   bus.clear();
-  bus.write(`[${ex.title}: press Run]\n`);
-  if (ex.wireless) switchWirelessTab(ex.wireless);
+  bus.write(`[${b.name}: press Run]\n`);
+  if (ex?.wireless) switchWirelessTab(ex.wireless);
   robot.reset();
+  opened = work(); kept = id ? JSON.stringify(currentBench()) : '';
+  showTitle();
+}
+/** Leave the bench as it is now, then open something else. */
+function leaveFor(b: Bench, id: string | null): void { keepBench(); projects.open(id); openBench(b, id); }
+function exampleBench(ex: Example): Bench {
+  return { v: 1, name: ex.title, board: ex.board, mode: ex.mode ?? 'breadboard', supplyV: BOARDS[ex.board].vcc, supplyLimit: 1, code: ex.code, comps: ex.comps, from: ex.id };
+}
+const loadExample = (ex: Example): void => leaveFor(exampleBench(ex), null);
+function newBench(): void {
+  leaveFor({ v: 1, name: 'New bench', board: state.board, mode: 'breadboard', supplyV: BOARDS[state.board].vcc, supplyLimit: 1, comps: [], code: 'void setup() {\n  \n}\n\nvoid loop() {\n  \n}\n' }, null);
+}
+async function shareBench(): Promise<void> {
+  const btn = $('share-btn'), url = `${location.origin}${location.pathname}#p=${await pack(currentBench())}`;
+  try { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; setTimeout(() => { btn.textContent = 'Share'; }, 2200); } catch { prompt('Copy this link. The whole project is inside it.', url); }
+}
+async function openShared(code: string): Promise<void> {
+  const b = readBench(await unpack(code), counts);
+  if (!b) { bus.write('[that link does not hold a project this page can read]\n'); return; }
+  leaveFor(b, null);
+  bus.write('[opened from a link. Change anything: your copy is saved in this browser]\n');
+}
+function renderProjects(list: HTMLElement, q: string): number {
+  const mine = projects.list().filter((s) => !q || s.bench.name.toLowerCase().includes(q)).filter((s) => exFilterBoard === 'all' || s.bench.board === exFilterBoard);
+  if (!mine.length) return 0;
+  const section = document.createElement('section'); section.className = 'ex-section'; section.setAttribute('aria-label', 'My projects');
+  section.innerHTML = `<h3>My projects <span class="ex-section-count">${mine.length}</span></h3><p class="ex-section-blurb">Kept in this browser only. Share one to move it.</p>`;
+  for (const s of mine) {
+    const row = document.createElement('div'); row.className = 'ex-own';
+    const open = document.createElement('button'); open.type = 'button'; open.className = `ex-item${s.id === slot ? ' current' : ''}`; open.dataset.example = s.id; open.setAttribute('aria-current', String(s.id === slot));
+    open.innerHTML = `<span class="ex-item-title">${escapeHtml(s.bench.name)}</span><span class="ex-item-meta">${BOARD_ART[s.bench.board].short} · ${new Date(s.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>`;
+    open.addEventListener('click', () => { if (s.id !== slot) leaveFor(s.bench, s.id); closeExampleMenu(true); });
+    const tool = (label: string, run: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ex-tool'; b.textContent = label; b.setAttribute('aria-label', `${label} ${s.bench.name}`); b.addEventListener('click', run); return b; };
+    row.append(open, tool('Rename', () => {
+      const input = document.createElement('input'); input.value = s.bench.name; input.maxLength = 60; input.setAttribute('aria-label', 'Project name'); row.replaceChildren(input); input.select();
+      let done = false; const finish = (keep: boolean) => {
+        if (done) return; done = true; const name = input.value.replace(/[<>"`]/g, '').trim();
+        if (keep && name) { if (s.id === slot) { benchName = name; kept = ''; keepBench(); showTitle(); } else { const now = projects.last(); projects.save(s.id, { ...s.bench, name }); projects.open(now?.id ?? null); } }
+        renderExampleList();
+      };
+      input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); }); input.addEventListener('blur', () => finish(true));
+    }), tool('Delete', () => {
+      if (!confirm(`Delete “${s.bench.name}”? This cannot be undone.`)) return;
+      projects.remove(s.id); if (s.id === slot) openBench(exampleBench(state.example ?? [...examplesById.values()][0]), null); renderExampleList();
+    }));
+    section.append(row);
+  }
+  list.append(section); return mine.length;
 }
 
 /* ---------------- examples mega-menu (build22) ----------------
@@ -457,6 +543,7 @@ function renderExampleList(): void {
       BOARD_ART[ex.board].short.toLowerCase().includes(q));
   let shown = 0;
   list.innerHTML = '';
+  const own = renderProjects(list, q);
   for (const cat of EXAMPLE_CATEGORIES) {
     const items = examples.filter((ex) => ex.category === cat.id && match(ex));
     if (!items.length) continue;
@@ -469,9 +556,9 @@ function renderExampleList(): void {
     for (const ex of items) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ex-item' + (state.example?.id === ex.id ? ' current' : '');
+      btn.className = 'ex-item' + (!slot && state.example?.id === ex.id ? ' current' : '');
       btn.dataset.example = ex.id;
-      btn.setAttribute('aria-current', String(state.example?.id === ex.id));
+      btn.setAttribute('aria-current', String(!slot && state.example?.id === ex.id));
       btn.innerHTML = `<span class="ex-item-title">${escapeHtml(ex.title)}</span>
         <span class="ex-item-meta">${BOARD_ART[ex.board].short} · ${BOARDS[ex.board].vcc} V${ex.robot ? ' · robot arena' : ''}${ex.wireless ? ' · wireless panel' : ''} ${difficultyDots(ex.difficulty)}</span>`;
       btn.addEventListener('click', () => { loadExample(ex); closeExampleMenu(true); });
@@ -479,7 +566,7 @@ function renderExampleList(): void {
     }
     list.append(section);
   }
-  if (!shown) {
+  if (!shown && !own) {
     list.innerHTML = '<p class="ex-empty">No examples match. Clear the search or pick “All boards”.</p>';
   }
   $('example-count').textContent = shown === examples.length
@@ -2936,7 +3023,7 @@ function removeWaveSignal(key: string): void {
 function persistWaveSelection(): void {
   try {
     const all = JSON.parse(localStorage.getItem(WAVE_STORE_KEY) ?? '{}') as Record<string, string[]>;
-    all[state.example?.id ?? 'free'] = waveSignals.map((s) => s.key);
+    all[slot ?? state.example?.id ?? 'free'] = waveSignals.map((s) => s.key);
     localStorage.setItem(WAVE_STORE_KEY, JSON.stringify(all));
   } catch { /* storage unavailable */ }
 }
@@ -2947,7 +3034,7 @@ function restoreWaveSelection(): void {
   let keys: string[] | null = null;
   try {
     const all = JSON.parse(localStorage.getItem(WAVE_STORE_KEY) ?? '{}') as Record<string, string[]>;
-    keys = all[state.example?.id ?? 'free'] ?? null;
+    keys = all[slot ?? state.example?.id ?? 'free'] ?? null;
   } catch { keys = null; }
   if (keys && keys.length) {
     for (const key of keys) {
@@ -4559,8 +4646,17 @@ function init(): void {
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
   const query = new URLSearchParams(location.search);
   for (const [k, v] of query) if (!hash.has(k)) hash.set(k, v);
-  const wanted = examples.find((e) => e.id === hash.get('example')) ?? examples[0];
-  loadExample(wanted);
+  const wanted = examples.find((e) => e.id === hash.get('example')), last = projects.last();
+  if (!wanted && last && !hash.get('p')) openBench(last.bench, last.id); else openBench(exampleBench(wanted ?? examples[0]), null);
+  if (hash.get('p')) void openShared(hash.get('p')!);
+  addEventListener('hashchange', () => {
+    const next = new URLSearchParams(location.hash.slice(1)), ex = examplesById.get(next.get('example') ?? '');
+    if (next.get('p')) void openShared(next.get('p')!); else if (ex) loadExample(ex);
+  });
+  setInterval(keepBench, 700);
+  addEventListener('pagehide', keepBench);
+  $('share-btn').addEventListener('click', () => void shareBench());
+  $('new-bench').addEventListener('click', () => { newBench(); closeExampleMenu(true); });
   const hashBoard = hash.get('board') as BoardKind | null;
   if (hashBoard && BOARD_ART[hashBoard]) setBoard(hashBoard);
   if (hash.get('mode') === 'grid') setMode('grid');
