@@ -11,10 +11,11 @@ function check(name: string, ok: boolean, detail = ''): void {
   if (ok) { pass++; return; }
   failed++; console.error(`FAIL ${name}${detail ? ` — ${detail}` : ''}`);
 }
-interface Opt extends Partial<ControllerHooks> { ms?: number; step?: number; each?: (c: Controller, t: number) => void }
+interface Opt extends Partial<ControllerHooks> { pageBudget?: boolean; ms?: number; step?: number; each?: (c: Controller, t: number) => void }
 async function run(kind: BoardKind, code: string, opt: Opt = {}) {
   let out = '';
   const c = new Controller(kind, { serial: (t) => { out += t; }, pinVoltage: opt.pinVoltage ?? (() => 0), servo: opt.servo ?? (() => undefined), tone: opt.tone ?? (() => undefined) });
+  if (!opt.pageBudget) c.budgetMs = 1000; // what a sketch prints must not depend on how busy this machine is
   await c.run(code);
   for (let t = 0; t < (opt.ms ?? 500) && c.running; t += opt.step ?? 16) { opt.each?.(c, t); c.advance(opt.step ?? 16); }
   return { out, c, err: c.error, warn: c.warnings.map((w) => `${w.line}: ${w.text}`).join('\n') };
@@ -119,7 +120,7 @@ await prints('dtostrf', 'uno', 'char b[10]; dtostrf(3.14159, 7, 2, b); Serial.pr
   check('blink without delay', ups === 10, String(ups));
 }
 {
-  const t0 = performance.now(); const r = await run('esp32', 'void setup() {} void loop() { while (true) { } }', { ms: 1000 });
+  const t0 = performance.now(); const r = await run('esp32', 'void setup() {} void loop() { while (true) { } }', { ms: 1000, pageBudget: true });
   check('an endless loop does not hold the page', r.c.running && performance.now() - t0 < 1500, String(performance.now() - t0));
 }
 {

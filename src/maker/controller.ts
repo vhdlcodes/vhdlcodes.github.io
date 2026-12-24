@@ -217,6 +217,8 @@ export class Controller {
   warnings: { line: number; text: string }[] = [];
   /** Virtual clock, ms. Advanced by the host each frame. */
   nowMs = 0;
+  /** Real milliseconds a sketch may use for each call to advance(), so it never holds up the page. */
+  budgetMs = BUDGET_MS;
   /** Counts electrical changes, so the host can say which one a solver result includes. */
   revision = 0;
   private solved = -1;
@@ -252,7 +254,7 @@ export class Controller {
     this.nowMs += ms;
     if (!this.board || !this.sketch) return;
     const start = performance.now();
-    try { this.board.run(this.sketch, this.nowMs * 1000, () => performance.now() - start < BUDGET_MS); } catch (e) {
+    try { this.board.run(this.sketch, this.nowMs * 1000, () => performance.now() - start < this.budgetMs); } catch (e) {
       this.board.Serial.show(); this.report(e); this.hooks.serial(`\n[sketch stopped] ${this.error}\n`); this.halt();
     }
   }

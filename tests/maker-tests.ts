@@ -270,6 +270,7 @@ async function controllerTests(): Promise<void> {
     servo: () => undefined,
     tone: () => undefined,
   });
+  ctrl.budgetMs = 1000;
   const runPromise = ctrl.run(`
     void setup() { pinMode(13, OUTPUT); Serial.begin(9600); }
     void loop() {
@@ -298,6 +299,7 @@ async function controllerTests(): Promise<void> {
     servo: () => undefined,
     tone: (_pin, hz) => { toneHz = hz; },
   });
+  ctrl2.budgetMs = 1000;
   const p2 = ctrl2.run('void setup() { tone(2, 880); } void loop() { delay(1000); }');
   for (let k = 0; k < 10; k++) { ctrl2.advance(50); await new Promise((r) => setTimeout(r, 2)); }
   check('tone() frequency 880 Hz', toneHz === 880, `got ${toneHz}`);
