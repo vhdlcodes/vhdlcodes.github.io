@@ -6,12 +6,12 @@ import '../styles/fpga.css';
 
 <BaseLayout
   title="See your code become an FPGA | vhdlcodes"
-  description="Write Verilog or VHDL and watch it turn into lookup tables, find its place on a small FPGA and get wired up. Then run it, flip its configuration bits and see the slowest path."
+  description="Write SystemVerilog or VHDL and watch it turn into lookup tables, find its place on a small FPGA and get wired up. Then run it, flip its configuration bits and see the slowest path."
 >
   <main class="fp">
     <header class="fp-top">
       <h1>Inside an FPGA</h1>
-      <p>Write Verilog or VHDL and it lands on this chip: turned into tables, placed, wired and running. The chip is small and it is ours, but the steps are the ones every FPGA tool takes.</p>
+      <p>Write SystemVerilog or VHDL and it lands on this chip: turned into tables, placed, wired and running. The chip is small and it is ours, but the steps are the ones every FPGA tool takes.</p>
     </header>
 
     <div class="fpx" id="fabric" data-stage="run">
@@ -36,9 +36,14 @@ import '../styles/fpga.css';
           <div class="fpx-designs" role="group" aria-label="Example design">
             {DESIGNS.map((d) => <button type="button" data-design={d.id} aria-pressed="false" data-info="Opens this design in the editor and builds it onto the chip. Change anything you like in it.">{d.title}</button>)}
           </div>
-          <textarea id="fp-code" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog or VHDL design" aria-describedby="fp-message"></textarea>
+          <div class="fpx-seg fpx-lang" role="group" aria-label="Language">
+            <button type="button" data-lang="sv" aria-pressed="true" data-info="Shows this design in SystemVerilog. Plain Verilog works in the same editor, because SystemVerilog includes it.">SystemVerilog</button>
+            <button type="button" data-lang="vhdl" aria-pressed="false" data-info="Shows the same design in VHDL. It goes through the same steps and lands on the same chip.">VHDL</button>
+          </div>
+          <textarea id="fp-code" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SystemVerilog or VHDL design" aria-describedby="fp-message"></textarea>
           <p id="fp-message" aria-live="polite"></p>
           <p id="fp-note"></p>
+          <button type="button" id="fp-fresh" hidden data-info="Throws away your changes to this example and brings back the original code.">Back to the original</button>
           <a id="fp-lab" href="/lab/">Open this in the lab</a>
         </div>
         <div class="fpx-see">
@@ -83,7 +88,7 @@ import '../styles/fpga.css';
     </section>
 
     <nav class="fp-next" aria-label="Where to go next">
-      <a href="/lab/"><b>Design something bigger</b>The lab simulates full VHDL and Verilog on a board with switches, displays and a monitor.</a>
+      <a href="/lab/"><b>Design something bigger</b>The lab simulates whole VHDL and SystemVerilog projects on a board with switches, displays and a monitor.</a>
       <a href="/processors/"><b>See what people build from this</b>Step through a processor, which is flip-flops and tables all the way down.</a>
     </nav>
   </main>

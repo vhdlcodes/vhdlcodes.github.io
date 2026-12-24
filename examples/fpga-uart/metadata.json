@@ -3,14 +3,15 @@
   "title": "Serial sender on an FPGA",
   "label": "Serial sender on an FPGA",
   "surface": "fpga",
-  "language": "verilog",
+  "language": "systemverilog",
   "board": "70-block teaching FPGA",
   "difficulty": "intermediate",
   "tags": [
     "fpga",
     "uart",
     "shift-register",
-    "serial"
+    "serial",
+    "vhdl"
   ],
   "protocol": "UART",
   "description": "A shift register that sends the letter S with a start and a stop bit, one bit per clock.",
@@ -18,7 +19,8 @@
   "engine": "fabric",
   "topModule": "sender",
   "files": [
-    "uart_tx.v"
+    "sender.sv",
+    "sender.vhd"
   ],
   "href": "/fpga/?example=fpga-uart",
   "order": 204

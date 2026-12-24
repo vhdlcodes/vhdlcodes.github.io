@@ -4,7 +4,7 @@ import { evalNetlist, synthesise, SynthError } from '../src/fpga/synth.js';
 import {
   beside, build, Chip, COLS, DELAY, mapDesign, ROWS, routeDesign, segOf, SIDES, SITES, placeDesign, timeDesign, TRACKS, type Built, type Routed,
 } from '../src/fpga/chip.js';
-import { DESIGNS } from '../src/fpga/designs.js';
+import { BLANK, DESIGNS, fileName } from '../src/fpga/designs.js';
 import { prepare } from '../src/lab/project.js';
 // @ts-ignore: plain JavaScript that runs Verilog through the site's own simulator
 import { simulate } from '../../scripts/engine-node.mjs';
@@ -83,10 +83,34 @@ function follow(name: string, b: Built, steps = 60): void {
 }
 
 /* The examples */
-for (const [id, f] of [['fpga-counter', 'counter.v'], ['fpga-traffic', 'traffic.v'], ['fpga-alu', 'alu.v'], ['fpga-uart', 'uart_tx.v']]) check(`examples/${id} is the page's design`, readFileSync(`examples/${id}/${f}`, 'utf8') === DESIGNS.find((d) => d.id === id)!.text);
+const LANGS = ['sv', 'vhdl'] as const;
+for (const id of ['fpga-counter', 'fpga-traffic', 'fpga-alu', 'fpga-uart']) for (const l of LANGS) { const d = DESIGNS.find((x) => x.id === id)!; check(`examples/${id} is the page's ${l} design`, readFileSync(`examples/${id}/${fileName(d, l)}`, 'utf8') === d.text[l]); }
 const sourceOf = (file: string, text: string) => { const p = prepare([{ name: file, text }]); if (!p.ok) throw new Error(JSON.stringify(p)); return p.files[p.files.length - 1].text; };
 const built = new Map<string, Built>();
-for (const d of DESIGNS) { const b = build(sourceOf(d.file, d.text)); built.set(d.id, b); audit(d.id, b); follow(d.id, b); }
+for (const d of DESIGNS) for (const l of LANGS) { const name = `${d.id} ${l}`, b = build(sourceOf(fileName(d, l), d.text[l])); built.set(l === 'sv' ? d.id : name, b); audit(name, b); follow(name, b); }
+for (const l of LANGS) check(`blank ${l} design builds`, build(sourceOf(l === 'sv' ? 'mine.sv' : 'mine.vhd', BLANK[l])).map.blocks.length === 4);
+for (const d of DESIGNS) { // both languages must describe the same machine, and the site's simulator must agree
+  const one = built.get(d.id)!, two = built.get(`${d.id} vhdl`)!, a = new Chip(one.map), b = new Chip(two.map);
+  const show = (ports: Built['map']['net']['ports']) => JSON.stringify(ports);
+  check(`${d.id}: same ports in both languages`, show(one.map.net.ports) === show(two.map.net.ports));
+  const ins = one.map.net.ports.filter((p) => p.dir === 'in' && p.name !== 'clk'), outs = one.map.net.ports.filter((p) => p.dir === 'out');
+  const steps = Array.from({ length: 80 }, () => ins.map((p) => rnd(2 ** p.bits.length)));
+  const see = (c: Chip) => outs.map((p) => [...p.bits].reverse().map((x) => c.pad(x)).join('')).join(' ');
+  const mine: string[] = [], other: string[] = [];
+  for (const s of steps) for (const [c, out] of [[a, mine], [b, other]] as const) {
+    ins.forEach((p, i) => p.bits.forEach((x, k) => { if (c.inputs.has(x)) c.inputs.set(x, (s[i] >> k) & 1); }));
+    c.settle(); out.push(see(c)); c.clock();
+  }
+  check(`${d.id}: SystemVerilog and VHDL behave the same`, mine.join() === other.join());
+  for (const l of LANGS) {
+    const src = sourceOf(fileName(d, l), d.text[l]), w = (p: { bits: string[] }) => `[${p.bits.length - 1}:0]`, clocked = /\bclk\b/.test(d.text.sv);
+    const res = await simulate(`${src}\nmodule tb; reg clk = 0; ${ins.map((p) => `reg ${w(p)} ${p.name} = 0;`).join(' ')} ${outs.map((p) => `wire ${w(p)} ${p.name};`).join(' ')}
+${one.map.net.module} u(${[...(clocked ? ['clk'] : []), ...ins.map((p) => p.name), ...outs.map((p) => p.name)].map((x) => `.${x}(${x})`).join(', ')});
+initial begin #5; ${steps.map((s) => `${ins.map((p, i) => `${p.name} = ${s[i]};`).join(' ')} #5 $display("=${outs.map(() => '%b').join(' ')}", ${outs.map((p) => p.name).join(', ')}); clk = 1; #5 clk = 0; #5;`).join('\n')} $finish; end endmodule`, 'tb');
+    const theirs = (res.out ?? '').split('\n').filter((x: string) => x.startsWith('=')).map((x: string) => x.slice(1));
+    check(`${d.id} ${l} matches the simulator`, res.ok && theirs.join() === mine.join(), `${mine.slice(0, 5)} / ${theirs.slice(0, 5)} ${res.log?.slice(0, 300)}`);
+  }
+}
 const run = (id: string, set: Record<string, number>, n: number) => {
   const chip = new Chip(built.get(id)!.map), port = built.get(id)!.map.net.ports.find((p) => p.name === 'LED')!, out: number[] = [];
   for (const [k, v] of Object.entries(set)) chip.inputs.set(k, v);
@@ -98,7 +122,7 @@ check('counter counts 0 to 15 and wraps', run('fpga-counter', { SW: 1 }, 18) ===
 check('counter holds', run('fpga-counter', { SW: 0 }, 3) === '0,0,0');
 check('counter: four flip-flops, five tables', built.get('fpga-counter')!.map.blocks.length === 5, String(built.get('fpga-counter')!.map.blocks.length));
 check('traffic light: red, green twice, amber', run('fpga-traffic', {}, 5) === '4,1,1,2,4');
-check('dice runs 1 to 6', run('fpga-vhdl', { BTN: 1 }, 8) === '1,2,3,4,5,6,1,2', run('fpga-vhdl', { BTN: 1 }, 8));
+check('dice runs 1 to 6', run('fpga-dice', { BTN: 1 }, 8) === '1,2,3,4,5,6,1,2', run('fpga-dice', { BTN: 1 }, 8));
 {
   const chip = new Chip(built.get('fpga-uart')!.map), bits: number[] = [];
   chip.inputs.set('BTN', 1); chip.settle(); chip.clock();
@@ -249,6 +273,48 @@ initial begin #5; ${st.map(([a, c]) => `a = ${a}; b = ${c}; #5 $display("%b", y)
   check(`VHDL design ${i} matches the simulator`, res.ok && mine.join() === theirs.join(), `${mine.slice(0, 6)} / ${theirs.slice(0, 6)} ${res.log?.slice(0, 200)}`);
 }
 
+/* SystemVerilog, feature by feature, against the simulator */
+const SV = (body: string, before = '') => `${before}module s(input logic clk, input logic [3:0] a, b, output logic [5:0] y);\n${body}\nendmodule : s\n`;
+/** Name, design and, where the site's simulator does not know the feature, the same thing in plain Verilog. */
+const sv: [string, string, string?][] = [
+  ['enumeration with two processes', SV(`  typedef enum logic [1:0] {IDLE, LOAD = 2, RUN} st; st state = IDLE, next; logic [5:0] n = 0;
+  always_ff @(posedge clk) begin state <= next; if (state == RUN) n <= n + a; end
+  always_comb begin next = state; unique case (state) IDLE: if (a[0]) next = LOAD; LOAD: next = RUN; RUN: if (b > 9) next = IDLE; default: next = IDLE; endcase end
+  assign y = n ^ {4'b0, state};`)],
+  ['enumeration without a typedef', SV('  enum logic [2:0] {A, B, C} s = A; always_ff @(posedge clk) case (s) A: if (a[1]) s <= B; B: s <= C; default: s <= A; endcase assign y = {3\'b101, s};')],
+  ['typedef outside the module, port types, a cast', `typedef logic [3:0] nib;\nmodule s(input logic clk, input nib a, b, output logic [5:0] y);\n  nib t; assign t = nib'(a + b); assign y = 6'(t) + 6'd1;\nendmodule`],
+  ['a loop that reverses', SV('  always_comb begin y = 0; for (int i = 0; i < 4; i++) y[3 - i] = a[i] ^ b[i]; end')],
+  ['a loop that counts ones, downwards', SV('  always_comb begin y = \'0; for (int i = 3; i >= 0; i--) if (a[i]) y += 6\'d3; else y -= 6\'(b[i]); end')],
+  ['nested loops', SV('  always_comb begin y = 0; for (int i = 0; i < 4; i += 1) for (int j = 0; j < 2; ++j) y = y + (a[i] & b[i ^ j]); end')],
+  ['block signals', SV(`  always_comb begin : first logic [4:0] sum; sum = a + b; y = sum; end : first
+  logic [4:0] t; always_comb begin logic sum; sum = a[0]; t = sum; end`), 'module s(input clk, input [3:0] a, b, output [5:0] y); assign y = a + b; endmodule'],
+  ['automatic values in a clocked block', SV(`  logic [5:0] q = 5; always_ff @(posedge clk) begin automatic logic [4:0] sum = a - b; q <= q + sum; if (q[0]) q <= {sum, 1'b1}; end assign y = q;`),
+    `module s(input clk, input [3:0] a, b, output [5:0] y); reg [5:0] q = 5; wire [4:0] sum = a - b; always @(posedge clk) if (q[0]) q <= {sum, 1'b1}; else q <= q + sum; assign y = q; endmodule`],
+  ['inside', SV('  assign y = {a inside {1, 3, [6:9]}, b inside {[4\'d2:a]}, !(a inside {b}), 3\'b010};'), 'module s(input clk, input [3:0] a, b, output [5:0] y); assign y = {a == 1 || a == 3 || (a >= 6 && a <= 9), b >= 2 && b <= a, a != b, 3\'b010}; endmodule'],
+  ['increments and compound assignment', SV('  logic [5:0] q = 0; always_ff @(posedge clk) begin q++; if (a[0]) q ^= 6\'h2a; if (b[0]) q <<= 1; q |= 6\'(b[3:2]); end assign y = q;')],
+  ['int, byte, signed casts and $clog2', SV('  localparam int N = 12; localparam W = $clog2(N); byte t; int u; assign t = signed\'(a) * 3; assign u = t - b; logic [W-1:0] v; assign v = W\'(u); assign y = {u < 0, 1\'(t), v};')],
+  ['fill bits', SV('  logic [3:0] m; assign m = a == \'1 ? \'1 : \'0; assign y = {m, b == \'1, |b} & \'1;')],
+  ['indexed parts', SV('  logic [7:0] w; assign w = {a, b}; assign y = w[2 +: 3] + w[7 -: 4]; ')],
+  ['parameters with types', `module s #(parameter int STEP = 3, parameter logic [3:0] TOP = 4'd11)(input logic clk, input logic [3:0] a, b, output logic [5:0] y);\n  logic [3:0] n = 0; always_ff @(posedge clk) if (n >= TOP) n <= 0; else n <= n + STEP; assign y = n + (a & b);\nendmodule`],
+  ['priority if', SV('  always_comb priority if (a[3]) y = 1; else if (b[3]) y = a; else y = b - a;'), 'module s(input clk, input [3:0] a, b, output [5:0] y); assign y = a[3] ? 6\'d1 : b[3] ? a : b - a; endmodule'],
+];
+for (const [name, src, plain] of sv) {
+  let b: Built;
+  try { b = build(src); } catch (e) { check(`SystemVerilog: ${name}`, false, `${(e as SynthError).line}: ${(e as Error).message}\n${src}`); continue; }
+  audit(name, b); follow(name, b);
+  const st = Array.from({ length: 90 }, () => [rnd(16), rnd(16)]);
+  const res = await simulate(`${plain ?? src}\nmodule tb; reg clk = 0; reg [3:0] a = 0, b = 0; wire [5:0] y; s u(clk, a, b, y);
+initial begin #5; ${st.map(([p, q]) => `a = ${p}; b = ${q}; #5 $display("%b", y); clk = 1; #5 clk = 0; #5;`).join('\n')} $finish; end endmodule`, 'tb');
+  const chip = new Chip(b.map), mine = st.map((v) => {
+    for (let k = 0; k < 4; k++) for (const [i, p] of ['a', 'b'].entries()) if (chip.inputs.has(`${p}[${k}]`)) chip.inputs.set(`${p}[${k}]`, (v[i] >> k) & 1);
+    chip.settle();
+    const out = [5, 4, 3, 2, 1, 0].map((k) => chip.pad(`y[${k}]`)).join('');
+    chip.clock(); return out;
+  });
+  const theirs = (res.out ?? '').trim().split('\n').filter((l: string) => /^[01xz]{6}$/.test(l)), at = mine.findIndex((x, i) => x !== theirs[i]);
+  check(`SystemVerilog: ${name}`, res.ok && at < 0, `step ${at}: ${mine[at]} / ${theirs[at]} ${res.log?.slice(0, 400)}`);
+}
+
 /* Mistakes are explained, with the line */
 const M = (body: string, ports = 'input clk, input a, output y') => `module m(${ports});\n${body}\nendmodule`;
 for (const [src, say] of [
@@ -257,9 +323,12 @@ for (const [src, say] of [
   [M('reg [7:0] m[0:3]; assign y = a;'), 'Memories'], [M('foo u(a, y);'), 'another module'], [M('assign y = clk;\nreg q; always @(posedge clk) q <= a;'), 'clock runs on its own'],
   [M('always @(posedge clk or posedge a) ;'), 'one clock edge'], [M('assign a = 1;'), 'is an input'], [M('wire w; assign y = w;'), 'Nothing drives w'],
   [M('initial #5 y = 1;'), 'Delays'], [M('wire [3:0] v = 3; assign y = v[4];'), 'no bit 4'], [M('assign y = a / 3;'), 'Division'], ['', 'starts'], ['module m(input a); endmodule', 'no outputs'],
+  [M('struct packed { logic a; } s;'), 'Structures'], [M('logic [1:0][3:0] m; assign y = a;'), 'Arrays'], [M('typedef enum logic {A, B, C} t; assign y = a;'), 'C does not fit'],
+  [M('always_comb for (int i = 0; i < 999; i++) y = a;'), 'more than 256'], [M('always_comb for (int i = 0; i < 3; i++) i = 2;'), 'counts the loop'], [M('always_comb begin logic t = a; y = t; end'), 'automatic'],
+  [M('foo_t s; assign y = a;'), 'another module'], ['package p; endpackage', 'Packages'],
   [M('reg [31:0] c = 0; always @(posedge clk) c <= c * c + a; assign y = c[31];'), 'chip has 70'], [M('assign y = $random;'), '$random'], [M('assign y = é;'), 'does not belong'],
 ] as const) { const got = fails(src); check(`explains ${JSON.stringify(say)}`, got.includes(say), got || 'accepted'); }
-const twice = [build(DESIGNS[3].text), build(DESIGNS[3].text)].map((b) => JSON.stringify(b.place.blocks));
+const twice = [build(DESIGNS[3].text.sv), build(DESIGNS[3].text.sv)].map((b) => JSON.stringify(b.place.blocks));
 check('the same design always lands in the same place', twice[0] === twice[1]);
 console.log(DESIGNS.map((d) => { const b = built.get(d.id)!; return `${d.id}: ${b.map.gates} gates, ${b.map.blocks.length} blocks, wire ${b.frames[0].wire} to ${b.place.wire}, ${b.timing.worst.ns.toFixed(1)} ns, clock ${b.timing.clock?.ns.toFixed(1) ?? 'none'}`; }).join('\n'), TRACKS);
 console.log(`fpga tests: ${passed} passed, ${failed} failed`);

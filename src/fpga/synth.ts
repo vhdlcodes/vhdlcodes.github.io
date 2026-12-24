@@ -1,8 +1,9 @@
 /**
- * A small synthesiser: one Verilog module in, a network of gates and
- * flip-flops out. It covers the everyday synthesisable subset (assign,
- * clocked and combinational always blocks, if, case, vectors, arithmetic)
- * and also reads the Verilog our VHDL translator writes.
+ * A small synthesiser: one SystemVerilog (or plain Verilog) module in, a
+ * network of gates and flip-flops out. It covers the everyday synthesisable
+ * subset (assign, always_ff, always_comb, if, case, for loops with fixed
+ * bounds, typedefs, enumerations, vectors, arithmetic) and also reads the
+ * Verilog our VHDL translator writes.
  * Everything else is refused with a plain message, never guessed at.
  */
 export class SynthError extends Error {
@@ -72,7 +73,7 @@ class Builder {
 interface Tok { t: string; k: 'id' | 'num' | 'sym'; line: number }
 function scan(source: string): Tok[] {
   const out: Tok[] = [];
-  const re = /(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|`(?:timescale|default_nettype)[^\n]*|\(\*[^)][\s\S]*?\*\))|(\d*\s*'[sS]?[bodhBODH]\s*[0-9a-fA-FxXzZ_?]+|\d+\s*'(?=\s*\()|'[01]|\d[\d_]*)|([A-Za-z_][\w$]*|\$\w+|`\w+)|(===|!==|<<<|>>>|<=|>=|==|!=|&&|\|\||<<|>>|~&|~\||~\^|\^~|\+:|-:|[-+*/%&|^~!<>=?:;,.(){}[\]@#]|"[^"\n]*")/y;
+  const re = /(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|`(?:timescale|default_nettype)[^\n]*|\(\*[^)][\s\S]*?\*\))|(\d*\s*'[sS]?[bodhBODH]\s*[0-9a-fA-FxXzZ_?]+|\d+\s*'(?=\s*\()|'[01]|\d[\d_]*)|([A-Za-z_][\w$]*|\$\w+|`\w+)|(<<<=|>>>=|===|!==|<<=|>>=|<<<|>>>|\+\+|--|[-+*/%&|^]=|<=|>=|==|!=|&&|\|\||<<|>>|~&|~\||~\^|\^~|\+:|-:|'(?=\s*\()|[-+*/%&|^~!<>=?:;,.(){}[\]@#]|"[^"\n]*")/y;
   let line = 1;
   for (let i = 0; i < source.length; i = re.lastIndex) {
     re.lastIndex = i;
@@ -87,7 +88,7 @@ function scan(source: string): Tok[] {
 }
 
 type Expr = { line: number } & (
-  | { k: 'num'; bits: number[]; sized: boolean; signed?: boolean }
+  | { k: 'num'; bits: number[]; sized: boolean; signed?: boolean; fill?: boolean }
   | { k: 'as'; signed: boolean; e: Expr }
   | { k: 'size'; w: number; e: Expr }
   | { k: 'ranged'; e: Expr; lo: Expr; hi: Expr }
@@ -112,7 +113,10 @@ const PREC: Record<string, number> = {
   '||': 1, '&&': 2, '|': 3, '^': 4, '~^': 4, '^~': 4, '&': 5, '==': 6, '!=': 6, '===': 6, '!==': 6,
   '<': 7, '<=': 7, '>': 7, '>=': 7, '<<': 8, '>>': 8, '<<<': 8, '>>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10,
 };
-const KEYWORDS = new Set('module endmodule input output inout wire reg logic assign always always_ff always_comb always_latch begin end if else case casez casex endcase default posedge negedge or initial parameter localparam function endfunction integer genvar generate for while repeat signed'.split(' '));
+const KEYWORDS = new Set('module endmodule input output inout wire reg logic assign always always_ff always_comb always_latch begin end if else case casez casex endcase default posedge negedge or initial parameter localparam function endfunction integer genvar generate for while repeat signed unsigned automatic static typedef enum struct union packed bit byte shortint int longint unique unique0 priority inside return break continue package import interface assert'.split(' '));
+
+interface Type { width: number; lo: number; signed: boolean; reg: boolean }
+const WHOLE: Record<string, number> = { byte: 8, shortint: 16, int: 32, integer: 32, longint: 64 };
 
 class Reader {
   private i = 0;
@@ -123,6 +127,10 @@ class Reader {
   assigns: { lhs: Expr; rhs: Expr; line: number }[] = [];
   blocks: Always[] = [];
   private toks: Tok[];
+  private types = new Map<string, Type>();
+  /** Loop counters and names declared inside a block, innermost last. */
+  private loop = new Map<string, number>();
+  private scopes: Map<string, string>[] = [];
   constructor(source: string) { this.toks = scan(source); }
 
   private get tok(): Tok { return this.toks[this.i] ?? { t: '', k: 'sym', line: this.toks[this.toks.length - 1]?.line ?? 1 }; }
@@ -139,26 +147,22 @@ class Reader {
   }
 
   read(): void {
+    while (this.is('typedef')) this.typedef();
+    if (this.is('package') || this.is('import')) this.fail('Packages are not supported here. Put the types inside the module');
     if (!this.is('module')) this.fail('A design starts with "module"');
     this.need('module');
     this.module = this.ident('a module name').t;
-    if (this.take('#')) { this.need('('); do { this.take('parameter'); this.param(); } while (this.take(',')); this.need(')'); }
+    if (this.take('#')) { this.need('('); do { this.take('parameter'); this.param(this.type()); } while (this.take(',')); this.need(')'); }
     if (this.take('(') && !this.take(')')) {
-      let dir: 'in' | 'out' | null = null, range = { width: 1, lo: 0 }, signed = false;
+      let dir: 'in' | 'out' | null = null, type: Type = { width: 1, lo: 0, signed: false, reg: false };
       do {
         if (this.is('inout')) this.fail('inout ports are not supported here');
         const d = this.take('input') ? 'in' : this.take('output') ? 'out' : null;
-        if (d) {
-          dir = d;
-          let reg = false;
-          while (this.is('wire') || this.is('reg') || this.is('logic')) { if (!this.is('wire')) reg = true; this.i++; }
-          signed = this.take('signed');
-          range = this.range();
-          this.declare(range, dir, reg, signed);
-        } else {
-          if (!dir) this.fail('Write the direction inside the port list, for example "input wire clk"');
-          this.declare(range, dir!, false, signed);
-        }
+        if (d) dir = d;
+        if (!dir) this.fail('Write the direction inside the port list, for example "input logic clk"');
+        const given = this.type();
+        if (given) type = given; else if (d) type = { reg: false, signed: this.take('signed'), ...this.range() };
+        this.declare(type, dir!);
       } while (this.take(','));
       this.need(')', ' after the ports');
     }
@@ -168,6 +172,7 @@ class Reader {
       this.item();
     }
     this.i++;
+    if (this.take(':')) this.ident('the module name');
     if (this.is('module')) this.fail('This page builds one module at a time');
     if (this.tok.t) this.fail(`"${this.tok.t}" is outside the module`);
   }
@@ -177,9 +182,46 @@ class Reader {
     const line = this.tok.line, hi = this.constant(this.expr()); this.need(':'); const lo = this.constant(this.expr()); this.need(']');
     if (hi < lo) this.fail('Write ranges with the high number first, for example [3:0]', line);
     if (hi - lo > 63) this.fail('Signals wider than 64 bits do not fit on this chip', line);
+    if (this.is('[')) this.fail('Arrays are not supported here');
     return { width: hi - lo + 1, lo };
   }
-  private declare(r: { width: number; lo: number }, dir: 'in' | 'out' | undefined, reg: boolean, signed: boolean): void {
+  /** A type at this point in the source, or null when there is none. */
+  private type(): Type | null {
+    const { t } = this.tok;
+    if (t === 'wire') { this.i++; const inner = this.type(); return inner ? { ...inner, reg: false } : { reg: false, signed: this.sign(false), ...this.range() }; }
+    if (t === 'reg' || t === 'logic' || t === 'bit') { this.i++; return { reg: true, signed: this.sign(false), ...this.range() }; }
+    if (t in WHOLE) { this.i++; return { reg: true, signed: this.sign(true), width: WHOLE[t], lo: 0 }; }
+    if (t === 'struct' || t === 'union') this.fail('Structures are not supported here. Use separate signals');
+    if (t === 'enum') return this.enumeration();
+    const known = this.tok.k === 'id' ? this.types.get(t) : undefined;
+    if (known) { this.i++; return known; }
+    return null;
+  }
+  private sign(usual: boolean): boolean { return this.take('signed') ? true : this.take('unsigned') ? false : usual; }
+  private enumeration(): Type {
+    this.need('enum');
+    const type = this.type() ?? { reg: true, signed: true, width: 32, lo: 0 };
+    this.need('{');
+    let next = 0;
+    do {
+      const id = this.ident('a name for this value');
+      if (this.consts.has(id.t) || this.syms.has(id.t)) this.fail(`${id.t} is already declared`, id.line);
+      if (this.take('=')) next = this.constant(this.expr());
+      if (next >= 2 ** type.width) this.fail(`${id.t} does not fit: ${type.width} bit${type.width === 1 ? '' : 's'} can hold ${2 ** type.width} values`, id.line);
+      this.consts.set(id.t, { value: next++, width: type.width, signed: type.signed });
+    } while (this.take(','));
+    this.need('}', ' after the list of values');
+    return { ...type, reg: true };
+  }
+  private typedef(): void {
+    this.need('typedef');
+    const type = this.type();
+    if (!type) this.fail(`"${this.tok.t}" is not a type this page knows`);
+    this.types.set(this.ident('a name for the type').t, type);
+    this.need(';', ' at the end of the typedef');
+  }
+  private declare({ reg, signed, width, lo }: Type, dir?: 'in' | 'out'): void {
+    const r = { width, lo };
     const id = this.ident('a name');
     if (this.is('[')) this.fail('Memories are not supported here', id.line);
     const old = this.syms.get(id.t);
@@ -191,27 +233,26 @@ class Reader {
     }
     this.syms.set(id.t, s); this.order.push(id.t);
   }
-  private param(): void {
-    const signed = this.take('signed'), r = this.is('[') ? this.range() : null;
+  private param(type: Type | null): void {
+    const signed = !type && this.take('signed'), r = type ?? (this.is('[') ? this.range() : null);
     const id = this.ident('a parameter name'); this.need('=');
     const e = this.expr();
-    this.consts.set(id.t, { value: this.constant(e), width: r?.width ?? (e.k === 'num' && e.sized ? e.bits.length : 32), signed: signed || (!r && !(e.k === 'num' && !e.signed)) });
+    this.consts.set(id.t, { value: this.constant(e), width: r?.width ?? (e.k === 'num' && e.sized ? e.bits.length : 32), signed: type ? type.signed : signed || (!r && !(e.k === 'num' && !e.signed)) });
   }
 
   private item(): void {
     const { t, line } = this.tok;
     if (this.take(';')) return;
-    if (t === 'input' || t === 'output' || t === 'inout') this.fail('Write the direction inside the port list, for example "input wire clk"');
-    if (t === 'wire' || t === 'reg' || t === 'logic') {
-      this.i++;
-      const signed = this.take('signed'), r = this.range();
-      const generated = this.tok.t.startsWith('vhdl_');
-      if (generated) { while (!this.take(';')) this.i++; return; } // simulation bookkeeping from the VHDL translator
-      do this.declare(r, undefined, t !== 'wire', signed); while (this.take(','));
+    if (t === 'input' || t === 'output' || t === 'inout') this.fail('Write the direction inside the port list, for example "input logic clk"');
+    if (t === 'typedef') { this.typedef(); return; }
+    const type = this.type();
+    if (type) {
+      if (this.tok.t.startsWith('vhdl_')) { while (!this.take(';')) this.i++; return; } // simulation bookkeeping from the VHDL translator
+      do this.declare(type); while (this.take(','));
       this.need(';', ' at the end of the declaration');
       return;
     }
-    if (t === 'parameter' || t === 'localparam') { this.i++; do this.param(); while (this.take(',')); this.need(';'); return; }
+    if (t === 'parameter' || t === 'localparam') { this.i++; const given = this.type(); do this.param(given); while (this.take(',')); this.need(';'); return; }
     if (t === 'assign') {
       this.i++;
       do { const lhs = this.lvalue(); this.need('='); this.assigns.push({ lhs, rhs: this.expr(), line }); } while (this.take(','));
@@ -222,7 +263,7 @@ class Reader {
     if (t === 'initial') { this.i++; this.initial(this.stmt()); return; }
     if (t.startsWith('always')) { this.i++; this.always(t, line); return; }
     if (this.tok.k === 'id' && !KEYWORDS.has(t) && this.toks[this.i + 1]?.k === 'id') this.fail(`Using another module (${t}) is not supported here. The lab builds designs of any size`);
-    this.fail(t === 'function' || t === 'generate' || t === 'for' || t === 'integer' || t === 'genvar'
+    this.fail(['function', 'generate', 'for', 'genvar', 'import', 'assert'].includes(t)
       ? `"${t}" is not supported here. The lab runs the full language` : `"${t}" is not expected here`);
   }
 
@@ -275,9 +316,20 @@ class Reader {
     if (this.take('begin')) {
       if (this.take(':')) this.ident('a block name');
       const body: Stmt[] = [];
-      while (!this.take('end')) { if (!this.tok.t || this.is('endmodule')) this.fail('"end" is missing for the "begin" here', line); body.push(this.stmt()); }
+      this.scopes.push(new Map());
+      while (!this.take('end')) {
+        if (!this.tok.t || this.is('endmodule')) this.fail('"end" is missing for the "begin" here', line);
+        if (!this.local(body)) body.push(this.stmt());
+      }
+      this.scopes.pop();
+      if (this.is(':') && this.toks[this.i + 1]?.k === 'id') { this.i++; this.ident('a block name'); }
       return { k: 'block', body, line };
     }
+    if (this.take('unique') || this.take('unique0') || this.take('priority')) {
+      if (!this.is('if') && !this.is('case')) this.fail(`"${t}" goes before if or case`);
+      return this.stmt();
+    }
+    if (this.take('for')) return this.repeat(line);
     if (this.take('if')) {
       this.need('('); const c = this.expr(); this.need(')');
       const a = this.stmt();
@@ -286,6 +338,7 @@ class Reader {
     if (t === 'casez' || t === 'casex') this.fail(`${t} is not supported here, use case`);
     if (this.take('case')) {
       this.need('('); const e = this.expr(); this.need(')');
+      if (this.is('inside')) this.fail('"case ... inside" is not supported here. Use if with inside');
       const items: { labels: Expr[] | null; body: Stmt }[] = [];
       while (!this.take('endcase')) {
         if (!this.tok.t || this.is('endmodule')) this.fail('"endcase" is missing for the "case" here', line);
@@ -300,24 +353,92 @@ class Reader {
     if (this.take('@')) { this.need('('); let depth = 1; while (depth) { if (!this.tok.t) this.fail('")" is missing'); if (this.is('(')) depth++; if (this.is(')')) depth--; this.i++; } this.take(';'); return { k: 'wait', line }; }
     if (t === '#') this.fail('Delays only exist in simulation. Hardware needs a counter');
     if (t.startsWith('$')) this.fail(`${t} only exists in simulation`);
-    if (t === 'for' || t === 'while' || t === 'repeat') this.fail(`"${t}" is not supported here. The lab runs the full language`);
-    const lhs = this.lvalue();
-    const now = this.take('=');
-    if (!now) this.need('<=', ' or "="');
-    const rhs = this.expr();
+    if (['while', 'repeat', 'return', 'break', 'continue', 'assert'].includes(t)) this.fail(`"${t}" is not supported here. The lab runs the full language`);
+    const early = this.is('++') || this.is('--') ? this.toks[this.i++].t : '';
+    const lhs = this.lvalue(), word = early || this.tok.t;
+    let rhs: Expr, now = true;
+    if (word === '++' || word === '--') { if (!early) this.i++; rhs = { k: 'bin', op: word[0], a: lhs, b: whole(1, line), line }; }
+    else if (/^([-+*/%&|^]|<<<?|>>>?)=$/.test(word)) { this.i++; rhs = { k: 'bin', op: word.slice(0, -1), a: lhs, b: this.expr(), line }; }
+    else { now = this.take('='); if (!now) this.need('<=', ' or "="'); rhs = this.expr(); }
     this.need(';', ' at the end of the assignment');
     return { k: 'set', lhs, rhs, now, line };
+  }
+
+  /** A signal declared inside a block. It gets a name of its own, so two blocks can both use "sum". */
+  private local(body: Stmt[]): boolean {
+    const auto = this.take('automatic'), type = this.type();
+    if (!type) { if (auto) this.fail('Expected a type after "automatic"'); return false; }
+    do {
+      const id = this.toks[this.i], taken = (x: string) => this.syms.has(x) || this.consts.has(x);
+      this.ident('a name');
+      let name = id.t;
+      for (let n = 2; taken(name); n++) name = `${id.t}_${n}`;
+      if (this.is('[')) this.fail('Arrays are not supported here');
+      this.syms.set(name, { name, width: type.width, lo: type.lo, line: id.line, reg: true, signed: type.signed });
+      if (this.take('=')) {
+        if (!auto) this.fail(`Write "automatic" before the type to give ${id.t} a value here`, id.line);
+        body.push({ k: 'set', lhs: { k: 'id', name, line: id.line }, rhs: this.expr(), now: true, line: id.line });
+      }
+      this.scopes[this.scopes.length - 1].set(id.t, name);
+    } while (this.take(','));
+    this.need(';', ' at the end of the declaration');
+    return true;
+  }
+
+  /** A loop with fixed bounds is written out, one copy of its body for each turn. */
+  private repeat(line: number): Stmt {
+    this.need('(', ' after "for"');
+    this.type();
+    const name = this.ident('the loop counter').t, outer = this.loop.get(name);
+    this.need('=');
+    let v = this.constant(this.expr());
+    this.need(';');
+    this.loop.set(name, v);
+    const test = this.i;
+    this.expr(); this.need(';');
+    const step = this.i;
+    for (let depth = 1; depth; this.i++) { if (!this.tok.t) this.fail('")" is missing'); if (this.is('(')) depth++; if (this.is(')')) depth--; }
+    const start = this.i, body: Stmt[] = [];
+    this.stmt();
+    const after = this.i;
+    for (;;) {
+      this.i = test;
+      if (!this.constant(this.expr())) break;
+      if (body.length === 256) this.fail('This loop goes round more than 256 times', line);
+      this.i = start; body.push(this.stmt());
+      this.i = step;
+      const early = this.is('++') || this.is('--') ? this.toks[this.i++].t : '';
+      if (this.ident('the loop counter').t !== name) this.fail(`The loop has to change ${name}`);
+      const op = early || this.toks[this.i++].t;
+      if (op === '++' || op === '--') v += op === '++' ? 1 : -1;
+      else if (op === '=') v = this.constant(this.expr());
+      else if (/^[-+*/]=$/.test(op)) v = this.constant({ k: 'bin', op: op[0], a: whole(v, line), b: this.expr(), line });
+      else this.fail(`Expected a step such as ${name}++`);
+      this.need(')');
+      this.loop.set(name, v);
+    }
+    if (outer === undefined) this.loop.delete(name); else this.loop.set(name, outer);
+    this.i = after;
+    return { k: 'block', body, line };
   }
 
   private lvalue(): Expr {
     const line = this.tok.line;
     if (this.take('{')) { const parts = [this.lvalue()]; while (this.take(',')) parts.push(this.lvalue()); this.need('}'); return { k: 'cat', parts, line }; }
-    return this.name(this.ident('a signal name'));
+    const id = this.ident('a signal name');
+    if (this.loop.has(id.t)) this.fail(`${id.t} counts the loop, so the body cannot change it`, id.line);
+    return this.name(id);
   }
-  private name(id: Tok): Expr {
+  private name(tok: Tok): Expr {
+    const inner = [...this.scopes].reverse().find((s) => s.has(tok.t))?.get(tok.t), id = { ...tok, t: inner ?? tok.t };
+    if (!inner && this.loop.has(id.t)) return whole(this.loop.get(id.t)!, id.line);
     if (!this.take('[')) return { k: 'id', name: id.t, line: id.line };
     const a = this.expr();
-    if (this.is('+:') || this.is('-:')) this.fail(`"${this.tok.t}" is not supported here`);
+    if (this.is('+:') || this.is('-:')) {
+      const up = this.toks[this.i++].t === '+:', from = this.constant(a), n = this.constant(this.expr());
+      this.need(']');
+      return { k: 'part', name: id.t, hi: whole(up ? from + n - 1 : from, id.line), lo: whole(up ? from : from - n + 1, id.line), line: id.line };
+    }
     if (this.take(':')) { const lo = this.expr(); this.need(']'); return { k: 'part', name: id.t, hi: a, lo, line: id.line }; }
     this.need(']');
     if (this.is('[')) this.fail('Memories are not supported here');
@@ -329,12 +450,38 @@ class Reader {
     for (;;) {
       const { t, k, line } = this.tok;
       if (k === 'sym' && t in PREC && PREC[t] > min) { this.i++; a = { k: 'bin', op: t, a, b: this.expr(PREC[t]), line }; continue; }
+      if (k === 'id' && t === 'inside' && min < 7) { this.i++; a = this.inside(a, line); continue; }
       if (min === 0 && this.take('?')) { const x = this.expr(); this.need(':'); a = { k: 'cond', c: a, a: x, b: this.expr(), line }; continue; }
       return a;
     }
   }
+  private inside(a: Expr, line: number): Expr {
+    const is = (op: string, b: Expr): Expr => ({ k: 'bin', op, a, b, line });
+    const both = (op: string, x: Expr, y: Expr): Expr => ({ k: 'bin', op, a: x, b: y, line });
+    let out: Expr | null = null;
+    this.need('{', ' after "inside"');
+    do {
+      if (this.tok.k === 'num' && /'[sS]?[bodhBODH].*[xXzZ?]/.test(this.tok.t)) this.fail('"Any value" digits are not supported here');
+      let one: Expr;
+      if (this.take('[')) { const lo = this.expr(); this.need(':'); const hi = this.expr(); this.need(']'); one = both('&&', is('>=', lo), is('<=', hi)); }
+      else one = is('==', this.expr());
+      out = out ? both('||', out, one) : one;
+    } while (this.take(','));
+    this.need('}');
+    return out;
+  }
   private unary(): Expr {
     const { t, k, line } = this.tok;
+    if (this.toks[this.i + 1]?.t === "'" && k === 'id') { // a cast: state_t'(x), int'(x), signed'(x)
+      const type = this.types.get(t), w = type?.width ?? WHOLE[t] ?? (t === 'logic' || t === 'bit' ? 1 : this.consts.get(t)?.value);
+      if (w === undefined && t !== 'signed' && t !== 'unsigned') this.fail(`${t} is not a type this page knows`);
+      this.i += 2; this.need('('); const e = this.expr(); this.need(')');
+      if (w === undefined) return { k: 'as', signed: t === 'signed', e, line };
+      if (w < 1 || w > 64) this.fail('This is wider than the chip allows', line);
+      const sized: Expr = { k: 'size', w, e, line };
+      return this.consts.has(t) ? sized : { k: 'as', signed: type?.signed ?? t in WHOLE, e: sized, line };
+    }
+    if (t === '$clog2') { this.i++; this.need('('); const v = this.constant(this.expr()); this.need(')'); return whole(v > 1 ? Math.ceil(Math.log2(v)) : 0, line); }
     if (k === 'num') {
       this.i++;
       if (!t.endsWith("'")) return this.number(t, line);
@@ -369,7 +516,7 @@ class Reader {
   }
   private number(t: string, line: number): Expr {
     const m = t.match(/^(\d*)'[sS]?([bodhBODH])(.+)$/);
-    if (/^'[01]$/.test(t)) return { k: 'num', bits: new Array<number>(64).fill(Number(t[1])), sized: false, line };
+    if (/^'[01]$/.test(t)) return { k: 'num', bits: new Array<number>(64).fill(Number(t[1])), sized: false, fill: true, line };
     if (!m) { const v = BigInt(t.replace(/_/g, '')); return { k: 'num', bits: Array.from({ length: 32 }, (_, i) => Number((v >> BigInt(i)) & 1n)), sized: false, signed: true, line }; }
     const radix = { b: 2, o: 8, d: 10, h: 16 }[m[2].toLowerCase() as 'b'];
     const digits = m[3].replace(/_/g, '').replace(/[xXzZ?]/g, '0'); // a "don't care" bit is free to be 0
@@ -382,17 +529,23 @@ class Reader {
 
   constant(e: Expr): number {
     const no = (): never => this.fail('This must be a fixed number', e.line);
-    if (e.k === 'num') return e.bits.slice(0, 48).reduce((n, b, i) => n + b * 2 ** i, 0);
+    if (e.k === 'num') return e.bits.slice(0, 48).reduce((n, b, i) => n + b * 2 ** i, 0) - (e.signed && e.bits[e.bits.length - 1] ? 2 ** e.bits.length : 0);
     if (e.k === 'id') return this.consts.get(e.name)?.value ?? no();
     if (e.k === 'as' || e.k === 'size') return this.constant(e.e);
-    if (e.k === 'un') { const a = this.constant(e.a); return e.op === '-' ? -a : e.op === '+' ? a : no(); }
+    if (e.k === 'un') { const a = this.constant(e.a); return e.op === '-' ? -a : e.op === '+' ? a : e.op === '!' ? Number(!a) : no(); }
+    if (e.k === 'cond') return this.constant(this.constant(e.c) ? e.a : e.b);
     if (e.k === 'bin') {
       const a = this.constant(e.a), b = this.constant(e.b);
-      switch (e.op) { case '+': return a + b; case '-': return a - b; case '*': return a * b; case '/': return b ? Math.trunc(a / b) : no(); case '%': return b ? a % b : no(); case '<<': return a * 2 ** b; case '>>': return Math.floor(a / 2 ** b); }
+      switch (e.op) { case '+': return a + b; case '-': return a - b; case '*': return a * b; case '/': return b ? Math.trunc(a / b) : no(); case '%': return b ? a % b : no(); case '<<': return a * 2 ** b; case '>>': return Math.floor(a / 2 ** b);
+        case '<': return Number(a < b); case '<=': return Number(a <= b); case '>': return Number(a > b); case '>=': return Number(a >= b); case '==': return Number(a === b); case '!=': return Number(a !== b);
+        case '&&': return Number(!!a && !!b); case '||': return Number(!!a || !!b); }
     }
     return no();
   }
 }
+
+/** An ordinary whole number, 32 bits and signed as the language says. */
+const whole = (v: number, line: number): Expr => ({ k: 'num', bits: Array.from({ length: 32 }, (_, i) => Math.floor(v / 2 ** i) & 1), sized: false, signed: true, line });
 
 /* ---------- turning it into gates ---------- */
 type Bits = number[];
@@ -431,13 +584,18 @@ function elaborate(source: string, fixed: Set<string>): Netlist {
   const value = new Map<string, Bits>();
   for (const s of syms.values()) { value.set(s.name, new Array<number>(s.width).fill(NONE)); drivers.set(s.name, []); }
   const clocked = new Set<string>();
+  /** A bit number that is known now, such as 3 or i + 1 inside a loop. */
+  const fixedAt = (e: Expr): number | null => {
+    if (e.k !== 'num' && !(e.k === 'id' && consts.has(e.name)) && (e.k !== 'bin' || selfWidth(e) < 32)) return null;
+    try { return r.constant(e); } catch { return null; }
+  };
   const targets = (e: Expr): { s: Sym; lo: number; n: number }[] => {
     if (e.k === 'cat') return e.parts.flatMap(targets);
     if (e.k !== 'id' && e.k !== 'bit' && e.k !== 'part') throw new SynthError('This cannot be assigned to', e.line);
     const s = sym(e.name, e.line);
     if (s.dir === 'in') throw new SynthError(`${s.name} is an input, so the design cannot drive it`, e.line);
     if (e.k === 'id') return [{ s, lo: 0, n: s.width }];
-    if (e.k === 'bit' && e.at.k !== 'num' && !(e.at.k === 'id' && consts.has(e.at.name))) throw new SynthError('Assigning to a bit chosen by a signal is not supported here. A shift does the same job', e.line);
+    if (e.k === 'bit' && fixedAt(e.at) === null) throw new SynthError('Assigning to a bit chosen by a signal is not supported here. A shift does the same job', e.line);
     const hi = r.constant(e.k === 'bit' ? e.at : e.hi) - s.lo, lo = e.k === 'bit' ? hi : r.constant(e.lo) - s.lo;
     if (lo < 0 || hi >= s.width || hi < lo) throw new SynthError(`${s.name} has no such bits`, e.line);
     return [{ s, lo, n: hi - lo + 1 }];
@@ -457,7 +615,7 @@ function elaborate(source: string, fixed: Set<string>): Netlist {
   type Read = (s: Sym, i: number, line: number) => number;
   const selfWidth = (e: Expr): number => {
     switch (e.k) {
-      case 'num': return e.sized ? e.bits.length : 32;
+      case 'num': return e.sized ? e.bits.length : e.fill ? 1 : 32;
       case 'id': return consts.get(e.name)?.width ?? sym(e.name, e.line).width;
       case 'bit': return 1;
       case 'part': return r.constant(e.hi) - r.constant(e.lo) + 1;
@@ -505,7 +663,7 @@ function elaborate(source: string, fixed: Set<string>): Netlist {
     const w = Math.max(ctx, selfWidth(e));
     if (w > 128) throw new SynthError('This is wider than the chip allows', e.line);
     switch (e.k) {
-      case 'num': return fit(e.bits, w, sg);
+      case 'num': return e.fill ? new Array<number>(w).fill(e.bits[0]) : fit(e.bits, w, sg);
       case 'as': return fit(ev(e.e, 0, read), w, sg);
       case 'ranged': { // only as many bits as the range needs
         const lo = r.constant(e.lo), hi = r.constant(e.hi), b = ev(e.e, 32, read);
@@ -522,8 +680,9 @@ function elaborate(source: string, fixed: Set<string>): Netlist {
       }
       case 'bit': {
         const s = sym(e.name, e.line);
-        if (e.at.k === 'num' || (e.at.k === 'id' && consts.has(e.at.name))) {
-          const i = r.constant(e.at) - s.lo;
+        const known = fixedAt(e.at);
+        if (known !== null) {
+          const i = known - s.lo;
           if (i < 0 || i >= s.width) throw new SynthError(`${s.name} has no bit ${i + s.lo}`, e.line);
           return fit([read(s, i, e.line)], w);
         }

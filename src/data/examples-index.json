@@ -1136,14 +1136,15 @@
       "title": "4-bit counter on an FPGA",
       "label": "4-bit counter on an FPGA",
       "surface": "fpga",
-      "language": "verilog",
+      "language": "systemverilog",
       "board": "70-block teaching FPGA",
       "difficulty": "beginner",
       "tags": [
         "fpga",
         "lut",
         "counter",
-        "flip-flop"
+        "flip-flop",
+        "vhdl"
       ],
       "protocol": null,
       "description": "A 4-bit counter turned into tables and flip-flops, placed and wired on a small FPGA you can run and change.",
@@ -1151,7 +1152,8 @@
       "engine": "fabric",
       "topModule": "counter",
       "files": [
-        "counter.v"
+        "counter.sv",
+        "counter.vhd"
       ],
       "href": "/fpga/?example=fpga-counter",
       "order": 201
@@ -1161,14 +1163,15 @@
       "title": "Traffic light on an FPGA",
       "label": "Traffic light on an FPGA",
       "surface": "fpga",
-      "language": "verilog",
+      "language": "systemverilog",
       "board": "70-block teaching FPGA",
       "difficulty": "beginner",
       "tags": [
         "fpga",
         "fsm",
         "lut",
-        "flip-flop"
+        "flip-flop",
+        "vhdl"
       ],
       "protocol": null,
       "description": "A state machine: two flip-flops hold the state, small tables decide the next one and light the lamps.",
@@ -1176,7 +1179,8 @@
       "engine": "fabric",
       "topModule": "traffic",
       "files": [
-        "traffic.v"
+        "traffic.sv",
+        "traffic.vhd"
       ],
       "href": "/fpga/?example=fpga-traffic",
       "order": 202
@@ -1186,14 +1190,15 @@
       "title": "2-bit ALU on an FPGA",
       "label": "2-bit ALU on an FPGA",
       "surface": "fpga",
-      "language": "verilog",
+      "language": "systemverilog",
       "board": "70-block teaching FPGA",
       "difficulty": "intermediate",
       "tags": [
         "fpga",
         "alu",
         "adder",
-        "combinational"
+        "combinational",
+        "vhdl"
       ],
       "protocol": null,
       "description": "Adding and AND built from tables alone, with no clock. Click the pins and the answer follows.",
@@ -1201,7 +1206,8 @@
       "engine": "fabric",
       "topModule": "alu",
       "files": [
-        "alu.v"
+        "alu.sv",
+        "alu.vhd"
       ],
       "href": "/fpga/?example=fpga-alu",
       "order": 203
@@ -1211,14 +1217,15 @@
       "title": "Serial sender on an FPGA",
       "label": "Serial sender on an FPGA",
       "surface": "fpga",
-      "language": "verilog",
+      "language": "systemverilog",
       "board": "70-block teaching FPGA",
       "difficulty": "intermediate",
       "tags": [
         "fpga",
         "uart",
         "shift-register",
-        "serial"
+        "serial",
+        "vhdl"
       ],
       "protocol": "UART",
       "description": "A shift register that sends the letter S with a start and a stop bit, one bit per clock.",
@@ -1226,7 +1233,8 @@
       "engine": "fabric",
       "topModule": "sender",
       "files": [
-        "uart_tx.v"
+        "sender.sv",
+        "sender.vhd"
       ],
       "href": "/fpga/?example=fpga-uart",
       "order": 204

@@ -636,10 +636,15 @@ await evaluate(`document.querySelector('[data-design="fpga-traffic"]').click()`)
 for (let i = 0; i < 4; i++) await evaluate(`document.getElementById('fp-step').click()`);
 const lamps = await evaluate(fpTrace);
 check('fpga', 'traffic light cycles', /LED:41124/.test(lamps), lamps);
-await evaluate(`document.querySelector('[data-design="fpga-vhdl"]').click()`);
+await evaluate(`document.querySelector('[data-design="fpga-dice"]').click()`);
 for (let i = 0; i < 7; i++) await evaluate(`document.getElementById('fp-step').click()`);
 const dice = await evaluate(fpTrace);
-check('fpga', 'VHDL design runs', /LED:12345612/.test(dice), dice);
+check('fpga', 'dice runs in SystemVerilog', /LED:12345612/.test(dice), dice);
+await evaluate(`document.querySelector('[data-lang="vhdl"]').click()`);
+for (let i = 0; i < 7; i++) await evaluate(`document.getElementById('fp-step').click()`);
+const diceVhdl = await evaluate(fpTrace + ` + document.getElementById('fp-code').value.includes('architecture')`);
+check('fpga', 'the same dice in VHDL', /LED:12345612.*true/.test(diceVhdl), diceVhdl);
+await evaluate(`document.querySelector('[data-lang="sv"]').click()`);
 await evaluate(`(() => { const c = document.getElementById('fp-code'); c.value = 'module m(input a, output y);\\n assign y = b;\\nendmodule'; c.dispatchEvent(new Event('input')); })()`);
 await sleep(900);
 const fpError = await evaluate(`document.getElementById('fp-message').innerText`);

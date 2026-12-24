@@ -28,6 +28,8 @@
 .fpx-designs button{padding:3px 0;border:0;border-bottom:1.5px solid transparent;background:none;color:var(--muted);font-size:14px;cursor:pointer}
 .fpx-designs button:hover{color:var(--bright)}.fpx-designs button[aria-pressed=true]{color:var(--bright);border-color:var(--teal)}
 #fp-code{display:block;flex:1;min-height:380px;width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--bright);font:13px/1.6 var(--mono);resize:vertical;white-space:pre;overflow:auto;tab-size:2;scrollbar-width:thin}
+.fpx-lang{align-self:flex-start;margin-bottom:12px}.fpx-lang button{padding:5px 14px;background:none;color:var(--muted);cursor:pointer;font-size:14px}
+#fp-fresh{align-self:flex-start;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text);font-size:14.5px;cursor:pointer;margin-top:12px}#fp-fresh[hidden]{display:none}
 .fpx-code p{margin:10px 0 0;font-size:14px;line-height:1.55;color:var(--muted)}
 #fp-message{color:var(--faint)}.bad #fp-message{color:var(--amber)}.bad #fp-code{border-color:var(--amber)}
 .fpx.bad .fpx-see,.fpx.bad .fpx-low{opacity:.45}

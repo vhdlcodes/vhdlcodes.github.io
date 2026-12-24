@@ -3,14 +3,15 @@
   "title": "Traffic light on an FPGA",
   "label": "Traffic light on an FPGA",
   "surface": "fpga",
-  "language": "verilog",
+  "language": "systemverilog",
   "board": "70-block teaching FPGA",
   "difficulty": "beginner",
   "tags": [
     "fpga",
     "fsm",
     "lut",
-    "flip-flop"
+    "flip-flop",
+    "vhdl"
   ],
   "protocol": null,
   "description": "A state machine: two flip-flops hold the state, small tables decide the next one and light the lamps.",
@@ -18,7 +19,8 @@
   "engine": "fabric",
   "topModule": "traffic",
   "files": [
-    "traffic.v"
+    "traffic.sv",
+    "traffic.vhd"
   ],
   "href": "/fpga/?example=fpga-traffic",
   "order": 202

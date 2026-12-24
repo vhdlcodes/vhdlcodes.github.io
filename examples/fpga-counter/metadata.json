@@ -3,14 +3,15 @@
   "title": "4-bit counter on an FPGA",
   "label": "4-bit counter on an FPGA",
   "surface": "fpga",
-  "language": "verilog",
+  "language": "systemverilog",
   "board": "70-block teaching FPGA",
   "difficulty": "beginner",
   "tags": [
     "fpga",
     "lut",
     "counter",
-    "flip-flop"
+    "flip-flop",
+    "vhdl"
   ],
   "protocol": null,
   "description": "A 4-bit counter turned into tables and flip-flops, placed and wired on a small FPGA you can run and change.",
@@ -18,7 +19,8 @@
   "engine": "fabric",
   "topModule": "counter",
   "files": [
-    "counter.v"
+    "counter.sv",
+    "counter.vhd"
   ],
   "href": "/fpga/?example=fpga-counter",
   "order": 201

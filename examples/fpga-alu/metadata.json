@@ -3,14 +3,15 @@
   "title": "2-bit ALU on an FPGA",
   "label": "2-bit ALU on an FPGA",
   "surface": "fpga",
-  "language": "verilog",
+  "language": "systemverilog",
   "board": "70-block teaching FPGA",
   "difficulty": "intermediate",
   "tags": [
     "fpga",
     "alu",
     "adder",
-    "combinational"
+    "combinational",
+    "vhdl"
   ],
   "protocol": null,
   "description": "Adding and AND built from tables alone, with no clock. Click the pins and the answer follows.",
@@ -18,7 +19,8 @@
   "engine": "fabric",
   "topModule": "alu",
   "files": [
-    "alu.v"
+    "alu.sv",
+    "alu.vhd"
   ],
   "href": "/fpga/?example=fpga-alu",
   "order": 203

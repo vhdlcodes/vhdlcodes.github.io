@@ -1,6 +1,6 @@
 /** The FPGA bench: code in, a placed and routed chip out, then run it. */
 import { build, Chip, SITES, type Built } from './chip';
-import { DESIGNS } from './designs';
+import { BLANK, DESIGNS, fileName, type Lang } from './designs';
 import { LAB_DESIGNS } from './lab-designs';
 import { SynthError } from './synth';
 import { ChipView } from './view';
@@ -11,12 +11,25 @@ const isVhdl = (text: string) => /^\s*(library|entity|use)\b/im.test(text) && !/
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const n = (count: number, what: string) => `${count} ${what}${count === 1 ? '' : what.endsWith('s') || what.endsWith('ch') ? 'es' : 's'}`;
 
+const STORE = 'vhdlcodes.fpga.v1';
+function stored(): [string, string][] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(STORE) ?? '[]');
+    return Array.isArray(list) ? list.filter((x): x is [string, string] => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === 'string')) : [];
+  } catch { return []; }
+}
+
 export function startFpga(root: HTMLElement): void {
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const code = $<HTMLTextAreaElement>('fp-code');
   const svg = document.getElementById('fp-chip') as unknown as SVGSVGElement;
   const view = new ChipView(svg);
   let built: Built, chip: Chip, design = DESIGNS[0], edited = false;
+  let lang: Lang = 'sv';
+  /** What you changed in each example, so looking at another one loses nothing. */
+  const drafts = new Map<string, string>(stored());
+  const store = () => { try { localStorage.setItem(STORE, JSON.stringify([...drafts])); } catch { /* private window: kept until the page closes */ } };
+  const key = () => `${design.id}/${lang}`;
   let stage: 'place' | 'route' | 'run' = 'run';
   let block: number | null = null, net: string | null = null;
   let timer: number | undefined, film = 0;
@@ -53,22 +66,37 @@ export function startFpga(root: HTMLElement): void {
   }
   async function link(): Promise<void> {
     const text = code.value, lab = !edited && LAB_DESIGNS[design.id];
-    const file = lab ? { name: lab.file, text: lab.text } : { name: edited ? (isVhdl(text) ? 'design.vhd' : 'design.v') : design.file, text };
+    const file = lab ? { name: `${lab.file}.${lang === 'sv' ? 'sv' : 'vhd'}`, text: lab.text[lang] } : { name: edited ? (isVhdl(text) ? 'design.vhd' : 'design.sv') : fileName(design, lang), text };
     const hash = await encodeShare(lab ? lab.name : design.title, [file]);
     if (text === code.value) $<HTMLAnchorElement>('fp-lab').href = `/lab/#code=${hash}`;
   }
   function open(id: string): void {
     design = DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];
-    edited = false;
-    code.value = design.text;
+    const draft = drafts.get(key());
+    edited = draft !== undefined;
+    code.value = draft ?? design.text[lang];
     mark();
-    $('fp-note').textContent = design.note;
     if (!compile()) return;
     for (const k of design.on ?? []) if (chip.inputs.has(k)) chip.inputs.set(k, 1);
     chip.settle(); trace = []; log();
     go('run');
   }
-  const mark = () => root.querySelectorAll<HTMLElement>('[data-design]').forEach((b) => b.setAttribute('aria-pressed', String(!edited && b.dataset.design === design.id)));
+  function mark(): void {
+    root.querySelectorAll<HTMLElement>('[data-design]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.design === design.id)));
+    root.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    $('fp-note').textContent = edited ? 'You changed this design. It is built again whenever you stop typing.' : design.note;
+    $('fp-fresh').hidden = !edited;
+  }
+  /** Take the text in the editor as the user's own version of this example. */
+  function mine(text: string): void {
+    const now: Lang = isVhdl(text) ? 'vhdl' : /^\s*(module|typedef)\b/m.test(text) ? 'sv' : lang;
+    code.value = text;
+    if (now !== lang) { drafts.delete(key()); lang = now; }
+    edited = text !== design.text[lang];
+    if (edited) drafts.set(key(), text); else drafts.delete(key());
+    store();
+    mark();
+  }
 
   /* ---------- stages ---------- */
   function go(to: typeof stage): void {
@@ -199,14 +227,20 @@ export function startFpga(root: HTMLElement): void {
   $('fp-slow').addEventListener('change', () => { net = null; if (stage !== 'run') go('run'); else render(); });
   $('fp-watch').addEventListener('click', () => { void watch(); });
   root.querySelectorAll<HTMLElement>('[data-stage-to]').forEach((b) => b.addEventListener('click', () => go(b.dataset.stageTo as typeof stage)));
-  root.querySelectorAll<HTMLElement>('[data-design]').forEach((b) => b.addEventListener('click', () => open(b.dataset.design!)));
+  root.querySelectorAll<HTMLElement>('[data-design]').forEach((b) => b.addEventListener('click', () => { keep(); open(b.dataset.design!); }));
+  root.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => { keep(); lang = b.dataset.lang as Lang; open(design.id); }));
+  $('fp-fresh').addEventListener('click', () => { window.clearTimeout(typing); drafts.delete(key()); store(); open(design.id); });
+  /** Typing is picked up after a pause; do not lose it when something else is opened first. */
+  function keep(): void { window.clearTimeout(typing); if (code.value !== (drafts.get(key()) ?? design.text[lang])) mine(code.value); }
   let typing: number | undefined;
-  code.addEventListener('input', () => { window.clearTimeout(typing); typing = window.setTimeout(() => { edited = true; mark(); $('fp-note').textContent = 'This is your design now. It is built again whenever you stop typing.'; if (compile()) go('run'); }, 450); });
+  code.addEventListener('input', () => { window.clearTimeout(typing); typing = window.setTimeout(() => { const at = code.selectionStart, to = code.selectionEnd; if (code.value !== (drafts.get(key()) ?? design.text[lang])) { mine(code.value); code.setSelectionRange(at, to); } if (compile()) go('run'); }, 450); });
   document.querySelectorAll<HTMLElement>('[data-fp-try]').forEach((b) => b.addEventListener('click', () => {
     const what = b.dataset.fpTry!;
+    keep();
+    drafts.delete(`${what === 'full' ? 'fpga-multiply' : 'fpga-counter'}/${lang}`);
     open(what === 'full' ? 'fpga-multiply' : 'fpga-counter');
-    if (what === 'wide') { code.value = code.value.replaceAll('[3:0]', '[7:0]'); edited = true; mark(); compile(); chip.inputs.set('SW', 1); $<HTMLInputElement>('fp-slow').checked = true; go('run'); }
-    if (what === 'own') { code.value = 'module mine (\n  input  wire       clk,\n  input  wire [3:0] SW,\n  output wire [3:0] LED\n);\n  // Your turn. Anything here is built as you type.\n  assign LED = ~SW;\nendmodule\n'; edited = true; mark(); $('fp-note').textContent = 'Start from here. It is built again whenever you stop typing.'; compile(); go('run'); code.focus({ preventScroll: true }); }
+    if (what === 'wide') { mine(code.value.replaceAll('[3:0]', '[7:0]').replaceAll('3 downto 0', '7 downto 0')); compile(); chip.inputs.set('SW', 1); $<HTMLInputElement>('fp-slow').checked = true; go('run'); }
+    if (what === 'own') { mine(BLANK[lang]); compile(); go('run'); code.focus({ preventScroll: true }); }
     root.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (what === 'full') void watch();
   }));
@@ -214,5 +248,7 @@ export function startFpga(root: HTMLElement): void {
   // Remember what the code asked for, so an edited table can go back
   const show = view.show.bind(view);
   view.show = (b: Built) => { originals = b.map.blocks.map((x) => [...x.table]); show(b); };
-  open(new URLSearchParams(location.search).get('example') ?? 'fpga-counter');
+  const asked = new URLSearchParams(location.search);
+  if (asked.get('lang') === 'vhdl') lang = 'vhdl';
+  open(asked.get('example') ?? 'fpga-counter');
 }

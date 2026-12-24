@@ -106,8 +106,10 @@ for (const [d, f] of [['clock-divider', 'clock_divider.vhd'], ['seg7-vhdl', 'seg
   check(`example ${d}`, r.ok && (await simulate(r.files[0].text, r.top)).ok, JSON.stringify(r.problems));
 }
 for (const [id, d] of Object.entries(LAB_DESIGNS)) {
-  const r = prepare([vhd(d.file, d.text)]);
-  check(`FPGA design ${id}`, r.ok && (await simulate(`${d.text}\nmodule t; ${r.top} u(); initial #10 $finish; endmodule`, 't')).ok);
+  for (const [lang, ext] of [['sv', 'sv'], ['vhdl', 'vhd']]) {
+  const r = prepare([vhd(`${d.file}.${ext}`, d.text[lang])]);
+  check(`FPGA design ${id} in ${lang}`, r.ok && (await simulate(`${r.files.map((f) => f.text).join('\n')}\nmodule t; ${r.top} u(); initial #10 $finish; endmodule`, 't')).ok, JSON.stringify(r.problems));
+  }
 }
 console.log(`${pass} passed, ${fail} failed (${lines} output lines compared with GHDL)`);
 process.exit(fail ? 1 : 0);

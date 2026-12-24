@@ -97,7 +97,7 @@ const comp = (p: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp =>
 }
 
 /* FPGA */
-const onChip = (id: string) => new Chip(build(DESIGNS.find((d) => d.id === id)!.text).map);
+const onChip = (id: string) => new Chip(build(DESIGNS.find((d) => d.id === id)!.text.sv).map);
 const led = (c: Chip) => c.map.net.ports.find((p) => p.name === 'LED')!.bits.reduce((n, b, i) => n + (c.pad(b) << i), 0);
 {
   const maj = build('module m(input a, b, c, output y); assign y = a & b | b & c | a & c; endmodule').map.blocks;

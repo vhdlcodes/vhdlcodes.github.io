@@ -143,11 +143,14 @@ try {
   await pick('seg7-vhdl'); await sleep(700);
   check('7-seg VHDL builds', (await build('seg7')).includes('Build succeeded'));
   // The FPGA page hands its design over as an editable project
-  await ev(`location.href='/fpga/'`); await sleep(1500);
-  await waitFor(`document.getElementById('fp-lab')?.href.includes('#code=')`, 'fpga link');
-  await ev(`document.getElementById('fp-lab').click()`); await sleep(1500);
-  await waitFor(`document.getElementById('editor')?.value.includes('module counter')`, 'design in the Lab');
-  check('FPGA page design builds in the Lab', (await build('fpga design')).includes('Build succeeded'));
+  for (const lang of ['sv', 'vhdl']) for (const id of ['fpga-counter', 'fpga-traffic', 'fpga-alu', 'fpga-uart', 'fpga-dice', 'fpga-multiply']) {
+    await ev(`location.href='/fpga/?example=${id}&lang=${lang}'`); await sleep(900);
+    await waitFor(`document.getElementById('fp-lab')?.href.includes('#code=')`, 'fpga link');
+    await ev(`document.getElementById('fp-lab').click()`); await sleep(1200);
+    await waitFor(`document.getElementById('editor')?.value.includes('${lang === 'sv' ? 'endmodule' : 'end architecture'}')`, 'design in the Lab');
+    const said = await build(`${id} ${lang}`);
+    check(`${id} in ${lang} builds in the Lab`, said.includes('Build succeeded'), said.slice(-300));
+  }
   // 9. Primary UI tool-name hygiene (Advanced credits excluded)
   const primary = await ev(`(()=>{const c=document.body.cloneNode(true);c.querySelectorAll('details.advanced').forEach(n=>n.remove());return c.textContent})()`);
   check('no tool names in primary UI', !/\b(GHDL|Icarus|Yosys|nextpnr|Verilator|TinyEMU)\b/.test(primary));
