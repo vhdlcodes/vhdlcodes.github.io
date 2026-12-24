@@ -9,7 +9,8 @@ import {
   pathLossDb, modulationBer, fdmModel, polarizationLossDb, forkResponse,
   qFunction, qamPoints, simulateLink, linkBudget, resonantFreqMHz, lcResonanceHz as rfLcHz,
 } from '../src/wireless/rf.js';
-import { lutConfig, lutEval, createSim, stepClock, settle, FABRIC_SPEC } from '../src/fpga/fabric.js';
+import { build, Chip } from '../src/fpga/chip.js';
+import { DESIGNS } from '../src/fpga/designs.js';
 import { assemble, decode, freshState, stepSingle, aluCompute, cpi } from '../src/riscv/cpu.js';
 import { formatValue, formatTime } from '../src/lab/waveform.js';
 import { UART_BIT_NS, CLOCK_PERIOD_NS } from '../src/lab/harness.js';
@@ -96,15 +97,15 @@ const comp = (p: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp =>
 }
 
 /* FPGA */
+const onChip = (id: string) => new Chip(build(DESIGNS.find((d) => d.id === id)!.text).map);
+const led = (c: Chip) => c.map.net.ports.find((p) => p.name === 'LED')!.bits.reduce((n, b, i) => n + (c.pad(b) << i), 0);
 {
-  const maj = lutConfig(3, (i) => (i.filter(Boolean).length >= 2 ? 1 : 0));
-  check('FPGA', 'majority LUT truth table', maj.join('') === '00010111', '00010111', maj.join(''));
-  check('FPGA', 'LUT eval majority 101=1 100=0', lutEval(maj, [1, 0, 1]) === 1 && lutEval(maj, [1, 0, 0]) === 0, '1/0', `${lutEval(maj, [1, 0, 1])}/${lutEval(maj, [1, 0, 0])}`);
-  const sim = createSim('fpga-counter');
-  const seq: number[] = [];
-  for (let k = 0; k < 18; k++) { seq.push(sim.outputs.count); stepClock(sim); }
+  const maj = build('module m(input a, b, c, output y); assign y = a & b | b & c | a & c; endmodule').map.blocks;
+  check('FPGA', 'majority of three fits one table', maj.length === 1 && maj[0].table.slice(0, 8).join('') === '00010111', '00010111', maj.map((x) => x.table.join('')).join());
+  const c = onChip('fpga-counter'), seq: number[] = [];
+  c.inputs.set('SW', 1); c.settle();
+  for (let k = 0; k < 18; k++) { seq.push(led(c)); c.clock(); }
   check('FPGA', 'counter sequence 0..15,0,1', seq.join(',') === '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0,1', '0..15,0,1', seq.join(','));
-  check('FPGA', 'utilization LUT total = spec', sim.utilization.lutsTotal === FABRIC_SPEC.totalClbs, String(FABRIC_SPEC.totalClbs), String(sim.utilization.lutsTotal));
 }
 
 /* RISC-V independent encodings */
@@ -209,23 +210,21 @@ const comp = (p: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp =>
   check('RF', 'patch length to frequency round trip', near(resonantFreqMHz('patch', resonantLengthMm('patch', 2440, 4.4, 0.8), 4.4, 0.8), 2440, 0.1), '2440', '');
   check('RF', 'circular link unaffected by rotation', polarizationLossDb('circular', 'circular', 0) === polarizationLossDb('circular', 'circular', 180), 'equal', '');
 
-  const alu = createSim('fpga-alu');
+  const alu = onChip('fpga-alu');
   let aluBad = 0;
   for (let v = 0; v < 32; v++) {
-    const [a0, a1, b0, b1, op] = [0, 1, 2, 3, 4].map((k) => (v >> k) & 1);
-    Object.assign(alu.inputs, { a0, a1, b0, b1, op });
-    settle(alu);
-    const a = a0 + 2 * a1, b = b0 + 2 * b1, want = op ? (a + b) & 3 : a & b;
-    if (alu.outputs.sum0 + 2 * alu.outputs.sum1 !== want || alu.outputs.zero !== Number(want === 0)) aluBad++;
+    for (let k = 0; k < 4; k++) alu.inputs.set(`SW[${k}]`, (v >> k) & 1);
+    alu.inputs.set('BTN', v >> 4); alu.settle();
+    const a = v & 3, b = (v >> 2) & 3, want = v >> 4 ? (a + b) & 3 : a & b;
+    if (led(alu) !== want + (want === 0 ? 4 : 0)) aluBad++;
   }
   check('FPGA', 'ALU, all 32 input combinations', aluBad === 0, '0 wrong', `${aluBad} wrong`);
-  const cnt = createSim('fpga-counter');
-  for (let i = 0; i < 7; i++) stepClock(cnt);
-  cnt.inputs.en = 0;
-  const held = [1, 2, 3].map(() => { stepClock(cnt); return cnt.outputs.count; });
+  const cnt = onChip('fpga-counter');
+  cnt.inputs.set('SW', 1); cnt.settle();
+  for (let i = 0; i < 7; i++) cnt.clock();
+  cnt.inputs.set('SW', 0); cnt.settle();
+  const held = [1, 2, 3].map(() => { cnt.clock(); return led(cnt); });
   check('FPGA', 'counter holds at 7 with enable off', held.join() === '7,7,7', '7,7,7', held.join());
-  cnt.example.luts[0].config[0] ^= 1;
-  check('FPGA', 'reset restores edited truth tables', createSim('fpga-counter').example.luts[0].config[0] === 0, '0', '');
 }
 
 console.log('| Area | Feature/formula | Expected | Measured | Result |');

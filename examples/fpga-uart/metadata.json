@@ -1,10 +1,10 @@
 {
   "id": "fpga-uart",
-  "title": "FPGA fabric: UART shift register",
-  "label": "FPGA fabric: UART shift register",
+  "title": "Serial sender on an FPGA",
+  "label": "Serial sender on an FPGA",
   "surface": "fpga",
   "language": "verilog",
-  "board": "generic fabric 12x8",
+  "board": "70-block teaching FPGA",
   "difficulty": "intermediate",
   "tags": [
     "fpga",
@@ -13,10 +13,10 @@
     "serial"
   ],
   "protocol": "UART",
-  "description": "Serial transmission as four flip-flops in four CLBs shifting bits to the TX pin.",
-  "expectedOutput": "Bits shift toward tx each clock step; probe b0..b3.",
+  "description": "A shift register that sends the letter S with a start and a stop bit, one bit per clock.",
+  "expectedOutput": "uart_tx carries 0, 1, 1, 0, 0, 1, 0, 1, 0, 1 after BTN is seen.",
   "engine": "fabric",
-  "topModule": "uart_tx",
+  "topModule": "sender",
   "files": [
     "uart_tx.v"
   ],

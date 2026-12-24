@@ -1,10 +1,10 @@
 {
   "id": "fpga-traffic",
-  "title": "FPGA fabric: traffic light FSM",
-  "label": "FPGA fabric: traffic light FSM",
+  "title": "Traffic light on an FPGA",
+  "label": "Traffic light on an FPGA",
   "surface": "fpga",
   "language": "verilog",
-  "board": "generic fabric 12x8",
+  "board": "70-block teaching FPGA",
   "difficulty": "beginner",
   "tags": [
     "fpga",
@@ -13,8 +13,8 @@
     "flip-flop"
   ],
   "protocol": null,
-  "description": "Finite-state machine as LUT next-state logic + state flip-flops + lamp decode LUTs, live on the fabric.",
-  "expectedOutput": "Lamps cycle red/amber/green as the clock steps.",
+  "description": "A state machine: two flip-flops hold the state, small tables decide the next one and light the lamps.",
+  "expectedOutput": "LED shows red, green for two clocks, amber, then red again.",
   "engine": "fabric",
   "topModule": "traffic",
   "files": [

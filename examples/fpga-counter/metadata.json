@@ -1,21 +1,20 @@
 {
   "id": "fpga-counter",
-  "title": "FPGA fabric: 4-bit counter",
-  "label": "FPGA fabric: 4-bit counter",
+  "title": "4-bit counter on an FPGA",
+  "label": "4-bit counter on an FPGA",
   "surface": "fpga",
   "language": "verilog",
-  "board": "generic fabric 12x8",
+  "board": "70-block teaching FPGA",
   "difficulty": "beginner",
   "tags": [
     "fpga",
     "lut",
     "counter",
-    "carry-chain",
-    "clb"
+    "flip-flop"
   ],
   "protocol": null,
-  "description": "A 4-bit counter mapped onto the fabric: one LUT + flip-flop per bit, carry chain between CLBs. Map/place/route/program/run it in the FPGA Explorer.",
-  "expectedOutput": "Count increments each clock step; probe q0..q3 on the fabric.",
+  "description": "A 4-bit counter turned into tables and flip-flops, placed and wired on a small FPGA you can run and change.",
+  "expectedOutput": "LED counts up by one on every clock while SW is 1.",
   "engine": "fabric",
   "topModule": "counter",
   "files": [

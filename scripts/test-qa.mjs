@@ -605,62 +605,45 @@ check('wireless', 'beamforming steers', /main beam at/.test(beam), beam);
 check('wireless', 'no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
 
 
-/* ---------- FPGA explorer (build19) ---------- */
+/* ---------- FPGA ---------- */
 await goto('/fpga/', 1800);
-check('fpga', 'fabric + examples + nav tab', await evaluate(
-  `!!document.getElementById('fp-canvas') && document.querySelectorAll('.fp-example').length === 4 &&
+check('fpga', 'chip, designs and nav entry', await evaluate(
+  `document.querySelectorAll('#fp-chip .block').length === 5 && document.querySelectorAll('[data-design]').length === 6 &&
    [...document.querySelectorAll('nav a')].some(a => a.getAttribute('href') === '/fpga/')`));
 check('fpga', 'no heavy pack on fpga page (lazy per-route JS only)', await evaluate(
   `!performance.getEntriesByType('resource').some(r => /\\/(engine|riscv|pagefind)\\//.test(r.name))`));
 await evaluate(`document.getElementById('fabric').scrollIntoView()`);
-await sleep(500);
-await shot('fpga-fabric');
-for (const stage of [0, 1, 2, 3]) {
-  await evaluate(`document.querySelector('.fp-stage[data-stage="${stage}"]').click()`);
-  await sleep(350);
-}
-const routeStatus = await evaluate(`document.getElementById('fp-status').innerText + '|' + document.getElementById('fp-util').innerText`);
-check('fpga', 'flow stages + utilization/PIPs/critical', /Route/.test(routeStatus) && /PIPs/.test(routeStatus), routeStatus.slice(0, 220));
-await evaluate(`document.querySelector('.fp-stage[data-stage="4"]').click()`);
-await sleep(900);
-await shot('fpga-programming');
-await sleep(1600);
-await evaluate(`document.querySelector('.fp-stage[data-stage="5"]').click()`);
-const before = await evaluate(`document.getElementById('fp-state').innerText`);
-for (let i = 0; i < 5; i++) { await evaluate(`document.getElementById('fp-step').click()`); await sleep(220); }
-const after = await evaluate(`document.getElementById('fp-state').innerText`);
-check('fpga', 'counter increments on fabric', /count=5/.test(after), before + ' -> ' + after);
-await shot('fpga-running');
-await evaluate(`document.querySelector('.fp-zoom[data-zoom="lut"]').click()`);
-await sleep(700);
-await shot('fpga-lut-inside');
-const lutOut = await evaluate(`document.getElementById('fp-lut-out').innerText`);
-check('fpga', 'inside LUT truth table + mux readout', /LUT out/.test(lutOut), lutOut.slice(0, 180));
-const truthToggle = await evaluate(`(() => {
-  const btn = document.querySelector('#fp-truth button');
-  const before = btn.textContent;
-  btn.click();
-  return before + '|' + document.querySelector('#fp-truth button').textContent;
-})()`);
-check('fpga', 'truth table config bit editable', truthToggle.split('|')[0] !== truthToggle.split('|')[1], truthToggle);
-await evaluate(`document.querySelector('.fp-example[data-example="fpga-traffic"]').click()`);
-await sleep(500);
-for (let i = 0; i < 3; i++) { await evaluate(`document.getElementById('fp-step').click()`); await sleep(200); }
-const traffic = await evaluate(`document.getElementById('fp-state').innerText`);
-check('fpga', 'traffic FSM example runs', /red=|green=/.test(traffic), traffic.slice(0, 180));
-await evaluate(`document.querySelector('.fp-example[data-example="fpga-alu"]').click()`);
 await sleep(400);
-const alu = await evaluate(`document.getElementById('fp-state').innerText`);
-check('fpga', 'ALU example outputs', /sum0=/.test(alu), alu.slice(0, 180));
-const bram = await evaluate(`(() => {
-  document.getElementById('fp-bram-write').click();
-  document.getElementById('fp-bram-read').click();
-  return document.getElementById('fp-bram-out').innerText;
+await shot('fpga-fabric');
+await evaluate(`document.querySelector('[data-stage-to="route"]').click()`);
+const routed = await evaluate(`document.getElementById('fp-say').innerText + '|' + document.getElementById('fp-stats').innerText`);
+check('fpga', 'routing and timing are reported', /switches/.test(routed) && /MHz/.test(routed), routed.slice(0, 220));
+await evaluate(`document.querySelector('[data-stage-to="run"]').click()`);
+for (let i = 0; i < 5; i++) await evaluate(`document.getElementById('fp-step').click()`);
+const fpTrace = `[...document.querySelectorAll('#fp-trace tr')].map(r => r.querySelector('th').textContent + ':' + [...r.querySelectorAll('td')].map(d => d.textContent).join('')).join(' ')`;
+const counted = await evaluate(fpTrace);
+check('fpga', 'counter counts on the chip', /LED:012345/.test(counted), counted);
+await shot('fpga-running');
+const flipped = await evaluate(`(() => {
+  document.querySelector('#fp-chip .block').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  const before = document.querySelector('#fp-detail [data-row]').textContent;
+  document.querySelector('#fp-detail [data-row]').click();
+  return before + document.querySelector('#fp-detail [data-row]').textContent + !!document.getElementById('fp-undo');
 })()`);
-check('fpga', 'BRAM write/read', /BRAM read \[3\] = 0xa5/.test(bram), bram);
-await evaluate(`document.querySelector('.fp-config[data-config="antifuse"]').click()`);
-const configNote = await evaluate(`document.getElementById('fp-config-note').innerText`);
-check('fpga', 'antifuse vs SRAM explainer', /One-time|antifuse/i.test(configNote), configNote.slice(0, 160));
+check('fpga', 'table bits can be flipped and undone', /^(01|10)true$/.test(flipped), flipped);
+await shot('fpga-lut-inside');
+await evaluate(`document.querySelector('[data-design="fpga-traffic"]').click()`);
+for (let i = 0; i < 4; i++) await evaluate(`document.getElementById('fp-step').click()`);
+const lamps = await evaluate(fpTrace);
+check('fpga', 'traffic light cycles', /LED:41124/.test(lamps), lamps);
+await evaluate(`document.querySelector('[data-design="fpga-vhdl"]').click()`);
+for (let i = 0; i < 7; i++) await evaluate(`document.getElementById('fp-step').click()`);
+const dice = await evaluate(fpTrace);
+check('fpga', 'VHDL design runs', /LED:12345612/.test(dice), dice);
+await evaluate(`(() => { const c = document.getElementById('fp-code'); c.value = 'module m(input a, output y);\\n assign y = b;\\nendmodule'; c.dispatchEvent(new Event('input')); })()`);
+await sleep(900);
+const fpError = await evaluate(`document.getElementById('fp-message').innerText`);
+check('fpga', 'mistakes name the line', /Line 2: b is not declared/.test(fpError), fpError);
 check('fpga', 'no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
 
 /* ---------- Learn / PCB / IPs / Processors ---------- */

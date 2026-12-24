@@ -1,20 +1,20 @@
 {
   "id": "fpga-alu",
-  "title": "FPGA fabric: ALU slice + DSP",
-  "label": "FPGA fabric: ALU slice + DSP",
+  "title": "2-bit ALU on an FPGA",
+  "label": "2-bit ALU on an FPGA",
   "surface": "fpga",
   "language": "verilog",
-  "board": "generic fabric 12x8",
+  "board": "70-block teaching FPGA",
   "difficulty": "intermediate",
   "tags": [
     "fpga",
     "alu",
-    "dsp",
-    "carry"
+    "adder",
+    "combinational"
   ],
   "protocol": null,
-  "description": "Arithmetic in LUTs + carry chain, with a DSP slice hint: why hardened blocks exist.",
-  "expectedOutput": "Toggle a/b/op IO pins; sum and zero flag follow combinationally.",
+  "description": "Adding and AND built from tables alone, with no clock. Click the pins and the answer follows.",
+  "expectedOutput": "LED[1:0] is the sum or the AND of the two numbers, LED[2] lights when it is zero.",
   "engine": "fabric",
   "topModule": "alu",
   "files": [

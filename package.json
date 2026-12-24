@@ -33,9 +33,9 @@
     "test:catalog": "node scripts/build-examples-index.mjs && rm -rf .catalog-build && tsc src/maker/examples.ts src/wireless/rf.ts --outDir .catalog-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node scripts/test-catalog.mjs",
     "test:qa": "node scripts/test-qa.mjs",
     "perf": "node scripts/perf-report.mjs",
-    "test:fpga": "tsc tests/fpga-tests.ts src/fpga/fabric.ts --outDir .fpga-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .fpga-test-build/tests/fpga-tests.js",
+    "test:fpga": "tsc tests/fpga-tests.ts --outDir .fpga-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .fpga-test-build/tests/fpga-tests.js",
     "test:riscv": "tsc tests/riscv-tests.ts src/riscv/cpu.ts --outDir .riscv-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .riscv-test-build/tests/riscv-tests.js",
-    "test:correctness": "tsc tests/correctness-tests.ts src/maker/circuit.ts src/maker/dials.ts src/maker/wireless.ts src/wireless/rf.ts src/fpga/fabric.ts src/riscv/cpu.ts src/lab/waveform.ts src/lab/harness.ts src/pcb/model.ts src/pcb/board.ts --outDir .correctness-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .correctness-build/tests/correctness-tests.js",
+    "test:correctness": "tsc tests/correctness-tests.ts src/maker/circuit.ts src/maker/dials.ts src/maker/wireless.ts src/wireless/rf.ts src/riscv/cpu.ts src/lab/waveform.ts src/lab/harness.ts src/pcb/model.ts src/pcb/board.ts --outDir .correctness-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .correctness-build/tests/correctness-tests.js",
     "test:vhdl": "tsc src/lab/project.ts src/lab/harness.ts src/lab/workspace.ts src/fpga/lab-designs.ts --rootDir src --outDir .vhdl-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node scripts/test-vhdl.mjs",
     "test:vga": "tsc src/lab/harness.ts src/lab/vga.ts src/lab/vcd.ts src/lab/trace.ts --rootDir src/lab --outDir .vga-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node scripts/test-vga.mjs",
     "test:lab-vhdl": "node scripts/test-lab-vhdl.mjs"

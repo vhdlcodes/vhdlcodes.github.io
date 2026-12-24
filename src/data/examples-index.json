@@ -1133,22 +1133,21 @@
     },
     {
       "id": "fpga-counter",
-      "title": "FPGA fabric: 4-bit counter",
-      "label": "FPGA fabric: 4-bit counter",
+      "title": "4-bit counter on an FPGA",
+      "label": "4-bit counter on an FPGA",
       "surface": "fpga",
       "language": "verilog",
-      "board": "generic fabric 12x8",
+      "board": "70-block teaching FPGA",
       "difficulty": "beginner",
       "tags": [
         "fpga",
         "lut",
         "counter",
-        "carry-chain",
-        "clb"
+        "flip-flop"
       ],
       "protocol": null,
-      "description": "A 4-bit counter mapped onto the fabric: one LUT + flip-flop per bit, carry chain between CLBs. Map/place/route/program/run it in the FPGA Explorer.",
-      "expectedOutput": "Count increments each clock step; probe q0..q3 on the fabric.",
+      "description": "A 4-bit counter turned into tables and flip-flops, placed and wired on a small FPGA you can run and change.",
+      "expectedOutput": "LED counts up by one on every clock while SW is 1.",
       "engine": "fabric",
       "topModule": "counter",
       "files": [
@@ -1159,11 +1158,11 @@
     },
     {
       "id": "fpga-traffic",
-      "title": "FPGA fabric: traffic light FSM",
-      "label": "FPGA fabric: traffic light FSM",
+      "title": "Traffic light on an FPGA",
+      "label": "Traffic light on an FPGA",
       "surface": "fpga",
       "language": "verilog",
-      "board": "generic fabric 12x8",
+      "board": "70-block teaching FPGA",
       "difficulty": "beginner",
       "tags": [
         "fpga",
@@ -1172,8 +1171,8 @@
         "flip-flop"
       ],
       "protocol": null,
-      "description": "Finite-state machine as LUT next-state logic + state flip-flops + lamp decode LUTs, live on the fabric.",
-      "expectedOutput": "Lamps cycle red/amber/green as the clock steps.",
+      "description": "A state machine: two flip-flops hold the state, small tables decide the next one and light the lamps.",
+      "expectedOutput": "LED shows red, green for two clocks, amber, then red again.",
       "engine": "fabric",
       "topModule": "traffic",
       "files": [
@@ -1184,21 +1183,21 @@
     },
     {
       "id": "fpga-alu",
-      "title": "FPGA fabric: ALU slice + DSP",
-      "label": "FPGA fabric: ALU slice + DSP",
+      "title": "2-bit ALU on an FPGA",
+      "label": "2-bit ALU on an FPGA",
       "surface": "fpga",
       "language": "verilog",
-      "board": "generic fabric 12x8",
+      "board": "70-block teaching FPGA",
       "difficulty": "intermediate",
       "tags": [
         "fpga",
         "alu",
-        "dsp",
-        "carry"
+        "adder",
+        "combinational"
       ],
       "protocol": null,
-      "description": "Arithmetic in LUTs + carry chain, with a DSP slice hint: why hardened blocks exist.",
-      "expectedOutput": "Toggle a/b/op IO pins; sum and zero flag follow combinationally.",
+      "description": "Adding and AND built from tables alone, with no clock. Click the pins and the answer follows.",
+      "expectedOutput": "LED[1:0] is the sum or the AND of the two numbers, LED[2] lights when it is zero.",
       "engine": "fabric",
       "topModule": "alu",
       "files": [
@@ -1209,11 +1208,11 @@
     },
     {
       "id": "fpga-uart",
-      "title": "FPGA fabric: UART shift register",
-      "label": "FPGA fabric: UART shift register",
+      "title": "Serial sender on an FPGA",
+      "label": "Serial sender on an FPGA",
       "surface": "fpga",
       "language": "verilog",
-      "board": "generic fabric 12x8",
+      "board": "70-block teaching FPGA",
       "difficulty": "intermediate",
       "tags": [
         "fpga",
@@ -1222,10 +1221,10 @@
         "serial"
       ],
       "protocol": "UART",
-      "description": "Serial transmission as four flip-flops in four CLBs shifting bits to the TX pin.",
-      "expectedOutput": "Bits shift toward tx each clock step; probe b0..b3.",
+      "description": "A shift register that sends the letter S with a start and a stop bit, one bit per clock.",
+      "expectedOutput": "uart_tx carries 0, 1, 1, 0, 0, 1, 0, 1, 0, 1 after BTN is seen.",
       "engine": "fabric",
-      "topModule": "uart_tx",
+      "topModule": "sender",
       "files": [
         "uart_tx.v"
       ],

@@ -1,91 +1,266 @@
-/** FPGA fabric model tests (build19). Run: npm run test:fpga */
+/** The FPGA page's tools, checked against direct evaluation and against each other. Run: npm run test:fpga */
+import { readFileSync } from 'node:fs';
+import { evalNetlist, synthesise, SynthError } from '../src/fpga/synth.js';
 import {
-  lutEval, lutConfig, createSim, stepClock, settle, probeNet, Bram,
-  FPGA_EXAMPLES, routeExample, cellKind, CONFIG_TECH, FABRIC_SPEC, IO_PADS, HARD_BLOCKS, configFrameOrder, criticalPathNs,
-} from '../src/fpga/fabric.js';
+  beside, build, Chip, COLS, DELAY, mapDesign, ROWS, routeDesign, segOf, SIDES, SITES, placeDesign, timeDesign, TRACKS, type Built, type Routed,
+} from '../src/fpga/chip.js';
+import { DESIGNS } from '../src/fpga/designs.js';
+import { prepare } from '../src/lab/project.js';
+// @ts-ignore: plain JavaScript that runs Verilog through the site's own simulator
+import { simulate } from '../../scripts/engine-node.mjs';
 
 let passed = 0, failed = 0;
-const check = (name: string, ok: boolean, extra = '') => {
-  if (ok) { passed++; console.log(`  ✓ ${name}`); }
-  else { failed++; console.log(`  ✗ ${name} ${extra}`); }
-};
+const check = (name: string, ok: boolean, extra = '') => { if (ok) passed++; else { failed++; console.log(`  ✗ ${name} ${extra}`); } };
+let seed = 7;
+const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+const pick = <T,>(a: T[]) => a[rnd(a.length)];
+const fails = (src: string) => { try { build(src); return ''; } catch (e) { return e instanceof SynthError ? `${e.line}: ${e.message}` : `CRASH ${(e as Error).stack}`; } };
 
-// LUT truth-table evaluation
-const xor = lutConfig(2, ([a, b]) => a ^ b);
-check('LUT XOR truth table', xor.join('') === '0110', xor.join(''));
-check('lutEval selects row', lutEval(xor, [1, 0]) === 1 && lutEval(xor, [1, 1]) === 0);
-const and4 = lutConfig(4, (i) => i.every((b) => b === 1) ? 1 : 0);
-check('LUT4 config is 16 bits, one hot', and4.length === 16 && and4.filter(Boolean).length === 1);
-
-// Fabric structure
-check('BRAM/DSP columns distinct', cellKind(3) === 'bram' && cellKind(8) === 'dsp' && cellKind(0) === 'clb');
-check('4 examples', FPGA_EXAMPLES.length === 4);
-
-// Counter mapping + simulation
-const counter = createSim('fpga-counter');
-check('counter maps to 4-6 LUTs class', counter.utilization.lutsUsed >= 4 && counter.utilization.lutsUsed <= 6,
-  String(counter.utilization.lutsUsed));
-check('counter uses 4 flip-flops', counter.utilization.ffsUsed === 4);
-for (let i = 0; i < 5; i++) stepClock(counter);
-check('counter increments to 5', counter.outputs.count === 5, JSON.stringify(counter.state));
-for (let i = 0; i < 11; i++) stepClock(counter);
-check('counter wraps 15->0', counter.outputs.count === 0, String(counter.outputs.count));
-check('probe q0/q3 nets', probeNet(counter, 'q0') === 0 && probeNet(counter, 'q3') === 0);
-counter.inputs.en = 0;
-stepClock(counter);
-check('enable low holds count', counter.outputs.count === 0);
-counter.inputs.en = 1; stepClock(counter);
-check('probe after step', probeNet(counter, 'count') === 1 || counter.outputs.count === 1);
-
-// Routing connectivity
-const routes = routeExample(FPGA_EXAMPLES[0]);
-check('routes exist for counter nets', routes.length >= 4, String(routes.length));
-check('every route path connects from->to',
-  routes.every((r) => r.path[0].col === r.from.col && r.path[r.path.length - 1].col === r.to.col &&
-    r.path[r.path.length - 1].row === r.to.row));
-check('critical path flagged', routes.some((r) => r.critical));
-check('congestion counted', Object.values(counter.congestion).some((v) => v >= 2));
-
-// Traffic FSM cycles lamps
-const traffic = createSim('fpga-traffic');
-const seen = new Set<string>();
-for (let i = 0; i < 6; i++) {
-  seen.add(`${traffic.outputs.red}${traffic.outputs.amber}${traffic.outputs.green}`);
-  stepClock(traffic);
+/** Everything that must hold for a finished chip. */
+function audit(name: string, b: Built): void {
+  const { map, place, routes, timing } = b, nb = map.blocks.length;
+  const pos = (i: number) => (i < nb ? place.blocks[i] : place.pads[i - nb]);
+  const spots = new Set([...place.blocks, ...place.pads].map((p) => `${p.x},${p.y}`));
+  check(`${name}: one thing per place`, spots.size === nb + map.pads.length && place.blocks.every((p) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS));
+  const owner = new Map<number, string>();
+  let bad = '';
+  const wanted = new Map<string, number>();
+  map.blocks.forEach((x) => x.inputs.forEach((i) => wanted.set(`${i}>${x.id}`, 1)));
+  map.pads.forEach((p, i) => { if (p.dir === 'out') wanted.set(`${p.net}>${nb + i}`, 1); });
+  const pins = new Set<string>();
+  const near = (i: number, seg: number, side?: string) => (side ? [side as 'n'] : SIDES).some((s) => { const c = beside(pos(i), s), g = segOf(seg); return !!c && c.v === g.v && c.x === g.x && c.y === g.y; });
+  const corners = (seg: number) => { const g = segOf(seg); return g.v ? [`${g.x},${g.y}`, `${g.x},${g.y + 1}`] : [`${g.x},${g.y}`, `${g.x + 1},${g.y}`]; };
+  for (const r of routes as Routed[]) {
+    const done = new Set<number>();
+    for (const { seg, prev } of r.tree) {
+      if (owner.has(seg)) bad ||= `segment ${seg} shared by ${owner.get(seg)} and ${r.net}`;
+      owner.set(seg, r.net);
+      if (prev < 0 ? !near(r.from, seg) : !done.has(prev) || segOf(prev).t !== segOf(seg).t || !corners(prev).some((c) => corners(seg).includes(c))) bad ||= `${r.net} jumps to ${seg}`;
+      done.add(seg);
+    }
+    for (const s of r.sinks) {
+      if (!done.has(s.seg) || !near(s.to, s.seg, s.side)) bad ||= `${r.net} misses ${s.to}`;
+      const pin = `${s.to}${s.side}`;
+      if (pins.has(pin)) bad ||= `pin ${pin} used twice`;
+      pins.add(pin);
+      wanted.delete(`${r.net}>${s.to}`);
+      let n = 0;
+      for (let x = s.seg; x >= 0; x = r.tree.find((t) => t.seg === x)!.prev) n++;
+      if (n !== s.length) bad ||= `${r.net} length ${s.length}, walked ${n}`;
+    }
+  }
+  check(`${name}: every connection made, none shared`, !bad && wanted.size === 0, bad || [...wanted.keys()].join());
+  // Timing again, by walking every path
+  const wire = (net: string, to: number) => routes.find((r) => r.net === net)!.sinks.find((s) => s.to === to)!.length * DELAY.segment + DELAY.pin;
+  const back = (net: string, regs: boolean): number => {
+    const x = map.blocks.find((q) => q.net === net);
+    if (!x) return regs ? -Infinity : DELAY.pad;
+    if (x.ff) return DELAY.clockToQ;
+    return DELAY.lut + Math.max(x.inputs.length || regs ? -Infinity : 0, ...x.inputs.map((i) => back(i, regs) + wire(i, x.id)));
+  };
+  if (map.blocks.length < 40) {
+    const ends = (regs: boolean) => map.blocks.filter((x) => x.ff).flatMap((x) => x.inputs.map((i) => back(i, regs) + wire(i, x.id) + DELAY.lut + DELAY.setup));
+    const worst = Math.max(0, ...ends(false), ...map.pads.flatMap((p, i) => (p.dir === 'out' ? [back(p.net, false) + wire(p.net, nb + i) + DELAY.pad] : [])));
+    const clk = Math.max(-Infinity, ...ends(true));
+    check(`${name}: slowest paths`, Math.abs(worst - timing.worst.ns) < 1e-9 && (Number.isFinite(clk) ? Math.abs(clk - timing.clock!.ns) < 1e-9 : !timing.clock), `${worst} ${timing.worst.ns} ${clk} ${timing.clock?.ns}`);
+  }
 }
-check('traffic FSM visits multiple lamp states', seen.size >= 3, [...seen].join(' '));
 
-// ALU combinational
-const alu = createSim('fpga-alu');
-alu.inputs = { ...alu.inputs, a0: 1, a1: 0, b0: 1, b1: 0, op: 1 };
-settle(alu);
-check('ALU 1+1 sum bit0=0', alu.outputs.sum0 === 0, JSON.stringify(alu.outputs));
+/** Run the chip and the network side by side with random inputs. */
+function follow(name: string, b: Built, steps = 60): void {
+  const chip = new Chip(b.map), net = b.map.net;
+  let state = Object.fromEntries(net.ffs.map((f) => [f.name, f.init]));
+  let bad = '';
+  for (let k = 0; k < steps && !bad; k++) {
+    const inputs = Object.fromEntries(net.inputs.map((i) => [i.name, rnd(2)]));
+    for (const [n, v] of Object.entries(inputs)) chip.inputs.set(n, v);
+    chip.settle();
+    const { out, next } = evalNetlist(net, inputs, state);
+    for (const [n, v] of Object.entries(out)) if (chip.pad(n) !== v) bad = `${n} at step ${k}`;
+    state = next; chip.clock();
+  }
+  check(`${name}: tables do what the gates do`, !bad, bad);
+}
 
-// UART shift
-const uart = createSim('fpga-uart');
-const tx0 = uart.outputs.tx;
-stepClock(uart); stepClock(uart);
-check('UART shifts state', uart.cycles === 2 && tx0 === 1);
+/* The examples */
+for (const [id, f] of [['fpga-counter', 'counter.v'], ['fpga-traffic', 'traffic.v'], ['fpga-alu', 'alu.v'], ['fpga-uart', 'uart_tx.v']]) check(`examples/${id} is the page's design`, readFileSync(`examples/${id}/${f}`, 'utf8') === DESIGNS.find((d) => d.id === id)!.text);
+const sourceOf = (file: string, text: string) => { const p = prepare([{ name: file, text }]); if (!p.ok) throw new Error(JSON.stringify(p)); return p.files[p.files.length - 1].text; };
+const built = new Map<string, Built>();
+for (const d of DESIGNS) { const b = build(sourceOf(d.file, d.text)); built.set(d.id, b); audit(d.id, b); follow(d.id, b); }
+const run = (id: string, set: Record<string, number>, n: number) => {
+  const chip = new Chip(built.get(id)!.map), port = built.get(id)!.map.net.ports.find((p) => p.name === 'LED')!, out: number[] = [];
+  for (const [k, v] of Object.entries(set)) chip.inputs.set(k, v);
+  chip.settle();
+  for (let i = 0; i < n; i++) { out.push(port.bits.reduce((x, b, k) => x + (chip.pad(b) << k), 0)); chip.clock(); }
+  return out.join();
+};
+check('counter counts 0 to 15 and wraps', run('fpga-counter', { SW: 1 }, 18) === '0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0,1');
+check('counter holds', run('fpga-counter', { SW: 0 }, 3) === '0,0,0');
+check('counter: four flip-flops, five tables', built.get('fpga-counter')!.map.blocks.length === 5, String(built.get('fpga-counter')!.map.blocks.length));
+check('traffic light: red, green twice, amber', run('fpga-traffic', {}, 5) === '4,1,1,2,4');
+check('dice runs 1 to 6', run('fpga-vhdl', { BTN: 1 }, 8) === '1,2,3,4,5,6,1,2', run('fpga-vhdl', { BTN: 1 }, 8));
+{
+  const chip = new Chip(built.get('fpga-uart')!.map), bits: number[] = [];
+  chip.inputs.set('BTN', 1); chip.settle(); chip.clock();
+  for (let i = 0; i < 10; i++) { bits.push(chip.pad('uart_tx')); chip.clock(); }
+  check('sender puts "S" on the wire', bits.join('') === '0110010101', bits.join(''));
+}
+for (let a = 0, bad = 0; a < 256; a++) {
+  const c = new Chip(built.get('fpga-multiply')!.map);
+  for (let i = 0; i < 8; i++) c.inputs.set(`SW[${i}]`, (a >> i) & 1);
+  c.settle();
+  const v = Array.from({ length: 8 }, (_, i) => c.pad(`LED[${i}]`) << i).reduce((x, y) => x + y, 0);
+  if (v !== (a & 15) * (a >> 4)) bad++;
+  if (a === 255) check('multiplier, all 256 products', bad === 0, `${bad}`);
+}
+{
+  const b = built.get('fpga-counter')!, chip = new Chip({ ...b.map, blocks: b.map.blocks.map((x) => ({ ...x, table: [...x.table] })) });
+  chip.inputs.set('SW', 1); chip.settle();
+  const x = chip.map.blocks.find((q) => q.net === 'count[0]')!;
+  x.table[chip.row(x)] ^= 1; chip.clock();
+  check('an edited table bit changes the design', chip.pad('LED[0]') === 0);
+}
 
-// BRAM
-const bram = new Bram();
-bram.write(3, 0xa5);
-check('BRAM write/read', bram.read(3) === 0xa5 && bram.read(4) === 0);
-bram.write(3, 0x100 + 7);
-check('BRAM wraps data to 8 bits', bram.read(3) === 7);
+/* Random designs: our gates against the site's Verilog simulator */
+const W = [1, 2, 3, 4, 5];
+function randomDesign(id: number): string {
+  const w = { a: pick(W), b: pick(W), c: 1, q: pick(W), r: pick(W), t: pick(W), u: pick(W), s: pick(W), y: pick(W), z: pick(W) } as Record<string, number>;
+  const expr = (from: string[], d = 0): string => {
+    const name = () => { const n = pick(from); return w[n] > 1 && !rnd(3) ? (rnd(2) ? `${n}[${rnd(w[n])}]` : (() => { const lo = rnd(w[n]), hi = lo + rnd(w[n] - lo); return `${n}[${hi}:${lo}]`; })()) : n; };
+    const k = d > 2 ? rnd(3) : rnd(18);
+    const e = () => expr(from, d + 1);
+    if (k < 2) return name();
+    if (k === 2) { const n = pick(W); return rnd(2) ? `${n}'d${rnd(2 ** n)}` : String(rnd(20)); }
+    if (k < 7) return `(${e()} ${pick(['&', '|', '^', '~^', '+', '-', '+', '-'])} ${e()})`;
+    if (k === 7) return `(${e()} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${e()})`;
+    if (k === 8) return `(${e()} ? ${e()} : ${e()})`;
+    if (k === 9) return `${pick(['~', '!', '-', '&', '|', '^', '~&', '~|', '~^'])}${name()}`;
+    if (k === 10) return `{${name()}, ${name()}}`;
+    if (k === 11) return `(${name()} ${pick(['<<', '>>'])} ${rnd(2) ? rnd(4) : name()})`;
+    if (k === 12) return `(${name()} ${pick(['&&', '||', '*'])} ${name()})`;
+    if (k === 13) return `{${1 + rnd(3)}{${name()}}}`;
+    if (k === 14) return `$signed(${e()})`;
+    if (k === 15) return `($signed(${name()}) ${pick(['<', '>=', '+', '-', '>>>', '=='])} ${pick([`$signed(${name()})`, `4'sd${rnd(16)}`, `-${rnd(9)}`])})`;
+    if (k === 16) return `${1 + rnd(8)}'(${name()})`; // the simulator widens sums inside a cast, the standard does not
+    return `(${name()} ${pick(['/', '%'])} ${2 ** rnd(4)})`;
+  };
+  const all = ['a', 'b', 'c', 'q', 'r'], more = [...all, 't', 'u'];
+  const stmt = (to: string, op: string, from: string[], d = 0): string => {
+    const k = d > 1 ? 0 : rnd(4);
+    if (k < 2) return `${to} ${op} ${expr(from)};`;
+    if (k === 2) return `if (${expr(from)}) begin ${stmt(to, op, from, d + 1)} end else ${stmt(to, op, from, d + 1)}`;
+    const s = pick(from);
+    return `case (${s}) ${Array.from({ length: Math.min(3, 2 ** w[s]) }, (_, i) => `${w[s]}'d${i}: ${stmt(to, op, from, d + 1)}`).join(' ')} default: ${stmt(to, op, from, d + 1)} endcase`;
+  };
+  const r = (n: string) => (w[n] > 1 ? `[${w[n] - 1}:0] ` : '');
+  return `module d${id}(input clk, input ${r('a')}a, input ${r('b')}b, input c, output ${r('y')}y, output reg ${r('z')}z, output ${r('q')}oq, output ${r('r')}ro);
+  reg ${r('q')}q = ${rnd(2 ** w.q)};
+  reg ${r('r')}r = 0;
+  wire ${r('t')}t = ${expr(all)};
+  wire ${r('u')}u;
+  reg ${r('s')}s;
+  assign u = ${expr([...all, 't'])};
+  always @(posedge clk) begin ${rnd(2) ? `if (${expr(more)}) ` : ''}${stmt('q', '<=', more)} end
+  always @(posedge clk) begin s = ${expr(more)}; ${rnd(2) ? `if (${expr(all)}) s = ${expr(['s', ...more])};` : ''} r <= ${expr(['s', ...more])}; end
+  always @(a, b, c, q, r, t, u) begin z = ${expr(more)}; ${stmt('z', '=', ['z', ...more])} end
+  assign y = ${expr(more)};
+  assign oq = q; assign ro = r;
+endmodule
+`;
+}
+const COUNT = 250, STEPS = 24;
+const designs = Array.from({ length: COUNT }, (_, i) => randomDesign(i));
+const stim = Array.from({ length: STEPS }, () => ({ a: rnd(32), b: rnd(32), c: rnd(2) }));
+const bench = `${designs.join('\n')}
+module tb; reg clk = 0; reg [4:0] a, b; reg c; integer k;
+${designs.map((_, i) => `  wire [4:0] y${i}, z${i}, q${i}, r${i}; d${i} u${i}(.clk(clk), .a(a), .b(b), .c(c), .y(y${i}), .z(z${i}), .oq(q${i}), .ro(r${i}));`).join('\n')}
+  task show; begin ${designs.map((d, i) => { const p = (n: string) => { const m = d.match(new RegExp(`output (?:reg )?(?:\\[(\\d+):0\\] )?${n}[,)]`))!; return m[1] ? `[${m[1]}:0]` : '[0]'; }; return `$display("%b %b %b %b", y${i}${p('y')}, z${i}${p('z')}, q${i}${p('oq')}, r${i}${p('ro')});`; }).join('\n')} end endtask
+  initial begin
+${stim.map((s) => `    a = ${s.a}; b = ${s.b}; c = ${s.c}; #5 show; clk = 1; #5 clk = 0;`).join('\n')}
+    $finish; end
+endmodule`;
+const sim = await simulate(bench, 'tb');
+check('the simulator accepts every random design', sim.ok, sim.log?.slice(0, 600));
+if (sim.ok) {
+  const lines = sim.out.trim().split('\n').filter((l: string) => /^[01xz ]+$/.test(l));
+  let differ = 0, first = '', chips = 0, tooBig = 0;
+  designs.forEach((src, i) => {
+    let net;
+    try { net = synthesise(src); } catch (e) { differ++; first ||= `${(e as Error).message}\n${src}`; return; }
+    let state: Record<string, number> = Object.fromEntries(net.ffs.map((f) => [f.name, f.init]));
+    for (let k = 0; k < STEPS; k++) {
+      const s = stim[k] as Record<string, number>;
+      const inputs = Object.fromEntries(net.inputs.map(({ name }) => { const m = name.match(/^(\w)(?:\[(\d)\])?$/)!; return [name, (s[m[1]] >> Number(m[2] ?? 0)) & 1]; }));
+      const { out, next } = evalNetlist(net, inputs, state);
+      const text = ['y', 'z', 'oq', 'ro'].map((p) => [...net.ports.find((x) => x.name === p)!.bits].reverse().map((b) => out[b]).join('')).join(' ');
+      if (text !== lines[k * COUNT + i]) { if (!differ++) first = `step ${k}: ${text} / simulator ${lines[k * COUNT + i]}\n${src}`; break; }
+      state = { ...state, ...next };
+    }
+    if (i % 5 === 0) {
+      const map = mapDesign(net);
+      check(`random ${i}: tables have at most four inputs`, map.blocks.every((x) => x.inputs.length <= 4 && new Set(x.inputs).size === x.inputs.length));
+      if (map.blocks.length > SITES || map.pads.length > 34) { tooBig++; return; }
+      const { frames, result } = placeDesign(map);
+      try {
+        const routes = routeDesign(map, result), b: Built = { map, frames, place: result, routes, timing: timeDesign(map, routes) };
+        chips++; audit(`random ${i}`, b); follow(`random ${i}`, b, 30);
+      } catch (e) { if (!(e instanceof SynthError)) throw e; tooBig++; }
+    }
+  });
+  check(`${COUNT} random designs match the simulator`, differ === 0, `${differ} differ\n${first}`);
+  check(`random designs that fit were built (${chips} built, ${tooBig} too big)`, chips > 20);
+}
 
-check('config tech explainer both kinds', !!CONFIG_TECH.sram.note && !!CONFIG_TECH.antifuse.note);
+/* VHDL, through the site's translator, against the same simulator */
+const V = (name: string, decls: string, body: string) => `library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+entity ${name} is port (clk : in std_logic; a, b : in std_logic_vector(3 downto 0); y : out std_logic_vector(5 downto 0)); end entity;
+architecture rtl of ${name} is
+${decls}
+begin
+${body}
+end architecture;
+`;
+const clk = (x: string) => `process (clk) begin if rising_edge(clk) then ${x} end if; end process;`;
+const vhdl = [
+  V('v0', 'signal n : integer range 0 to 9 := 3;', `${clk("if a(0) = '1' then if n = 9 then n <= 0; else n <= n + 1; end if; end if;")} y <= std_logic_vector(to_unsigned(n, 6));`),
+  V('v1', 'signal s : signed(5 downto 0) := (others => \'0\');', `${clk('if signed(a) < signed(b) then s <= s + signed(a); else s <= s - resize(signed(b), 6); end if;')} y <= std_logic_vector(s);`),
+  V('v2', 'type st is (idle, run, stop); signal s : st := idle; signal c : unsigned(2 downto 0) := "000";', `${clk("case s is when idle => if a = \"1010\" or b(0) = '1' then s <= run; end if; when run => c <= c + 1; if c = 5 then s <= stop; end if; when stop => s <= idle; end case;")} y <= "001" & std_logic_vector(c) when s = run else "110" & std_logic_vector(c);`),
+  V('v3', '', "process (a, b) variable t : unsigned(5 downto 0); begin t := resize(unsigned(a), 6); if unsigned(b) > 7 then t := t + unsigned(b); else t := shift_left(t, 2); end if; y <= std_logic_vector(t xor \"000101\"); end process;"),
+  V('v4', 'signal r : std_logic_vector(5 downto 0) := "100000";', `${clk("if b(3) = '1' then r <= \"100000\"; else r <= r(0) & (r(5) xor r(0)) & r(4 downto 1); end if;")} y <= r;`),
+  V('v5', 'signal p : unsigned(7 downto 0);', 'p <= unsigned(a) * unsigned(b); with a(1 downto 0) select y <= std_logic_vector(p(5 downto 0)) when "00", std_logic_vector(p(7 downto 2)) when "01", (others => b(2)) when others;'),
+];
+for (const [i, text] of vhdl.entries()) {
+  const src = sourceOf(`v${i}.vhd`, text);
+  let b: Built;
+  try { b = build(src); } catch (e) { check(`VHDL design ${i}`, false, `${(e as Error).message}\n${src}`); continue; }
+  audit(`VHDL ${i}`, b); follow(`VHDL ${i}`, b);
+  const st = Array.from({ length: 60 }, () => [rnd(16), rnd(16)]);
+  const res = await simulate(`${src}\nmodule tb; reg clk = 0; reg [3:0] a = 0, b = 0; wire [5:0] y; v${i} u(clk, a, b, y);
+initial begin #5; ${st.map(([a, c]) => `a = ${a}; b = ${c}; #5 $display("%b", y); clk = 1; #5 clk = 0; #5;`).join('\n')} $finish; end endmodule`, 'tb');
+  const chip = new Chip(b.map), mine = st.map(([a, c]) => {
+    for (let k = 0; k < 4; k++) { if (chip.inputs.has(`a[${k}]`)) chip.inputs.set(`a[${k}]`, (a >> k) & 1); if (chip.inputs.has(`b[${k}]`)) chip.inputs.set(`b[${k}]`, (c >> k) & 1); }
+    chip.settle();
+    const v = [5, 4, 3, 2, 1, 0].map((k) => chip.pad(`y[${k}]`)).join('');
+    chip.clock(); return v;
+  });
+  const theirs = res.out.trim().split('\n').filter((l: string) => /^[01xz]{6}$/.test(l));
+  check(`VHDL design ${i} matches the simulator`, res.ok && mine.join() === theirs.join(), `${mine.slice(0, 6)} / ${theirs.slice(0, 6)} ${res.log?.slice(0, 200)}`);
+}
 
-
-// Build20 floorplan specification marks
-check('spec: 80 CLBs? clb cols x rows', FABRIC_SPEC.totalClbs === 80, String(FABRIC_SPEC.totalClbs));
-check('spec: 160 LUT6 / 160 FF', FABRIC_SPEC.totalLuts === 160 && FABRIC_SPEC.totalFfs === 160);
-check('spec: BRAM total 288Kb', FABRIC_SPEC.totalBramKb === 288);
-check('IO pads labelled CLK/RST/LED/SW/UART/VCC/GND', ['CLK','RST','LED[0]','SW[0]','UART_TX','UART_RX','VCC','GND'].every(n=>IO_PADS.some(p=>p.name===n)));
-check('IO banks 0..3 all present', [0,1,2,3].every(b=>IO_PADS.some(p=>p.bank===b)));
-check('hard blocks PLL/config/BRAM/DSP labelled', HARD_BLOCKS.length===4 && HARD_BLOCKS.some(b=>b.label.includes('PLL')));
-check('config frames column-by-column', configFrameOrder().length===96 && configFrameOrder()[8].col===1);
-check('critical path estimate grows with hops', criticalPathNs(6,2) > criticalPathNs(2,2));
-check('routes Manhattan through switch matrices', routes.every(r=>r.path.every((c,i)=>i===0||Math.abs(c.col-r.path[i-1].col)+Math.abs(c.row-r.path[i-1].row)===1)));
+/* Mistakes are explained, with the line */
+const M = (body: string, ports = 'input clk, input a, output y') => `module m(${ports});\n${body}\nendmodule`;
+for (const [src, say] of [
+  [M('assign y = b;'), '2: b is not declared'], [M('assign y = a'), '3: Expected ";"'], [M('assign y = a; assign y = clk;'), 'driven twice'],
+  [M('wire n; assign n = n ^ a; assign y = n;'), 'depends on itself'], [M('reg q; always @* if (a) q = 1; assign y = q;'), 'every path'],
+  [M('reg [7:0] m[0:3]; assign y = a;'), 'Memories'], [M('foo u(a, y);'), 'another module'], [M('assign y = clk;\nreg q; always @(posedge clk) q <= a;'), 'clock runs on its own'],
+  [M('always @(posedge clk or posedge a) ;'), 'one clock edge'], [M('assign a = 1;'), 'is an input'], [M('wire w; assign y = w;'), 'Nothing drives w'],
+  [M('initial #5 y = 1;'), 'Delays'], [M('wire [3:0] v = 3; assign y = v[4];'), 'no bit 4'], [M('assign y = a / 3;'), 'Division'], ['', 'starts'], ['module m(input a); endmodule', 'no outputs'],
+  [M('reg [31:0] c = 0; always @(posedge clk) c <= c * c + a; assign y = c[31];'), 'chip has 70'], [M('assign y = $random;'), '$random'], [M('assign y = é;'), 'does not belong'],
+] as const) { const got = fails(src); check(`explains ${JSON.stringify(say)}`, got.includes(say), got || 'accepted'); }
+const twice = [build(DESIGNS[3].text), build(DESIGNS[3].text)].map((b) => JSON.stringify(b.place.blocks));
+check('the same design always lands in the same place', twice[0] === twice[1]);
+console.log(DESIGNS.map((d) => { const b = built.get(d.id)!; return `${d.id}: ${b.map.gates} gates, ${b.map.blocks.length} blocks, wire ${b.frames[0].wire} to ${b.place.wire}, ${b.timing.worst.ns.toFixed(1)} ns, clock ${b.timing.clock?.ns.toFixed(1) ?? 'none'}`; }).join('\n'), TRACKS);
 console.log(`fpga tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

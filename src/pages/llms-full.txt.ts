@@ -39,7 +39,7 @@ export async function GET(_context: APIContext) {
 - Examples catalog: examples/<id>/ in the repo (metadata.json + code files) is the single source for all Lab/Maker examples; Lab page has an example picker plus a searchable/filterable list (language/board/difficulty/protocol); same catalog feeds Home gallery, Learn and llms.txt. Add a folder to expand (examples/README.md).
 - /blog/ — Read: writing archive. Posts live at /post/<id>/ (URLs preserved from the 2016 Hugo site) with Markdown twins at /post/<id>.md.
 - /projects/ — Open projects outside this site (tbengy, the protocol emulator chip) and the parts this site is made of.
-- /processors/ — RISC-V Linux lane live (boot to BusyBox shell, ~2 MB lazy download, console tee to VGA), path comparison table, core catalog; RTL-simulated core staged and labelled.
+- /processors/: an RV32I core stepped cycle by cycle, single-cycle or pipelined, with editable program, registers, memory and machine code; and RISC-V Linux on a WebAssembly emulator (about 2 MB, downloaded when you press Boot).
 - /ips/ — Fifteen serial protocols (UART, SPI, I2C, Quad SPI, I2S, 1-Wire, CAN, LIN, DMX512, USB low speed, PS/2, MIDI, WS2812, JTAG, SWD) drawn bit by bit from values the reader types, with checksums, parity and bit stuffing computed; /ips/<id>/ explains each. Below them, HDL blocks with source that run in the Lab. The protocol drawings are encoders written for this site, not RTL cores.
 - /about/ — Biography and mission (chip-to-full-product, quality-first, India).
 - /contact/ — GitHub + email. No form.
