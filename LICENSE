@@ -1,0 +1,12 @@
+vhdlcodes.com - Copyright (c) 2026 Prasad Pandit. All rights reserved.
+
+The website code, content, examples, and original artwork in this
+repository are not open source unless a file says otherwise. No
+permission is granted to copy, modify, or redistribute them except
+as allowed by law or with the copyright holder's written permission.
+
+Third-party components keep their own licences; see
+THIRD-PARTY-NOTICES.md. In particular the lazy-loaded simulator and
+RISC-V packs under public/engine/ and public/riscv/ contain free
+software (GPL, MIT, BSD, LGPL components) with licence texts and
+corresponding-source offers in those directories.
