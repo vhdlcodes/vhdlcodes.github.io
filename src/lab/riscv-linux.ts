@@ -84,7 +84,7 @@ export function initRiscvLinux(root: HTMLElement): void {
     root.dataset.state = next;
     btnBoot.disabled = next !== 'off';
     btnPause.disabled = !(next === 'running' || next === 'paused');
-    btnPause.textContent = next === 'paused' ? '▶ Resume' : '⏸ Pause';
+    btnPause.textContent = next === 'paused' ? 'Resume' : 'Pause';
     btnReset.disabled = next === 'off' || next === 'downloading';
     btnPower.disabled = next === 'off';
     chips.forEach((c) => { c.disabled = next !== 'running'; });
@@ -255,7 +255,7 @@ export function initRiscvLinux(root: HTMLElement): void {
       onBytes(buf.byteLength);
     }
     if (expectedSha && (await sha256Hex(buf)) !== expectedSha)
-      throw new Error('downloaded file failed its integrity check — try Boot again');
+      throw new Error('downloaded file failed its integrity check. Try Boot again');
     if (cache) {
       try { await cache.put(url, new Response(buf.slice(0))); } catch { /* quota */ }
     }
@@ -294,7 +294,7 @@ export function initRiscvLinux(root: HTMLElement): void {
           throw new Error(`${file.name} failed its integrity check`);
         files[file.name] = raw;
       }
-      progressLabel.textContent = 'starting the machine…';
+      progressLabel.textContent = 'Starting the machine…';
       const cfg = [
         '/* vhdlcodes RISC-V Linux VM configuration */',
         '{',
@@ -354,7 +354,7 @@ export function initRiscvLinux(root: HTMLElement): void {
     }
   }
 
-  function powerOff(note = 'powered off — press Boot to start Linux'): void {
+  function powerOff(note = 'Off. The first boot downloads about 2 MB.'): void {
     worker?.terminate();
     worker = null;
     progressWrap.hidden = true;
@@ -366,7 +366,7 @@ export function initRiscvLinux(root: HTMLElement): void {
     if (!worker) return;
     if (state === 'running') {
       worker.postMessage({ type: 'pause', paused: true });
-      setState('paused', '⏸ paused — guest CPU frozen');
+      setState('paused', 'Paused.');
     } else if (state === 'paused') {
       worker.postMessage({ type: 'pause', paused: false });
       setState('running', '● running · click the terminal and type');
@@ -395,7 +395,7 @@ export function initRiscvLinux(root: HTMLElement): void {
   // the static size text in the markup covers the powered-off state.
   btnBoot.addEventListener('pointerenter', () => void loadManifest(), { once: true });
   btnBoot.addEventListener('focus', () => void loadManifest(), { once: true });
-  setState('off', 'powered off — press Boot to start Linux');
+  setState('off', 'Off. The first boot downloads about 2 MB.');
   renderViews();
 }
 

@@ -2,140 +2,40 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RiscvLinux from '../components/RiscvLinux.astro';
 import RiscvExecution from '../components/RiscvExecution.astro';
+import '../styles/processors.css';
 ---
 
 <BaseLayout
-  title="Processors — RISC-V + Linux in the browser · vhdlcodes"
-  description="Showcasing WASM: a RISC-V processor running on the website itself, Linux booting in the web simulator — emulator path for speed, RTL-simulated core for cycle-true hardware."
+  title="See inside a RISC-V processor | vhdlcodes"
+  description="Write RISC-V assembly and step it through a working core. Read the value on every wire, flip bits in the machine code, watch a pipeline stall, then boot Linux in the same tab."
 >
-  <main class="wrap">
-    <div class="page-head">
-      <p class="eyebrow">// processors · wasm showcase</p>
-      <h1>RISC-V, running<br /><span class="grad">in this tab.</span></h1>
-      <p class="lede">
-        The point of the bench, pushed to its limit: a processor running on the
-        website itself, Linux booting in the web simulator. Run anything in the
-        web itself — with honest labels on how.
-      </p>
-      <div class="cta">
-        <a class="btn solid" href="#execution">Step the core ↓</a>
-        <a class="btn" href="#boot">Boot Linux</a>
-      </div>
-      <details class="page-intro" open>
-        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
-        <div class="intro-grid">
-          <div><h3>Looking at</h3><p>Two honest ways to run a RISC-V processor here: step the hardware design instruction by instruction, or boot real Linux on a fast emulator.</p></div>
-          <div><h3>Play with</h3><p>Press <b>Step</b> in the execution viewer and watch registers change, or press <b>Boot Linux</b> and type shell commands when the prompt appears.</p></div>
-          <div><h3>Notice</h3><p>Speed versus visibility: the emulator is fast but hides the hardware; the RTL core is slow and shows every cycle. Labels say which is which.</p></div>
-        </div>
-      </details>
-    </div>
+  <main class="cp">
+    <header class="cp-top" id="execution">
+      <h1>Inside a processor</h1>
+      <p>Write a program, give it one clock edge at a time, and read the value on every wire. Everything here can be changed: the code, the registers, the memory, even single bits of the instructions.</p>
+    </header>
+    <RiscvExecution />
 
-    <section class="block reveal" style="padding-top:36px">
-      <div class="sec-head">
-        <span class="no">01</span><h2 style="font-size:32px">Two paths, labelled honestly</h2>
-        <p>Same console, same memory and peripherals — different engines underneath.</p>
-      </div>
-      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
-        <article class="card">
-          <span class="tag">Path A · WASM CPU emulator</span>
-          <h3>Linux at usable speed</h3>
-          <p>
-            An instruction-level RISC-V emulator compiled to WebAssembly executes
-            guest code directly in the tab — fast enough to boot Linux, reach a
-            shell, and run real programs interactively. This is the path for
-            <em>using</em> the machine: console, filesystem, networking demos.
-          </p>
-          <div class="meta"><span>STAGE: LIVE — BOOT IT BELOW</span><span>●</span></div>
-        </article>
-        <article class="card">
-          <span class="tag">Path B · RTL-simulated core</span>
-          <h3>The actual hardware, cycle by cycle</h3>
-          <p>
-            The RISC-V core as RTL, simulated event-by-event on an emulated board
-            (Arty A7 / Zybo class): every pipeline stage, cache access, and bus
-            transaction visible in the waveform viewer. Far slower than the
-            emulator — and that is the point. This path showcases the
-            <em>design</em>, not just the software.
-          </p>
-          <div class="meta"><span>STAGE: AFTER LAB V1 ENGINE</span><span>●</span></div>
-        </article>
-      </div>
+    <section class="cp-try">
+      <h2>Three things to break</h2>
+      <ul>
+        <li><button type="button" data-try="riscv-fibonacci|single|x0, 8|x0, 46" data-info="Loads Fibonacci with 46 rounds in place of 8. Press Run at full speed and watch x2."><b>Overflow Fibonacci</b>Ask for 46 rounds. The sum outgrows a signed 32-bit register, and x2 turns negative.</button></li>
+        <li><button type="button" data-try="riscv-load-store|pipe|add x3, x2, x2|addi x9, x0, 1\nadd x3, x2, x2" data-info="Loads the load and store program with one unrelated instruction placed after the load."><b>Remove a stall</b>Put an unrelated instruction after the load. The pipeline no longer has to wait, so the extra instruction costs nothing.</button></li>
+        <li><button type="button" data-try="riscv-add-loop|single" data-try-step="3" data-info="Loads the add loop and stops on its add instruction, so you can flip bit 30 of the word."><b>Turn add into sub</b>Stop on the add, then flip the second bit from the left. The loop now counts down.</button></li>
+      </ul>
     </section>
 
-
-    <section class="block reveal" style="padding-top:36px">
-      <details class="disclosure">
-        <summary>
-          <span class="d-no">02</span>
-          <span class="d-title">Compare the paths</span>
-          <span class="d-blurb">Same bench, different truth. Pick by what you want to learn.</span>
-          <span class="d-chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="disclosure-body">
-      <div style="overflow-x:auto">
-      <table class="cmp-table">
-        <thead><tr><th></th><th>Emulator path</th><th>RTL-simulated core</th><th>Virtual MCU (Maker)</th></tr></thead>
-        <tbody>
-          <tr><th>What runs</th><td>RISC-V Linux + BusyBox shell</td><td>The core design itself, cycle by cycle</td><td>Arduino-API sketches on Uno/Giga/ESP32-class boards</td></tr>
-          <tr><th>Speed class</th><td>Interactive (boot ~2 s)</td><td>Showcase — deliberately slow, fully visible</td><td>Real-time circuit + sketch co-simulation</td></tr>
-          <tr><th>You see</th><td>Console, filesystem, programs</td><td>Pipeline, buses, waveform decode</td><td>Pins, currents, burning parts, radio</td></tr>
-          <tr><th>Status</th><td>● Live below</td><td>◐ Staged, labelled</td><td>● Live in Maker</td></tr>
-        </tbody>
-      </table>
-      </div>
-      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));margin-top:22px">
-        <article class="card"><span class="tag">Core · live</span><h3 style="font-size:20px">RISC-V RV64 Linux</h3><p>64-bit RISC-V, kernel + BusyBox rootfs streamed in lazy blocks (~2 MB download shown before boot), console teed to VGA.</p><div class="meta"><span>BOOT BELOW ↓</span></div></article>
-        <article class="card"><span class="tag">Core · staged</span><h3 style="font-size:20px">RTL core on emulated board</h3><p>The same ISA as synthesizable RTL on Arty/Zybo-class boards in the Lab — waveform-visible, honestly slow.</p><div class="meta"><a href="/lab/">OPEN LAB →</a></div></article>
-        <article class="card"><span class="tag">MCU · live</span><h3 style="font-size:20px">Uno / Giga / ESP32-class</h3><p>Virtual controllers wired into a real circuit solver, Wi-Fi/BLE models, and pairing with your physical board.</p><div class="meta"><a href="/maker/">OPEN MAKER →</a></div></article>
-      </div>
-      <style>
-        .cmp-table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px}
-        .cmp-table th,.cmp-table td{padding:12px 14px;border:1px solid rgba(148,197,216,.2);text-align:left;vertical-align:top}
-        .cmp-table thead th{color:#5eead4;font-family:var(--mono)}
-        .cmp-table tbody th{color:var(--bright)}
-        .card .meta a{color:#2dd4bf;text-decoration:none}
-      </style>
-        </div>
-      </details>
-    </section>
-
-    <section class="block reveal" id="execution" style="padding-top:36px">
-      <div class="sec-head">
-        <span class="no">03</span><h2 style="font-size:32px">Watch a RISC-V core execute, cycle by cycle</h2>
-        <p>Single-cycle or 5-stage pipeline — same program, two lenses. Step it, reverse it, break on it.</p>
-      </div>
-      <RiscvExecution />
-    </section>
-
-    <section class="block reveal" id="boot" style="padding-top:36px">
-      <div class="sec-head">
-        <span class="no">04</span><h2 style="font-size:32px">Boot Linux — for real, in this tab</h2>
-        <p>Real kernel, real shell, root filesystem built for this site. Nothing is a recording.</p>
+    <section class="cp-boot" id="boot">
+      <div class="cp-head">
+        <h2>Now a whole computer</h2>
+        <p>The same instruction set, grown to 64 bits and running Linux. This one is an emulator built for speed, so you get a shell rather than wires.</p>
       </div>
       <RiscvLinux />
     </section>
 
-    <section class="block reveal" style="padding-top:36px;margin-bottom:84px">
-      <div class="sec-head">
-        <span class="no">05</span><h2 style="font-size:32px">Why it matters</h2>
-      </div>
-      <div class="prose" style="padding-bottom:0;max-width:860px">
-        <p>
-          A browser tab is now a credible computer lab: WASM gives near-native
-          execution, workers keep the UI alive, and the same harness that drives
-          switches and LEDs can drive a processor's UART, memory, and Ethernet.
-          Students and engineers can boot an operating system on hardware that
-          exists only as RTL — then flip to the waveform viewer and watch the
-          cycles that made it happen.
-        </p>
-        <p>
-          No physical board, nothing to program: the emulation is the showcase.
-          Boards in the roster — DE1, Zybo, Arty A7, iCE40, ECP5, Gowin — are
-          targets to emulate and learn from, each with its real memory map and
-          peripherals modelled in the bench.
-        </p>
-      </div>
-    </section>
+    <nav class="cp-next" aria-label="Where to go next">
+      <a href="/lab/"><b>Write your own hardware</b>Describe an adder or a register file in VHDL or Verilog and simulate it.</a>
+      <a href="/fpga/"><b>See what it becomes</b>Follow a design into the lookup tables and wires of an FPGA.</a>
+    </nav>
   </main>
 </BaseLayout>

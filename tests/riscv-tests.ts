@@ -1,7 +1,7 @@
 /** RISC-V execution model tests (build19). Run: npm run test:riscv */
 import {
   assemble, decode, freshState, stepSingle, freshPipeline, stepPipeline,
-  cpi, RISCV_PROGRAMS, SUPPORTED,
+  cpi, RISCV_PROGRAMS, SUPPORTED, disassemble, wordFields, inspect, forwardsNow,
 } from '../src/riscv/cpu.js';
 
 let passed = 0, failed = 0;
@@ -143,7 +143,7 @@ check('bad address stops the core with a reason', /outside data memory/.test(run
 let seed = 12345;
 const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
 const pick = <T>(xs: T[]) => xs[rnd(xs.length)];
-let mismatches = 0, finished = 0;
+let mismatches = 0, finished = 0, badCycles = 0, badRound = 0, badWires = 0, badForwards = 0;
 for (let t = 0; t < 4000; t++) {
   const lines: string[] = ['li x1, 0x9abcdef0', 'li x2, 77', 'li x3, -5'];
   const n = 8 + rnd(24);
@@ -163,11 +163,55 @@ for (let t = 0; t < 4000; t++) {
   if (!a1.halted) continue; // endless loop
   finished++;
   const b1 = run(lines.join('\n'), true);
+  const program = assemble(lines.join('\n'));
+  for (const ins of program) {
+    const back = disassemble(ins.word, ins.pc);
+    const again = back && assemble(back.asm)[0];
+    if (!back || !again || again.word !== ins.word || back.imm !== ins.imm || back.op !== ins.op) badRound++;
+    const f = wordFields(ins.word);
+    if (f.reduce((n0, x) => n0 + x.hi - x.lo + 1, 0) !== 32 || f[0].hi !== 31 || f.some((x, i) => i && x.hi !== f[i - 1].lo - 1)) badRound++;
+  }
+  // What the drawing shows before each clock edge must be what the edge then stores
+  const w1 = freshState();
+  let jumps = 0;
+  while (!w1.halted) {
+    const seen = inspect(w1, program);
+    if (!seen) { stepSingle(w1, program); break; }
+    const rs1 = w1.regs[seen.instr.rs1];
+    if (/^jalr?$/.test(seen.instr.op)) jumps++;
+    stepSingle(w1, program);
+    if (seen.next !== w1.pc || seen.rs1 !== rs1 || (seen.write !== null && w1.regs[seen.instr.rd] !== seen.write)) badWires++;
+  }
+  // Textbook count: one cycle each, four to drain, one per stall, two per wrong guess or jump
+  const p1 = freshPipeline();
+  for (let i = 0; i < 9000 && !(p1.state.halted && !p1.stages.EX && !p1.stages.MEM && !p1.stages.WB); i++) {
+    const ex = p1.stages.EX;
+    const inputs = forwardsNow(p1).reduce((n0, f) => n0 + Number(ex!.instr.rs1 === f.reg) + Number(ex!.instr.rs2 === f.reg), 0);
+    const had = p1.forwards;
+    stepPipeline(p1, program);
+    if (!p1.state.trap && p1.forwards - had !== inputs) badForwards++;
+  }
+  if (!p1.state.trap && p1.state.cycles !== p1.state.retired + 4 + p1.stalls + 2 * (p1.mispredicts + jumps)) badCycles++;
   if (a1.regs.join() !== b1.regs.join() || a1.mem.join() !== b1.mem.join() || a1.trap !== b1.trap || !b1.halted) {
     if (!mismatches++) console.log(lines.join('\n'), a1.regs.join(), b1.regs.join(), a1.trap, b1.trap, b1.halted);
   }
 }
 check(`single-cycle and pipeline agree on ${finished} random programs`, mismatches === 0 && finished > 1500, `${mismatches} differ`);
+
+check('words turn back into the same instructions', badRound === 0, `${badRound}`);
+check('values drawn before the edge are the values stored', badWires === 0, `${badWires}`);
+check('forwarding shown matches forwarding done', badForwards === 0, `${badForwards}`);
+check('pipeline cycles follow the textbook count', badCycles === 0, `${badCycles}`);
+check('one instruction takes five cycles', (() => { const s1 = run('ecall', true); return s1.cycles === 5 && s1.retired === 1; })());
+check('flipping bit 30 turns add into sub', disassemble(assemble('add x4, x1, x2')[0].word ^ (1 << 30), 0)?.asm === 'sub x4, x1, x2');
+check('unknown words are refused', [0, 0xffffffff, 0x00100073, 0x02208033].every((w) => disassemble(w, 0) === null));
+const fibN = (n: number) => run(RISCV_PROGRAMS[1].source.replace('x0, 8', `x0, ${n}`), false).regs[2];
+check('Fibonacci overflows a signed register at 46 rounds, not 45', fibN(45) === 1836311903 && fibN(46) < 0);
+const loads = RISCV_PROGRAMS[2].source;
+const moved = freshPipeline();
+const movedProgram = assemble(loads.replace('add x3, x2, x2', 'addi x9, x0, 1\nadd x3, x2, x2'));
+for (let i = 0; i < 40; i++) stepPipeline(moved, movedProgram);
+check('an unrelated instruction after the load removes the stall', moved.stalls === 0 && moved.state.regs[3] === 84);
 
 console.log(`riscv tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

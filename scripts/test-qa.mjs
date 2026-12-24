@@ -703,7 +703,7 @@ check('riscv-exec', 'listing asm+hex + regs x0-x31', await evaluate(
   `document.querySelectorAll('#rv-listing li').length >= 9 && document.querySelectorAll('#rv-regs span').length === 32`));
 for (let i = 0; i < 6; i++) { await evaluate(`document.querySelector('#rv-step').click()`); await sleep(220); }
 check('riscv-exec', 'single-step advances pc/regs + IR decode', await evaluate(
-  `document.querySelector('#rv-ir').textContent.includes('opcode=') && /cycles [1-9]/.test(document.querySelector('#rv-counters').textContent)`));
+  `document.querySelectorAll('#rv-bits [data-bit]').length === 32 && /opcode/.test(document.querySelector('#rv-ir').textContent) && /cycles [1-9]/.test(document.querySelector('#rv-counters').textContent)`));
 await shot('riscv-step');
 await evaluate(`document.querySelector('#rv-back').click()`);
 await sleep(300);

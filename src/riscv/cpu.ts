@@ -66,6 +66,8 @@ export interface Instr {
   imm: number;
   word: number;
   label?: string;
+  /** Source line this came from, counted from 1. */
+  line?: number;
 }
 
 function encode(op: string, rd: number, rs1: number, rs2: number, imm: number): number {
@@ -212,7 +214,7 @@ export function assemble(source: string): Instr[] {
     else if (op === 'lui' || op === 'auipc') { need(2); rd = parseReg(args[0]); imm = inRange(parseNum(args[1]), 0, 0xfffff); }
     else if (op === 'nop' || op === 'ecall') need(0);
     else throw new Error(`"${op}" is not an RV32I instruction this core knows`);
-    return { pc, asm: entry.text, op, rd, rs1, rs2, imm, word: encode(op, rd, rs1, rs2, imm), label: entry.label };
+    return { pc, asm: entry.text, op, rd, rs1, rs2, imm, word: encode(op, rd, rs1, rs2, imm), label: entry.label, line: entry.line };
   }));
 }
 
@@ -375,6 +377,8 @@ export interface PipeSlot {
   memValue: number;
   forwarded: boolean;
   bubble?: boolean;
+  /** Order of fetching, so one instruction can be followed through the stages. */
+  seq: number;
 }
 export interface Pipeline {
   state: CpuState;
@@ -384,6 +388,7 @@ export interface Pipeline {
   flushes: number;
   forwards: number;
   mispredicts: number;
+  fetched: number;
   lastEvent: string;
 }
 
@@ -392,7 +397,7 @@ export function freshPipeline(): Pipeline {
     state: freshState(),
     stages: { IF: null, ID: null, EX: null, MEM: null, WB: null },
     predictor: new Array(16).fill(1),
-    stalls: 0, flushes: 0, forwards: 0, mispredicts: 0, lastEvent: 'pipeline filling',
+    stalls: 0, flushes: 0, forwards: 0, mispredicts: 0, fetched: 0, lastEvent: '',
   };
 }
 
@@ -422,7 +427,6 @@ export function stepPipeline(pipe: Pipeline, program: Instr[]): void {
     if (s.trap) { // younger instructions must not take effect
       pipe.stages = { IF: null, ID: null, EX: null, MEM: null, WB: null };
       pipe.lastEvent = s.trap;
-      s.cycles++;
       return;
     }
   }
@@ -461,15 +465,15 @@ export function stepPipeline(pipe: Pipeline, program: Instr[]): void {
         pipe.mispredicts++;
         branchFlush = true;
         branchTarget = taken ? target : instr.pc + 4;
-        pipe.lastEvent = `branch mispredict (${taken ? 'taken' : 'not taken'}) — flushing IF/ID, penalty 2 cycles`;
+        pipe.lastEvent = `${instr.op} was ${taken ? 'taken' : 'not taken'}, the opposite of the guess. The two instructions behind it are thrown away.`;
       } else {
-        pipe.lastEvent = `branch predicted ${taken ? 'taken' : 'not taken'} correctly`;
+        pipe.lastEvent = `${instr.op} was ${taken ? 'taken' : 'not taken'}, as guessed. Nothing lost.`;
       }
     }
     if (instr.op === 'jal' || instr.op === 'jalr') {
       branchFlush = true;
       branchTarget = target;
-      pipe.lastEvent = `${instr.op} redirect — flushing IF/ID`;
+      pipe.lastEvent = `${instr.op} jumps, so the two instructions behind it are thrown away.`;
     }
   }
   // Load-use hazard: EX is a load, ID needs its result -> bubble.
@@ -486,8 +490,8 @@ export function stepPipeline(pipe: Pipeline, program: Instr[]): void {
     s.pc = branchTarget;
   } else if (loadUse) {
     pipe.stalls++;
-    pipe.lastEvent = 'load-use hazard — inserting bubble (data not ready until MEM)';
-    pipe.stages.EX = { instr: ID!.instr, result: 0, memValue: 0, forwarded: false, bubble: true };
+    pipe.lastEvent = `${ID!.instr.op} needs x${EX!.instr.rd}, which is still being loaded. It waits one cycle.`;
+    pipe.stages.EX = { instr: ID!.instr, result: 0, memValue: 0, forwarded: false, bubble: true, seq: -1 };
     // ID and IF hold
   } else {
     pipe.stages.EX = ID;
@@ -502,7 +506,7 @@ export function stepPipeline(pipe: Pipeline, program: Instr[]): void {
     const instr = program[s.pc / 4];
     if (!instr && inFlight.every((slot) => !slot)) s.halted = true; // ran off the end
     if (instr) {
-      pipe.stages.IF = { instr, result: 0, memValue: 0, forwarded: false };
+      pipe.stages.IF = { instr, result: 0, memValue: 0, forwarded: false, seq: pipe.fetched++ };
       // Predict branches at fetch: steer PC speculatively.
       if (isBranch(instr.op) && pipe.predictor[(instr.pc >> 2) & 15] >= 2) {
         s.pc = instr.pc + instr.imm;
@@ -512,7 +516,118 @@ export function stepPipeline(pipe: Pipeline, program: Instr[]): void {
     }
   }
   s.regs[0] = 0;
-  s.cycles++;
+  // A clock cycle counts when it has an instruction in it; the step that
+  // empties the pipeline only closes the last one.
+  if (Object.values(pipe.stages).some(Boolean)) s.cycles++;
+}
+
+/* ---------------- Looking inside ---------------- */
+
+/** Turn a machine word back into an instruction, or null if this core has no such instruction. */
+export function disassemble(word: number, pc: number): Instr | null {
+  const w = word >>> 0;
+  const opcode = w & 0x7f, rd = (w >>> 7) & 31, f3 = (w >>> 12) & 7;
+  const rs1 = (w >>> 15) & 31, rs2 = (w >>> 20) & 31, f7 = w >>> 25;
+  const find = (table: Record<string, number>) => Object.keys(table).find((k) => table[k] === f3);
+  const findF7 = (table: Record<string, [number, number]>) => Object.keys(table).find((k) => table[k][0] === f7 && table[k][1] === f3);
+  const immI = s32(w) >> 20;
+  const make = (op: string | undefined, r: Partial<Instr>, text: (op: string) => string): Instr | null =>
+    (op ? { pc, op, rd: 0, rs1: 0, rs2: 0, imm: 0, ...r, asm: text(op), word: w } : null);
+  switch (opcode) {
+    case 0x33: return make(findF7(R_OPS), { rd, rs1, rs2 }, (o) => `${o} x${rd}, x${rs1}, x${rs2}`);
+    case 0x13:
+      if (f3 === 1 || f3 === 5) return make(findF7(SHIFT_I), { rd, rs1, imm: rs2 }, (o) => `${o} x${rd}, x${rs1}, ${rs2}`);
+      return make(find(I_OPS), { rd, rs1, imm: immI }, (o) => `${o} x${rd}, x${rs1}, ${immI}`);
+    case 0x03: return make(find(LOADS), { rd, rs1, imm: immI }, (o) => `${o} x${rd}, ${immI}(x${rs1})`);
+    case 0x23: {
+      const imm = ((s32(w) >> 25) << 5) | rd;
+      return make(find(STORES), { rs1, rs2, imm }, (o) => `${o} x${rs2}, ${imm}(x${rs1})`);
+    }
+    case 0x63: {
+      const imm = ((s32(w) >> 31) << 12) | (((w >>> 7) & 1) << 11) | (((w >>> 25) & 0x3f) << 5) | (((w >>> 8) & 0xf) << 1);
+      return imm % 4 ? null : make(find(BRANCHES), { rs1, rs2, imm }, (o) => `${o} x${rs1}, x${rs2}, ${imm}`);
+    }
+    case 0x6f: {
+      const imm = ((s32(w) >> 31) << 20) | (((w >>> 12) & 0xff) << 12) | (((w >>> 20) & 1) << 11) | (((w >>> 21) & 0x3ff) << 1);
+      return imm % 4 ? null : make('jal', { rd, imm }, (o) => `${o} x${rd}, ${imm}`);
+    }
+    case 0x67: return f3 ? null : make('jalr', { rd, rs1, imm: immI }, (o) => `${o} x${rd}, ${immI}(x${rs1})`);
+    case 0x37: case 0x17:
+      return make(opcode === 0x37 ? 'lui' : 'auipc', { rd, imm: w >>> 12 }, (o) => `${o} x${rd}, 0x${(w >>> 12).toString(16)}`);
+    case 0x73: return w === 0x73 ? make('ecall', {}, (o) => o) : null;
+    default: return null;
+  }
+}
+
+export interface Field { name: string; hi: number; lo: number; text: string }
+
+/** The fields of a machine word, highest bits first, for the format its opcode uses. */
+export function wordFields(word: number): Field[] {
+  const w = word >>> 0;
+  const get = (hi: number, lo: number) => Math.floor(w / 2 ** lo) % 2 ** (hi - lo + 1);
+  const bits = (name: string, hi: number, lo: number): Field => ({ name, hi, lo, text: get(hi, lo).toString(2).padStart(hi - lo + 1, '0') });
+  const reg = (name: string, lo: number): Field => ({ name, hi: lo + 4, lo, text: `x${get(lo + 4, lo)}` });
+  const num = (name: string, hi: number, lo: number, v: number | string): Field => ({ name, hi, lo, text: String(v) });
+  const op = bits('opcode', 6, 0), f3 = bits('funct3', 14, 12), f7 = bits('funct7', 31, 25);
+  const imm = disassemble(w, 0)?.imm ?? '';
+  switch (get(6, 0)) {
+    case 0x33: return [f7, reg('rs2', 20), reg('rs1', 15), f3, reg('rd', 7), op];
+    case 0x23: return [bits('imm[11:5]', 31, 25), reg('rs2', 20), reg('rs1', 15), f3, bits('imm[4:0]', 11, 7), op];
+    case 0x63: return [bits('imm[12|10:5]', 31, 25), reg('rs2', 20), reg('rs1', 15), f3, bits('imm[4:1|11]', 11, 7), op];
+    case 0x37: case 0x17: return [num('imm[31:12]', 31, 12, `0x${get(31, 12).toString(16)}`), reg('rd', 7), op];
+    case 0x6f: return [num('imm[20|10:1|11|19:12]', 31, 12, imm), reg('rd', 7), op];
+    case 0x13:
+      if (get(14, 12) === 1 || get(14, 12) === 5) return [f7, num('shift by', 24, 20, get(24, 20)), reg('rs1', 15), f3, reg('rd', 7), op];
+  }
+  return [num('imm[11:0]', 31, 20, imm), reg('rs1', 15), f3, reg('rd', 7), op];
+}
+
+/** Everything on the wires of the single-cycle core while `instr` executes, before the clock edge. */
+export interface Wires {
+  instr: Instr;
+  pc: number;
+  rs1: number; rs2: number;
+  /** Output of the immediate generator, already shifted for lui and auipc. */
+  imm: number;
+  control: Record<string, number>;
+  alu: number;
+  taken: boolean | null;
+  target: number;
+  next: number;
+  loaded: number | null;
+  write: number | null;
+  trap: string;
+}
+export function inspect(state: CpuState, program: Instr[]): Wires | null {
+  const instr = program[state.pc / 4];
+  if (!instr) return null;
+  const after = structuredClone(state);
+  after.halted = false;
+  stepSingle(after, program);
+  const upper = instr.op === 'lui' || instr.op === 'auipc';
+  const writes = writesReg(instr) && !after.trap;
+  return {
+    instr, pc: state.pc, rs1: state.regs[instr.rs1], rs2: state.regs[instr.rs2],
+    imm: upper ? instr.imm << 12 : instr.imm, control: after.control, alu: after.alu.result,
+    taken: after.branchTaken, target: s32(state.pc + instr.imm), next: after.pc, trap: after.trap,
+    loaded: isLoad(instr.op) && !after.trap ? (instr.rd ? after.regs[instr.rd] : 0) : null,
+    write: writes ? after.regs[instr.rd] : null,
+  };
+}
+
+export interface Forward { reg: number; from: 'MEM' | 'WB'; value: number }
+/** Results the EX stage takes from later stages in this cycle, because the register file is not up to date yet. */
+export function forwardsNow(pipe: Pipeline): Forward[] {
+  const { EX, MEM, WB } = pipe.stages;
+  if (!EX || EX.bubble) return [];
+  const out: Forward[] = [];
+  const twoSources = EX.instr.op in R_OPS || isStore(EX.instr.op) || isBranch(EX.instr.op);
+  for (const reg of new Set(twoSources ? [EX.instr.rs1, EX.instr.rs2] : [EX.instr.rs1])) {
+    if (!usesReg(EX.instr, reg)) continue;
+    if (MEM && !MEM.bubble && writesReg(MEM.instr) && MEM.instr.rd === reg && !isLoad(MEM.instr.op)) out.push({ reg, from: 'MEM', value: MEM.result });
+    else if (WB && !WB.bubble && writesReg(WB.instr) && WB.instr.rd === reg) out.push({ reg, from: 'WB', value: isLoad(WB.instr.op) ? WB.memValue : WB.result });
+  }
+  return out;
 }
 
 export function cpi(state: CpuState): number {
@@ -532,26 +647,26 @@ export const RISCV_PROGRAMS: RiscvProgram[] = [
   {
     id: 'riscv-add-loop', title: 'Add loop (sum 1..5)',
     source: `addi x1, x0, 0\naddi x2, x0, 1\naddi x3, x0, 6\nloop: add x1, x1, x2\naddi x2, x2, 1\nblt x2, x3, loop\necall`,
-    teach: 'A loop is just a branch backwards. Watch x1 accumulate, the blt decide, and PC jump. In pipeline view the loop-carried add forwards its result — no stall needed.',
+    teach: 'A loop is a branch that goes backwards. Watch x1 add up, the blt decide, and the program counter jump back to the add. It ends with 1+2+3+4+5 = 15 in x1.',
   },
   {
     id: 'riscv-fibonacci', title: 'Fibonacci',
     source: `addi x1, x0, 0\naddi x2, x0, 1\naddi x3, x0, 8\nloop: add x4, x1, x2\nmv x1, x2\nmv x2, x4\naddi x3, x3, -1\nbne x3, x0, loop\necall`,
-    teach: 'Fibonacci in registers: x4 = x1+x2, then shift. After 8 iterations x2 holds fib(9)=34. Dense register dependencies make forwarding visible in pipeline view.',
+    teach: 'Each round adds the last two numbers, then moves them along. After 8 rounds x2 holds 34, the ninth Fibonacci number. Almost every line needs the result of the one before it, so the pipeline view has plenty to hand back.',
   },
   {
     id: 'riscv-load-store', title: 'Load / store + hazard',
     source: `addi x1, x0, 42\nsw x1, 0(x0)\nlw x2, 0(x0)\nadd x3, x2, x2\nsw x3, 4(x0)\nlw x4, 4(x0)\necall`,
-    teach: 'Store 42 to memory, load it back, double it. The add right after lw is the classic load-use hazard: pipeline view inserts a bubble because load data arrives a cycle late.',
+    teach: 'Store 42 in memory, load it back and double it. In the pipeline, the add right after the load has to wait one cycle, because memory answers one stage later than the ALU does.',
   },
   {
     id: 'riscv-branch', title: 'Branch taken / not taken',
     source: `addi x1, x0, 10\naddi x2, x0, 10\nbeq x1, x2, equal\naddi x3, x0, 1\njal x0, done\nequal: addi x3, x0, 2\ndone: bne x1, x2, equal\naddi x4, x3, 100\necall`,
-    teach: 'beq taken skips the x3=1 path; bne not-taken falls through. In pipeline view, watch the predictor learn and flush on mispredict.',
+    teach: 'The beq is taken, so x3 = 1 never happens. The bne is not taken, so the program ends. In the pipeline, a wrong guess throws away the two instructions fetched behind the branch.',
   },
   {
     id: 'riscv-uart-out', title: 'UART out (MMIO)',
     source: `addi x1, x0, 72\nlui x5, 1\nsw x1, 0(x5)\naddi x1, x0, 105\nsw x1, 0(x5)\naddi x1, x0, 33\nsw x1, 0(x5)\necall`,
-    teach: 'Memory-mapped IO: storing to address 0x1000 emits a character to OUT — exactly how a real UART TX register works. Output: Hi!',
+    teach: 'Storing to address 0x1000 sends a character, which is how a processor talks to a real serial port: the port looks like one more place in memory. This prints Hi!',
   },
 ];

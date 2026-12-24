@@ -1,390 +1,97 @@
-
 ---
-// RISC-V execution visualization (build19): single-cycle + 5-stage
-// pipeline views of an RV32I-subset teaching core. Original design
-// in site OLED/liquid-glass style. Linux lane below stays a WASM
-// emulator and is NOT cycle-stepped — labelled as such.
+// The processor bench. Logic in src/riscv/viewer.ts, drawing in src/riscv/datapath.ts.
 import { RISCV_PROGRAMS, SUPPORTED, PSEUDO } from '../riscv/cpu';
+const TITLES: Record<string, string> = {
+  'riscv-add-loop': 'Add loop', 'riscv-fibonacci': 'Fibonacci', 'riscv-load-store': 'Load and store',
+  'riscv-branch': 'Branches', 'riscv-uart-out': 'Print a word',
+};
+const ABI = ['zero', 'ra', 'sp', 'gp', 'tp', 't0', 't1', 't2', 's0', 's1', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7',
+  's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 't3', 't4', 't5', 't6'];
 ---
-<div class="rv" id="rv-exec">
-  <div class="rv-bar" role="group" aria-label="Program">
-    {RISCV_PROGRAMS.map((p, i) => (
-      <button type="button" class="rv-prog" data-prog={p.id} data-info="Loads this example program into the RISC-V core. Step through it and watch registers and the datapath react instruction by instruction." aria-pressed={i === 1 ? 'true' : 'false'}>{p.title}</button>
-    ))}
-  </div>
-  <div class="rv-bar" role="group" aria-label="View and controls">
-    <button type="button" class="rv-view" data-view="single" data-info="Single-cycle view: each instruction completes in one clock cycle. Easiest to follow — one instruction, one step." aria-pressed="true">Single-cycle</button>
-    <button type="button" class="rv-view" data-view="pipe" data-info="5-stage pipeline view: fetch, decode, execute, memory, write-back overlap like an assembly line. Faster, but hazards appear — watch for stalls." aria-pressed="false">5-stage pipeline</button>
-    <span class="rv-sep"></span>
-    <button type="button" id="rv-step" data-info="Executes one instruction. Watch the highlighted line, the registers and the datapath update together — this is the core thinking, one step at a time.">Step ⏭</button>
-    <button type="button" id="rv-back" data-info="Steps backwards one instruction, undoing it. Real hardware cannot do this; here it is a teaching superpower.">◀ Reverse</button>
-    <button type="button" id="rv-run" data-info="Runs the program continuously at the chosen speed until it finishes or hits a breakpoint." aria-pressed="false">▶ Run</button>
-    <button type="button" id="rv-reset" data-info="Resets the CPU: program counter back to the start, registers cleared.">↺ Reset</button>
-    <label class="rv-speed">speed <input id="rv-speed" data-info="How fast Run executes, in instructions per second. Slow it right down to watch each instruction travel the datapath." type="range" min="1" max="10" value="4" aria-label="Execution speed" /></label>
-    <label class="rv-speed">watch
-      <select id="rv-watch" data-info="Chooses what to watch: registers, memory or pipeline state. The panel below follows your choice as the program runs." aria-label="Watchpoint register">
-        <option value="-1">none</option>
-        {Array.from({ length: 32 }, (_, i) => <option value={i}>x{i}</option>)}
-      </select>
-    </label>
-  </div>
-  <p class="rv-status mono" id="rv-status" aria-live="polite"></p>
-  <details class="rv-edit" id="rv-edit" open>
-    <summary>Write your own program: edit the assembly, assemble it, then step or run</summary>
-    <label class="rv-edit-label" for="rv-asm">Assembly source (labels and # comments work; every instruction is listed below)</label>
-    <textarea id="rv-asm" class="mono" rows="9" spellcheck="false" aria-label="RISC-V assembly source"></textarea>
-    <div class="rv-bar">
-      <button type="button" id="rv-assemble" data-info="Assembles the RISC-V assembly you edited and loads it into the core, ready to step. Errors are reported line by line.">Assemble &amp; load</button>
-      <span class="rv-hint" id="rv-asm-status" aria-live="polite">Pick a preset above to start from its source, edit, then assemble.</span>
+<div class="rvx" id="rv-exec" data-view="single">
+  <div class="rvx-bar">
+    <div class="rvx-seg" role="group" aria-label="How the core is built">
+      <button type="button" class="rv-view" data-view="single" aria-pressed="true" data-info="One instruction per clock cycle. The whole journey happens before the next clock edge, so you can read every value on every wire.">One at a time</button>
+      <button type="button" class="rv-view" data-view="pipe" aria-pressed="false" data-info="A five-stage pipeline: five instructions are in the core at once, each at a different stage. Faster, but they can get in each other's way.">Pipeline</button>
     </div>
-  </details>
-  <div class="rv-grid">
-    <div class="rv-col">
-      <canvas id="rv-canvas" width="720" height="430" aria-label="CPU datapath diagram"></canvas>
-      <div class="rv-phases mono" id="rv-phases" aria-label="Instruction phases">
-        <span data-phase="fetch">FETCH</span><span data-phase="decode">DECODE</span><span data-phase="execute">EXECUTE</span><span data-phase="memory">MEMORY</span><span data-phase="writeback">WRITEBACK</span>
+    <div class="rvx-go" role="group" aria-label="Clock">
+      <button type="button" id="rv-back" data-info="Undoes the last clock cycle. Real hardware cannot do this, which makes it the best button on the page.">Back</button>
+      <button type="button" id="rv-step" class="main" data-info="Gives the core one clock edge. Everything on the wires is stored and the next cycle begins.">Step</button>
+      <button type="button" id="rv-run" aria-pressed="false" data-info="Keeps the clock going at the chosen speed until the program ends or reaches a breakpoint.">Run</button>
+      <button type="button" id="rv-reset" data-info="Clears the registers and memory and puts the program counter back to zero. Your program stays.">Reset</button>
+    </div>
+    <label>Speed <input id="rv-speed" type="range" min="1" max="30" value="4" data-info="Clock cycles per second while running. One per second is slow enough to read every value." /><output id="rv-rate"></output></label>
+    <label>Stop on a write to <select id="rv-watch" data-info="A watchpoint: Run stops as soon as an instruction writes to this register."></select></label>
+    <div class="rvx-seg rvx-base" role="group" aria-label="Number format">
+      <button type="button" data-base="dec" aria-pressed="true" data-info="Shows register, memory and wire values as signed decimal numbers.">123</button>
+      <button type="button" data-base="hex" aria-pressed="false" data-info="Shows register, memory and wire values in hexadecimal, as they sit in the 32 bits.">0x7b</button>
+    </div>
+  </div>
+
+  <div class="rvx-main">
+    <div class="rvx-code">
+      <div class="rvx-progs" role="group" aria-label="Example program">
+        {RISCV_PROGRAMS.map((p) => <button type="button" data-prog={p.id} aria-pressed="false" data-info="Opens this program in the editor and loads it into the core. Change anything you like in it.">{TITLES[p.id]}</button>)}
       </div>
-      <div class="rv-stages mono" id="rv-stages" hidden aria-label="Pipeline stages"></div>
-      <canvas id="rv-wave" width="720" height="120" aria-label="Clock PC and register waveform"></canvas>
-      <p class="rv-note" id="rv-teach"></p>
+      <textarea id="rv-asm" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Assembly program" aria-describedby="rv-asm-status"></textarea>
+      <p id="rv-asm-status" class="rvx-note" aria-live="polite"></p>
+      <h3>In program memory</h3>
+      <ol id="rv-listing"></ol>
     </div>
-    <div class="rv-col">
-      <h3>Program <span class="rv-hint">(click line = breakpoint ●)</span></h3>
-      <ol class="rv-listing mono" id="rv-listing"></ol>
-      <h3>IR decode</h3>
-      <p class="mono rv-ir" id="rv-ir">—</p>
-      <h3>Control signals</h3>
-      <p class="mono rv-ctrl" id="rv-ctrl">—</p>
-      <h3>OUT (UART MMIO 0x1000)</h3>
-      <p class="mono rv-out" id="rv-out" aria-live="polite">—</p>
-      <h3>Counters</h3>
-      <p class="mono" id="rv-counters">—</p>
-      <div id="rv-predictor-wrap" hidden>
-        <h3>Branch predictor (2-bit, simplified)</h3>
-        <p class="mono rv-pred" id="rv-predictor">—</p>
+
+    <div class="rvx-see">
+      <p id="rv-status" aria-live="polite"></p>
+      <div class="rvx-scroll rvx-single"><svg id="rv-canvas" viewBox="0 0 936 460" role="img" aria-label="Datapath with the values on its wires"></svg></div>
+      <div class="rvx-scroll rvx-pipe">
+        <div class="rvx-pipebox">
+          <div id="rv-stages"></div>
+          <div class="rvx-fw none"><svg id="rv-forward" viewBox="0 0 1000 56" aria-label="Results handed back to the execute stage"></svg><p>Nothing handed back in this cycle.</p></div>
+        </div>
+      </div>
+      <div id="rv-history" class="rvx-scroll" tabindex="0" aria-label="Clock cycles so far"></div>
+      <dl id="rv-counters"></dl>
+    </div>
+  </div>
+
+  <div class="rvx-word">
+    <h3>The instruction is a number: <code id="rv-word"></code> means <code id="rv-word-asm"></code></h3>
+    <div id="rv-bits"></div>
+    <dl id="rv-ir"></dl>
+    <p id="rv-word-note" aria-live="polite">Click a bit to flip it. The program changes too, because this word is the program.</p>
+  </div>
+
+  <div class="rvx-state">
+    <div>
+      <h3>Registers</h3>
+      <div id="rv-regs" class="rvx-cells">{ABI.map((n, i) => <span><label for={`rvr${i}`}>x{i}<i>{n}</i></label><input id={`rvr${i}`} type="text" value="0" readonly={i === 0} autocomplete="off" spellcheck="false" data-info={i === 0 ? 'x0 is always zero. Writes to it are ignored, which makes it a handy constant.' : 'Click to change what this register holds, in decimal or hexadecimal.'} /></span>)}</div>
+    </div>
+    <div>
+      <h3>Data memory, 64 words</h3>
+      <div id="rv-mem" class="rvx-cells">{Array.from({ length: 64 }, (_, i) => <div><label for={`rvm${i}`}>{`0x${(i * 4).toString(16).padStart(2, '0')}`}</label><input id={`rvm${i}`} type="text" value="0" autocomplete="off" spellcheck="false" data-info="Click to change this word of memory, in decimal or hexadecimal." /></div>)}</div>
+    </div>
+    <div class="rvx-io">
+      <h3>Serial output</h3>
+      <p id="rv-out" aria-live="polite"></p>
+      <p class="rvx-note">Store a byte to address 0x1000 and it appears here.</p>
+      <div class="rvx-pipe">
+        <h3>Branch guesses</h3>
+        <ul id="rv-predictor"></ul>
       </div>
     </div>
   </div>
-  <h3>Register file x0–x31 <span class="rv-hint">(glow = recently written)</span></h3>
-  <div class="rv-regs mono" id="rv-regs"></div>
-  <h3>Data memory (words)</h3>
-  <div class="rv-mem mono" id="rv-mem"></div>
-  <p class="rv-note">
-    Instructions: {SUPPORTED.join(', ')}. Shorthand: {PSEUDO.join(', ')}.
-    Encodings are real RV32I. The pipeline's hazards and branch predictor follow the
-    simplified textbook model. The Linux machine below is a separate emulator and
-    is not stepped cycle by cycle.
-  </p>
 </div>
 
-<style>
-  .rv-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
-  .rv-bar button{padding:8px 14px;border-radius:999px;border:1px solid rgba(148,197,216,.35);background:rgba(16,24,32,.6);color:var(--text);cursor:pointer}
-  .rv-bar button[aria-pressed="true"]{background:linear-gradient(135deg,#2dd4bf,#0ea5b7);color:#04202a;font-weight:700}
-  .rv-sep{width:14px}
-  .rv-speed{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
-  .rv-status{color:#5eead4;min-height:20px}
-  .rv-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}
-  @media (max-width:900px){.rv-grid{grid-template-columns:1fr}}
-  #rv-canvas,#rv-wave{width:100%;height:auto;border-radius:18px;border:1px solid rgba(148,197,216,.22);background:#05090d}
-  .rv-phases,.rv-stages{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-  :global(.rv-phases span),:global(.rv-stages span){padding:6px 10px;border-radius:10px;border:1px solid rgba(148,197,216,.3);font-size:12px;color:var(--muted)}
-  :global(.rv-phases span.on){background:rgba(45,212,191,.25);color:#5eead4;border-color:#2dd4bf}
-  :global(.rv-stages span){flex:1;text-align:center;min-width:110px}
-  :global(.rv-stages b){display:block;color:#5eead4;font-size:11px;letter-spacing:.08em}
-  :global(.rv-stages .bubble){border-color:#f59e0b;color:#fbbf24}
-  :global(.rv-stages .fwd){border-color:#a78bfa}
-  .rv-listing{list-style:none;padding:0;margin:0;font-size:13px}
-  :global(.rv-listing li){padding:5px 9px;border-radius:8px;cursor:pointer;display:flex;gap:10px;justify-content:space-between}
-  :global(.rv-listing li.cur){background:rgba(45,212,191,.18);color:#ccfbf1}
-  :global(.rv-listing li .bp){color:#f87171;visibility:hidden}
-  :global(.rv-listing li.hasbp .bp){visibility:visible}
-  :global(.rv-listing .hex){color:var(--muted)}
-  .rv-ir,.rv-ctrl,.rv-out,.rv-pred{font-size:13px;color:#a5f3fc;word-break:break-all}
-  .rv-out{font-size:20px;color:#fbbf24;min-height:26px}
-  .rv-regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;font-size:12.5px}
-  :global(.rv-regs span){padding:6px 8px;border-radius:10px;background:rgba(16,24,32,.65);border:1px solid rgba(148,197,216,.18);transition:box-shadow .6s,border-color .6s}
-  :global(.rv-regs span.hot){border-color:#2dd4bf;box-shadow:0 0 14px rgba(45,212,191,.55)}
-  .rv-mem{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;font-size:12.5px}
-  :global(.rv-mem span){padding:6px 8px;border-radius:10px;background:rgba(16,24,32,.65);border:1px solid rgba(148,197,216,.18)}
-  :global(.rv-mem span.hot){border-color:#f59e0b;box-shadow:0 0 12px rgba(245,158,11,.5)}
-  .rv-stages[hidden]{display:none}
-  .rv-note{color:var(--muted);font-size:14px;line-height:1.55}
-  .rv-hint{color:var(--muted);font-size:12px;font-weight:400}
-  .mono{font-family:var(--mono)}
-  .rv-edit{margin:10px 0;border:1px solid rgba(148,197,216,.3);border-radius:14px;padding:10px 14px}
-  .rv-edit summary{cursor:pointer;color:#5eead4;font-weight:600}
-  .rv-edit-label{display:block;margin:10px 0 6px;color:var(--muted);font-size:13px}
-  #rv-asm{width:100%;box-sizing:border-box;background:rgba(5,9,13,.85);color:#e2e8f0;border:1px solid rgba(148,197,216,.35);border-radius:10px;padding:10px;font-size:14px;line-height:1.5}
-</style>
+<div class="cp-after">
+  <p id="rv-teach"></p>
+  <details>
+    <summary>Every instruction this core knows</summary>
+    <p><code>{SUPPORTED.join(' ')}</code></p>
+    <p>Shorthand that turns into those: <code>{PSEUDO.join(' ')}</code></p>
+    <p>Encodings are real RV32I, the 32-bit base RISC-V instruction set. fence, ebreak and the system registers are left out. The pipeline is the textbook one: full forwarding, one cycle lost after a load, two after a wrong guess or a jump, and a two-bit predictor. Linux below runs on a separate emulator.</p>
+  </details>
+</div>
 
 <script>
-  import {
-    assemble, decode, freshState, stepSingle, freshPipeline, stepPipeline,
-    cpi, RISCV_PROGRAMS, MMIO_OUT,
-  } from '../riscv/cpu';
-
-  const $ = (s: string) => document.querySelector(s) as HTMLElement;
-  let progId = new URLSearchParams(location.search).get('example') || 'riscv-fibonacci';
-  if (!RISCV_PROGRAMS.some((p) => p.id === progId)) progId = 'riscv-fibonacci';
-  let view: 'single' | 'pipe' = 'single';
-  let program = assemble(RISCV_PROGRAMS.find((p) => p.id === progId)!.source);
-  let state = freshState();
-  let pipe = freshPipeline();
-  let history: string[] = [];
-  let breakpoints = new Set<number>();
-  let running = false;
-  let timer: number | undefined;
-  let phaseIdx = -1;
-  let lastInstr: any = null;
-  let waveHist: { pc: number; reg: number }[] = [];
-  let customSource: string | null = null; // the visitor's own program, kept across Reset
-
-  const haltText = (s: { trap: string }) => (s.trap ? `stopped: ${s.trap}` : 'program finished') + '. Step back or reset to replay.';
-  const curState = () => (view === 'single' ? state : pipe.state);
-  const snapshot = () => JSON.stringify({ state, pipe, lastInstr, waveHist });
-  const restore = (snap: string) => {
-    const o = JSON.parse(snap);
-    state = o.state; pipe = o.pipe; lastInstr = o.lastInstr; waveHist = o.waveHist;
-  };
-
-  function loadProgram(id: string) {
-    progId = id;
-    customSource = null;
-    const prog = RISCV_PROGRAMS.find((p) => p.id === id)!;
-    program = assemble(prog.source);
-    state = freshState(); pipe = freshPipeline();
-    history = []; breakpoints = new Set(); lastInstr = null; waveHist = []; phaseIdx = -1;
-    $('#rv-teach').textContent = prog.teach;
-    (document.querySelector('#rv-asm') as HTMLTextAreaElement).value = prog.source;
-    document.querySelectorAll('.rv-prog').forEach((b) =>
-      b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.prog === id)));
-    render();
-  }
-
-  function doStep() {
-    history.push(snapshot());
-    if (history.length > 400) history.shift();
-    if (view === 'single') {
-      lastInstr = stepSingle(state, program);
-      phaseIdx = 0;
-      const iv = window.setInterval(() => {
-        phaseIdx++;
-        renderPhases();
-        if (phaseIdx >= 4) window.clearInterval(iv);
-      }, 110);
-    } else {
-      stepPipeline(pipe, program);
-      const ex = pipe.stages.MEM;
-      lastInstr = ex && !ex.bubble ? ex.instr : lastInstr;
-    }
-    const s = curState();
-    waveHist.push({ pc: s.pc, reg: s.regs[Number((document.querySelector('#rv-watch') as HTMLSelectElement).value)] || s.regs[1] });
-    if (waveHist.length > 48) waveHist.shift();
-    render();
-    // watchpoint / breakpoint stop
-    const watch = Number((document.querySelector('#rv-watch') as HTMLSelectElement).value);
-    if (running && watch >= 0 && s.lastRd === watch) stopRun(`watchpoint: x${watch} written = ${s.regs[watch]}`);
-    if (running && breakpoints.has(s.pc)) stopRun(`breakpoint at pc 0x${s.pc.toString(16)}`);
-    if (s.halted && (view === 'single' || (!pipe.stages.EX && !pipe.stages.MEM && !pipe.stages.WB))) {
-      stopRun(haltText(s));
-    }
-  }
-
-  function stopRun(msg?: string) {
-    running = false;
-    if (timer) window.clearInterval(timer);
-    const btn = $('#rv-run');
-    btn.textContent = '▶ Run'; btn.setAttribute('aria-pressed', 'false');
-    if (msg) $('#rv-status').textContent = msg;
-  }
-
-  function renderPhases() {
-    document.querySelectorAll('#rv-phases span').forEach((el, i) => {
-      (el as HTMLElement).className = i === phaseIdx ? 'on' : '';
-    });
-  }
-
-  function drawDatapath() {
-    const cv = document.querySelector('#rv-canvas') as HTMLCanvasElement;
-    const ctx = cv.getContext('2d')!;
-    const s = curState();
-    const W = cv.width, H = cv.height;
-    ctx.fillStyle = '#05090d'; ctx.fillRect(0, 0, W, H);
-    const box = (x: number, y: number, w: number, h: number, title: string, body: string, glow = false) => {
-      ctx.fillStyle = glow ? 'rgba(45,212,191,.16)' : 'rgba(16,24,32,.9)';
-      ctx.strokeStyle = glow ? '#2dd4bf' : 'rgba(148,197,216,.4)';
-      ctx.lineWidth = glow ? 2 : 1;
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#5eead4'; ctx.font = 'bold 12px "IBM Plex Mono", monospace';
-      ctx.fillText(title, x + 12, y + 22);
-      ctx.fillStyle = '#e2e8f0'; ctx.font = '15px "IBM Plex Mono", monospace';
-      body.split('\n').forEach((line, i) => ctx.fillText(line, x + 12, y + 46 + i * 20));
-    };
-    const wire = (x1: number, y1: number, x2: number, y2: number, label: string, active: boolean) => {
-      ctx.strokeStyle = active ? '#fbbf24' : 'rgba(148,197,216,.35)';
-      ctx.lineWidth = active ? 2.5 : 1.2;
-      ctx.beginPath(); ctx.moveTo(x1, y1);
-      ctx.lineTo((x1 + x2) / 2, y1); ctx.lineTo((x1 + x2) / 2, y2); ctx.lineTo(x2, y2); ctx.stroke();
-      // travelling value dot
-      if (active) {
-        const t = (Date.now() % 900) / 900;
-        const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
-        ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fill();
-      }
-      ctx.fillStyle = active ? '#fbbf24' : '#64748b'; ctx.font = '11px "IBM Plex Mono", monospace';
-      ctx.fillText(label, (x1 + x2) / 2 - 14, Math.min(y1, y2) - 6);
-    };
-    const instr = lastInstr || program[s.pc / 4];
-    box(24, 30, 150, 84, 'PC', `0x${s.pc.toString(16).padStart(4, '0')}\ncycle ${s.cycles}`, true);
-    box(24, 150, 210, 84, 'INSTRUCTION MEM', instr ? `${instr.asm}\n0x${instr.word.toString(16).padStart(8, '0')}` : '—');
-    box(24, 300, 210, 84, 'CONTROL', Object.entries(s.control).filter(([, v]) => v).map(([k]) => k).join(' ') || '—');
-    box(290, 60, 180, 110, 'REGISTER FILE', `rs1 x${instr?.rs1 ?? 0} = ${instr ? s.regs[instr.rs1] : 0}\nrs2 x${instr?.rs2 ?? 0} = ${instr ? s.regs[instr.rs2] : 0}\nrd  x${instr?.rd ?? 0}`, s.lastRd >= 0);
-    box(520, 60, 176, 110, 'ALU', `${s.alu.op}\n${s.alu.a} , ${s.alu.b}\n= ${s.alu.result}`, !!instr);
-    box(520, 220, 176, 96, 'DATA MEM / IO', s.lastMemAddr >= 0
-      ? `addr 0x${s.lastMemAddr.toString(16)}${s.lastMemAddr === MMIO_OUT ? ' (UART)' : ''}` : 'idle',
-      s.lastMemAddr >= 0);
-    box(290, 250, 180, 96, 'OUT', s.out || '—', !!s.out);
-    wire(174, 72, 290, 100, 'addr', true);
-    wire(234, 190, 290, 130, 'IR', true);
-    wire(470, 100, 520, 100, 'A/B', true);
-    wire(608, 170, 608, 220, 'addr/data', s.lastMemAddr >= 0);
-    wire(520, 268, 470, 290, 'wb', s.lastRd >= 0);
-    ctx.fillStyle = '#94a3b8'; ctx.font = '12px "IBM Plex Mono", monospace';
-    ctx.fillText(view === 'single' ? 'single-cycle datapath — one instruction per cycle' : '5-stage pipeline datapath — forwarding + hazards below', 24, H - 14);
-  }
-
-  function drawWave() {
-    const cv = document.querySelector('#rv-wave') as HTMLCanvasElement;
-    const ctx = cv.getContext('2d')!;
-    ctx.fillStyle = '#05090d'; ctx.fillRect(0, 0, cv.width, cv.height);
-    const rows: [string, (h: any) => number, string][] = [
-      ['clk', (_h, i = 0) => i % 2, '#5eead4'],
-      ['pc', (h) => h.pc, '#fbbf24'],
-      ['reg', (h) => h.reg, '#a78bfa'],
-    ];
-    rows.forEach(([label, fn, color], r) => {
-      const y0 = 14 + r * 36;
-      ctx.fillStyle = '#94a3b8'; ctx.font = '11px "IBM Plex Mono", monospace';
-      ctx.fillText(label, 8, y0 + 14);
-      const vals = waveHist.map((h, i) => (label === 'clk' ? i % 2 : fn(h)));
-      const max = Math.max(1, ...vals);
-      ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.beginPath();
-      vals.forEach((v, i) => {
-        const x = 48 + i * ((cv.width - 60) / 47);
-        const y = y0 + 22 - (v / max) * 20;
-        if (i === 0) ctx.moveTo(x, y); else { ctx.lineTo(x, y); }
-      });
-      ctx.stroke();
-    });
-  }
-
-  function render() {
-    const s = curState();
-    drawDatapath(); drawWave(); renderPhases();
-    // listing
-    $('#rv-listing').innerHTML = program.map((ins) => `
-      <li data-pc="${ins.pc}" class="${ins.pc === s.pc ? 'cur' : ''} ${breakpoints.has(ins.pc) ? 'hasbp' : ''}">
-        <span><span class="bp">●</span> ${ins.label ? ins.label + ': ' : ''}${ins.asm}</span>
-        <span class="hex">0x${ins.pc.toString(16).padStart(2, '0')} · ${ins.word.toString(16).padStart(8, '0')}</span>
-      </li>`).join('');
-    document.querySelectorAll('#rv-listing li').forEach((li) => {
-      li.addEventListener('click', () => {
-        const pc = Number((li as HTMLElement).dataset.pc);
-        breakpoints.has(pc) ? breakpoints.delete(pc) : breakpoints.add(pc);
-        render();
-      });
-    });
-    const instr = lastInstr || program[s.pc / 4];
-    if (instr) {
-      const d = decode(instr);
-      $('#rv-ir').textContent =
-        `${instr.word.toString(2).padStart(32, '0')}  opcode=${d.opcode.toString(2).padStart(7, '0')} rd=x${d.rd} funct3=${d.funct3} rs1=x${d.rs1} rs2=x${d.rs2} funct7=${d.funct7} imm=${d.imm}`;
-    }
-    $('#rv-ctrl').textContent = Object.entries(s.control).map(([k, v]) => `${k}=${v}`).join('  ') || '—';
-    $('#rv-out').textContent = s.out || '—';
-    $('#rv-counters').textContent = view === 'single'
-      ? `cycles ${s.cycles} · retired ${s.retired} · CPI ${cpi(s).toFixed(2)} · pc 0x${s.pc.toString(16)}`
-      : `cycles ${s.cycles} · retired ${s.retired} · CPI ${cpi(s).toFixed(2)} · stalls ${pipe.stalls} · forwards ${pipe.forwards} · flushes ${pipe.flushes} · mispredicts ${pipe.mispredicts}`;
-    // pipeline stages
-    const stagesEl = $('#rv-stages');
-    stagesEl.hidden = view !== 'pipe';
-    ($('#rv-phases') as HTMLElement).style.display = view === 'pipe' ? 'none' : 'flex';
-    ($('#rv-predictor-wrap') as HTMLElement).hidden = view !== 'pipe';
-    if (view === 'pipe') {
-      stagesEl.innerHTML = (['IF', 'ID', 'EX', 'MEM', 'WB'] as const).map((name) => {
-        const slot = pipe.stages[name];
-        const cls = slot?.bubble ? 'bubble' : slot?.forwarded ? 'fwd' : '';
-        const body = !slot ? '—' : slot.bubble ? 'bubble (stall)' : slot.instr.asm + (slot.forwarded ? ' ⇢fwd' : '');
-        return `<span class="${cls}"><b>${name}</b>${body}</span>`;
-      }).join('');
-      $('#rv-predictor').textContent = pipe.predictor.map((v, i) => `${i}:${'▁▂▅█'[v]}`).join(' ');
-      if (pipe.lastEvent) $('#rv-status').textContent = pipe.lastEvent;
-    }
-    // regs + mem with heat
-    $('#rv-regs').innerHTML = s.regs.map((v, i) =>
-      `<span class="${i === s.lastRd ? 'hot' : ''}">x${i} = ${v}</span>`).join('');
-    $('#rv-mem').innerHTML = s.mem.slice(0, 16).map((v, i) =>
-      `<span class="${s.lastMemAddr === i * 4 ? 'hot' : ''}">[0x${(i * 4).toString(16)}] ${v}</span>`).join('');
-    if (!running && view === 'single') {
-      $('#rv-status').textContent = s.halted
-        ? haltText(s)
-        : `pc 0x${s.pc.toString(16)} · next: ${program[s.pc / 4]?.asm ?? '—'}`;
-    }
-  }
-
-  document.querySelectorAll('.rv-prog').forEach((b) =>
-    b.addEventListener('click', () => { stopRun(); loadProgram((b as HTMLElement).dataset.prog!); }));
-  document.querySelectorAll('.rv-view').forEach((b) =>
-    b.addEventListener('click', () => {
-      stopRun();
-      view = (b as HTMLElement).dataset.view as 'single' | 'pipe';
-      document.querySelectorAll('.rv-view').forEach((x) =>
-        x.setAttribute('aria-pressed', String(x === b)));
-      history = [];
-      render();
-    }));
-  $('#rv-assemble').addEventListener('click', () => {
-    const src = (document.querySelector('#rv-asm') as HTMLTextAreaElement).value;
-    const status = $('#rv-asm-status');
-    try {
-      const assembled = assemble(src);
-      if (!assembled.length) throw new Error('empty program — write at least one instruction');
-      stopRun();
-      customSource = src;
-      program = assembled;
-      state = freshState(); pipe = freshPipeline();
-      history = []; breakpoints = new Set(); lastInstr = null; waveHist = []; phaseIdx = -1;
-      document.querySelectorAll('.rv-prog').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-      $('#rv-teach').textContent = 'Your edited program, assembled in your browser to real RV32I words. Step or Run it; click a listing line for a breakpoint.';
-      status.textContent = `Assembled ${assembled.length} instruction(s) — press Step.`;
-      render();
-    } catch (e) {
-      status.textContent = `Assembler: ${(e as Error).message}. The previous program is still loaded.`;
-    }
-  });
-  $('#rv-step').addEventListener('click', () => { stopRun(); doStep(); });
-  $('#rv-back').addEventListener('click', () => {
-    stopRun();
-    const snap = history.pop();
-    if (snap) { restore(snap); phaseIdx = -1; render(); $('#rv-status').textContent = 'reverse-stepped'; }
-  });
-  $('#rv-reset').addEventListener('click', () => {
-    stopRun();
-    if (customSource === null) { loadProgram(progId); return; }
-    state = freshState(); pipe = freshPipeline();
-    history = []; lastInstr = null; waveHist = []; phaseIdx = -1;
-    render();
-  });
-  $('#rv-run').addEventListener('click', () => {
-    if (running) { stopRun(); return; }
-    running = true;
-    const btn = $('#rv-run');
-    btn.textContent = '⏸ Pause'; btn.setAttribute('aria-pressed', 'true');
-    const speed = Number((document.querySelector('#rv-speed') as HTMLInputElement).value);
-    timer = window.setInterval(doStep, Math.max(60, 900 - speed * 85));
-  });
-  loadProgram(progId);
-  // travelling-dot animation while idle-ish
-  window.setInterval(() => { if (!document.hidden) drawDatapath(); }, 450);
+  import { startViewer } from '../riscv/viewer';
+  startViewer(document.getElementById('rv-exec')!);
 </script>
