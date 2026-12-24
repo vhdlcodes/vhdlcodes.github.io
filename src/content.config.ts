@@ -13,6 +13,9 @@ const blog = defineCollection({
     categories: z.array(z.string()).default([]),
     tags: z.array(z.string()).default([]),
     archiveNote: z.string().optional(),
+    /** A bench where the subject of the post runs. */
+    tryHref: z.string().optional(),
+    tryText: z.string().optional(),
     draft: z.boolean().default(false),
   }),
 });

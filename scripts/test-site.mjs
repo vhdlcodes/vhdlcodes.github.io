@@ -96,9 +96,9 @@ check('home pillars', await evaluate(`!!document.querySelector('#pillars') && do
 check('home examples gallery', await evaluate(`!!document.querySelector('#examples')`));
 // Learn Ohm demo
 await goto('/learn/');
-const ohm = await evaluate(`(() => { const r=document.getElementById('ohm-r'); r.value=100; r.dispatchEvent(new Event('input')); return document.getElementById('ohm-out').textContent; })()`);
-check('learn ohm demo computes + warns', /30\.0 mA|mA/.test(ohm), ohm);
-check('learn 5 tracks', await evaluate(`document.querySelectorAll('section[id]').length >= 5`));
+const ohm = await evaluate(`(() => { const r=document.getElementById('ohm-r'); r.value=0; r.dispatchEvent(new Event('input')); return document.getElementById('ohm-out').textContent; })()`);
+check('learn ohm demo computes + warns', /mA.*rated for 20 mA/.test(ohm), ohm);
+check('learn 5 tracks', await evaluate(`document.querySelectorAll('.ln-track').length === 5`));
 // Wireless beamforming
 await goto('/wireless/');
 const beam = await evaluate(`(() => { const p=document.getElementById('beam-p'); p.value=-60; p.dispatchEvent(new Event('input')); return document.getElementById('beam-out').textContent; })()`);

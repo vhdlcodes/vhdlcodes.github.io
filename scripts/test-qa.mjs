@@ -665,10 +665,10 @@ check('fpga', 'no console errors', consoleErrors.length === 0, consoleErrors.joi
 
 /* ---------- Learn / PCB / IPs / Processors ---------- */
 await goto('/learn/');
-const ohm = await evaluate(`(() => { const r = document.getElementById('ohm-r'); r.value = 100; r.dispatchEvent(new Event('input')); return document.getElementById('ohm-out').textContent; })()`);
-check('learn', 'ohm demo computes + warns', /mA/.test(ohm), ohm);
-check('learn', '5 tracks + antenna/QAM lessons', await evaluate(
-  `document.querySelectorAll('section[id]').length >= 5 && document.body.innerText.includes('QAM & OFDM')`));
+const ohm = await evaluate(`(() => { const r = document.getElementById('ohm-r'); r.value = 0; r.dispatchEvent(new Event('input')); return document.getElementById('ohm-out').textContent; })()`);
+check('learn', 'ohm demo computes + warns', /mA.*rated for 20 mA/.test(ohm), ohm);
+check('learn', '5 tracks, a goal in each', await evaluate(
+  `document.querySelectorAll('.ln-track').length === 5 && document.querySelectorAll('[data-goal]').length === 5`));
 
 await goto('/pcb/', 1600);
 const pcbResult = await evaluate(`(() => {

@@ -380,6 +380,12 @@ function qamBer(order: QamOrder, snrDb: number): number {
   return Math.min(0.5, (4 / bits) * (1 - 1 / Math.sqrt(order)) * qFunction(Math.sqrt((3 * snr) / (order - 1))));
 }
 
+/** Share of square-QAM symbols a nearest-point receiver gets wrong in white noise. Exact. */
+export function qamSymbolErrorRate(order: QamOrder, snrDb: number): number {
+  const axis = 2 * (1 - 1 / Math.sqrt(order)) * qFunction(Math.sqrt((3 * Math.pow(10, snrDb / 10)) / (order - 1)));
+  return 1 - (1 - axis) ** 2;
+}
+
 /** SNR at which qamBer reaches 1e-6, to 0.1 dB. */
 function snrForMillionth(order: QamOrder): number {
   let lo = 0, hi = 60;

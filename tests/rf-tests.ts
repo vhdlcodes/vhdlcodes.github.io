@@ -1,7 +1,7 @@
 /** RF/QAM maths tests (build18). Run: npm run test:rf */
 import {
   ANTENNAS, BANDS, wavelengthMm, resonantLengthMm, resonantFreqMHz,
-  antennaResponse, s11Curve, patternAmplitude, qamPoints, qamMetrics,
+  antennaResponse, s11Curve, patternAmplitude, qamPoints, qamMetrics, qamSymbolErrorRate,
   wifiRateMbps, noiseModel, MODULATIONS,
   pathLossDb, linkBudget, simulateLink, fdmModel, textToBits, bitsToText,
   parasiticModel, patternWithParasitics, polarizationLossDb, dishGainDbi, mimoGainDb, ANTENNA_PRESETS, harmonicSuppressionDb, forkFreqHz, forkResponse, resonanceResponse, unifiedLink, standingWaveCurrent, advancedGainDb,
@@ -58,6 +58,21 @@ check('QPSK 4 points 2 bits', qamPoints(4).length === 4 && qamMetrics(4, 20).bit
 check('256-QAM 256 points 8 bits', qamPoints(256).length === 256 && qamMetrics(256, 35).bitsPerSymbol === 8);
 const avgP = qamPoints(64).reduce((s, p) => s + p.i * p.i + p.q * p.q, 0) / 64;
 check('constellation avg power ≈ 1', near(avgP, 1, 0.02), String(avgP));
+// Symbol errors: the formula against a counted simulation.
+{
+  let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed + 0.5) / 2147483648; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  for (const [order, snr] of [[4, 8], [16, 15], [64, 21], [256, 27]] as const) {
+    const pts = qamPoints(order), sigma = Math.sqrt(0.5 * 10 ** (-snr / 10)); let wrong = 0; const n = 40000;
+    for (let k = 0; k < n; k++) {
+      const p = pts[Math.floor(rnd() * order)], x = p.i + sigma * gauss(), y = p.q + sigma * gauss();
+      let best = p, d = Infinity; for (const q of pts) { const e = (q.i - x) ** 2 + (q.q - y) ** 2; if (e < d) { d = e; best = q; } }
+      if (best !== p) wrong++;
+    }
+    const want = qamSymbolErrorRate(order, snr), spread = Math.sqrt((want * (1 - want)) / n);
+    check(`${order}-QAM symbol errors match a count (${(want * 100).toFixed(2)}%)`, Math.abs(wrong / n - want) < 4 * spread);
+  }
+}
 check('BER falls as SNR rises', qamMetrics(16, 25).ber < qamMetrics(16, 12).ber);
 check('256-QAM needs more SNR than QPSK at same BER class', qamMetrics(256, 20).ber > qamMetrics(4, 20).ber);
 check('EVM shrinks with SNR', qamMetrics(64, 30).evmPct < qamMetrics(64, 15).evmPct);

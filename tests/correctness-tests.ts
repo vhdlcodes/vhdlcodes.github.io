@@ -13,7 +13,7 @@ import { lutConfig, lutEval, createSim, stepClock, settle, FABRIC_SPEC } from '.
 import { assemble, decode, freshState, stepSingle, aluCompute, cpi } from '../src/riscv/cpu.js';
 import { formatValue, formatTime } from '../src/lab/waveform.js';
 import { UART_BIT_NS, CLOCK_PERIOD_NS } from '../src/lab/harness.js';
-import { STARTERS, autoroute, check as checkBoard, dogleg, segSeg, trackAmps, trackOhms } from '../src/pcb/board.js';
+import { STARTERS, autoroute, check as checkBoard, dogleg, segSeg, trackAmps, trackOhms, trackRise } from '../src/pcb/board.js';
 import type { Board } from '../src/pcb/board.js';
 import { microstripZ0, segmentDistance, routeLength, clearanceViolations } from '../src/pcb/model.js';
 
@@ -161,6 +161,7 @@ const comp = (p: Partial<Comp> & Pick<Comp, 'id' | 'type' | 'pins'>): Comp =>
   check('PCB', 'a track across the bottom cuts the pour', checkBoard(cut).missing.filter((m) => m.net === 'GND').length === 1, '1', String(checkBoard(cut).missing.filter((m) => m.net === 'GND').length));
   check('PCB', 'dogleg turns by 45 degrees', dogleg([0, 0], [10, 3]).every((p, i, a) => !i || a[i - 1][1] === p[1] || Math.abs(p[0] - a[i - 1][0]) === Math.abs(p[1] - a[i - 1][1])), '45', JSON.stringify(dogleg([0, 0], [10, 3])));
   check('PCB', 'crossing segments are 0 apart', segSeg([0, 0], [2, 2], [0, 2], [2, 0]) === 0, '0', String(segSeg([0, 0], [2, 2], [0, 2], [2, 0])));
+  check('PCB', 'track warming undoes track current', [[0.3, 5], [1, 10], [4, 60]].every(([w, c]) => Math.abs(trackRise(trackAmps(w, c), w) / c - 1) < 1e-9), 'same', 'differs');
   check('PCB', 'IPC-2221: 1 mm of 1 oz carries 2.4 A', Math.abs(trackAmps(1) - 2.39) < 0.02, '2.39', trackAmps(1).toFixed(2));
   check('PCB', '100 mm of 0.25 mm track is 0.197 ohm', Math.abs(trackOhms(100, 0.25) - 0.197) < 0.001, '0.197', trackOhms(100, 0.25).toFixed(3));
   const viol = clearanceViolations(

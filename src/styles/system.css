@@ -90,3 +90,8 @@ body.app footer.site,body.app #ai-toggle,body.app #ai-panel{display:none}
 @media(max-width:640px){#ai-toggle span{display:none}.nav nav>a,.menu>summary{padding:7px 4px}.nav-actions .icon-btn{width:30px}.nav,body.app .nav{padding:0 8px 0 12px;gap:4px}.logo{font-size:15.5px}.menu>summary svg{display:none}#ai-toggle{border:0;padding:0 5px;height:34px}}
 
 .nav-actions .info-tip{display:none!important}
+
+.foot{font-family:var(--sans)}.foot nav{display:flex;flex-wrap:wrap;gap:8px 22px}.foot a{color:var(--muted);text-decoration:none}.foot a:hover{color:var(--bright)}
+.codeblock{border:1px solid #222b30;border-radius:12px;background:#0c1012;box-shadow:none;overflow:hidden}
+.codeblock-head{background:none;border-bottom:1px solid #222b30;color:#a3b0b6}
+.prose .codeblock pre,.prose pre{background:#0c1012!important}

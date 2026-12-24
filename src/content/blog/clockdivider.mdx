@@ -5,7 +5,9 @@ pubDate: 2016-04-17
 author: "Prasad Pandit"
 categories: ["VHDL", "FPGA"]
 tags: ["clock-divider", "de1", "archive"]
-archiveNote: "Originally published in 2016. The explanation is preserved; the code block below is a clean, self-contained version of the divider described in the original post (the original embedded a gist). A live, in-browser version is planned for the HDL Lab."
+tryHref: "/lab/?example=clock-divider"
+tryText: "A clock divider for the on-screen DE1 board is ready to build. It shows ten bits of a counter at once, so you can see each one run at half the speed of the last."
+archiveNote: "Originally published in 2016. The explanation is preserved; the code block below is a clean, self-contained version of the divider described in the original post (the original embedded a gist)."
 ---
 
 When I started working with VHDL and FPGAs, the first project that came to my mind was blinking an LED. But most development boards have high-frequency clocks — from around 20 MHz to as high as you can get. If we directly connect that clock to an LED, the blink rate will be so high that it will not be visible to our naked eye.

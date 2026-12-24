@@ -1,184 +1,122 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/learn.css';
+import { LESSON_COUNT, TRACKS } from '../data/lessons';
 
-const tracks = [
-  {
-    id: 'circuits', no: '01', title: 'Circuits 101', color: '#2dd4bf',
-    blurb: 'Voltage, current, resistance — then real components on a breadboard you can burn, repair, and measure.',
-    lessons: [
-      ['Ohm’s law, live', 'Turn the dials below; then build it in Maker and watch the current dots.', '/maker/'],
-      ['LEDs need resistors', 'Forward voltage, current limiting, and what happens without one (smoke).', '/maker/'],
-      ['Capacitors charge & drain', 'RC curves on the wave viewer, ESR and leakage included.', '/maker/'],
-      ['Transistors as switches', 'Drive a relay and a motor from a tiny GPIO current.', '/maker/'],
-      ['Switch bounce is real', 'See contact chatter on the scope, then debounce it in code and with a capacitor.', '/maker/'],
-    ],
-  },
-  {
-    id: 'pcb', no: '02', title: 'PCB Design', color: '#f59e0b',
-    blurb: 'From a working breadboard circuit to a board: footprints, routing, ground pour, DRC, stackup.',
-    lessons: [
-      ['Schematic → footprints', 'Every part gets a land pattern; pin 1 matters.', '/pcb/'],
-      ['Routing with 45° bends', 'Manhattan + diagonal routing, clearance, vias between layers.', '/pcb/'],
-      ['Ground pour & return paths', 'Why the copper flood is a component, not decoration.', '/pcb/'],
-      ['DRC: design rule check', 'Catch shorts and tight clearances before they catch you.', '/pcb/'],
-      ['Stackup & impedance', 'Trace width, dielectric height, and 50 Ω — calculated live.', '/pcb/'],
-    ],
-  },
-  {
-    id: 'embedded', no: '03', title: 'Embedded & IoT', color: '#38bdf8',
-    blurb: 'Arduino/ESP32-class controllers, sensors, motors, robots — and pairing the virtual board with your real one.',
-    lessons: [
-      ['Blink, then PWM fade', 'GPIO, duty cycle, and a speaker that sings.', '/maker/'],
-      ['Read the world: ADC', 'Voltage dividers, photoresistors, sensor loading.', '/maker/'],
-      ['Motors, relays, robots', 'H-bridges, flyback diodes, a line-follower in the arena.', '/maker/'],
-      ['Wi-Fi & MQTT', 'Scan, connect, publish — with RSSI you can play with.', '/wireless/'],
-      ['Virtual ⇄ real hardware', 'Mirror, co-simulate, and hardware-in-the-loop against your actual board.', '/maker/'],
-    ],
-  },
-  {
-    id: 'wireless', no: '04', title: 'Wireless', color: '#a78bfa',
-    blurb: 'Radio from first principles: resonance, antennas, QAM & OFDM, beamforming, Wi-Fi, Bluetooth — then build your own protocol.',
-    lessons: [
-      ['LC resonance = station selection', 'Build the FM tank on the breadboard; dial L and C.', '/maker/'],
-      ['Antenna design: length, S11, matching', 'Size a trace/patch/IFA for 433 MHz → 6 GHz, match it to 50 Ω, read the pattern.', '/wireless/#antenna'],
-      ['Two antennas: sender → receiver', 'Bits → modulation → carrier → channel → demodulate; ASK/FSK/PSK/QAM on the same message, plus FDM channel multiplexing.', '/wireless/#link'],
-      ['Noise cancellation', 'Filtering, shielding, differential signalling — buy back your SNR dB by dB.', '/wireless/#noise'],
-      ['QAM & OFDM: how Wi-Fi gets fast', 'Constellations, BER vs SNR, subcarriers, MIMO rate maths.', '/wireless/#qam'],
-      ['Beamforming', 'Phase an array, steer the beam, place a null.', '/wireless/'],
-      ['How Wi-Fi shares the air', 'Association, CSMA/CA backoff, channels, RSSI vs rate.', '/wireless/'],
-      ['Bluetooth LE & GATT', 'Advertising, scanning, services and characteristics.', '/wireless/'],
-      ['Build your own protocol', 'Preamble, sync, CRC, modulation — measure BER vs SNR.', '/maker/'],
-    ],
-  },
-  {
-    id: 'hdl', no: '05', title: 'HDL & Chip Design', color: '#f472b6',
-    blurb: 'VHDL, Verilog and SystemVerilog on emulated boards, waveforms, protocols, processors, RTL to GDSII.',
-    lessons: [
-      ['Clock divider (VHDL)', 'The 2016 tutorial, running live in the Lab.', '/post/clockdivider/'],
-      ['7-segment decoder', 'Combinational logic driving a real display model.', '/post/decoder_7_seg_vhdl/'],
-      ['UART echo on a board', 'Type in the terminal; your design receives each byte and sends it back.', '/lab/'],
-      ['Waveform craft', 'Select signals, analog-step counters, cursors and deltas.', '/lab/'],
-      ['Protocols in RTL', 'UART/SPI/I2C and ten more proven interfaces.', '/ips/'],
-      ['RISC-V Linux in a tab', 'Boot a real kernel; then ask how the core itself is built.', '/processors/'],
-    ],
-  },
-];
+const SKETCH = `void setup() {
+  pinMode(13, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(13, HIGH);
+  delay(500);
+  digitalWrite(13, LOW);
+  delay(500);
+}`;
+const orders = [[4, 2], [16, 4], [64, 6], [256, 8]] as const;
 ---
 
 <BaseLayout
-  title="Learn — circuits, PCB, embedded, wireless, HDL · vhdlcodes"
-  description="Guided learning tracks where every concept is a runnable simulation: circuits, PCB design, embedded/IoT, wireless and beamforming, VHDL/Verilog chip design."
+  title="Learn electronics, code, radio and chip design by changing things | vhdlcodes"
+  description="Five short tracks: circuits, microcontrollers, circuit boards, radio and chip design. Each begins with a working experiment on the page and a goal to reach."
 >
-  <main class="wrap">
-    <div class="page-head">
-      <p class="eyebrow">// learn · every lesson runs</p>
-      <h1>Learn by<br /><span class="grad">building it live.</span></h1>
-      <p class="lede">
-        Five tracks, one bench. No concept is just text — each lesson opens a
-        simulation you can poke, break, burn, and fix. Start anywhere; the
-        tracks connect: circuit → PCB → controller → wireless → chip.
-      </p>
-      <div class="cta">
-        <a class="btn solid" href="/maker/">Open Maker →</a>
-        <a class="btn" href="/lab/">Open the HDL Lab</a>
-      </div>
-      <nav class="jump-nav" aria-label="Learning tracks">
-        {tracks.map((t) => <a href={`#${t.id}`}>{t.no} · {t.title}</a>)}
-        <a href="/search/">Search lessons</a>
+  <main class="learn">
+    <header class="ln-top">
+      <h1>Learn by changing things</h1>
+      <p>Each track opens with something that already works and a goal to reach by changing it. Start wherever you are curious. The site remembers what you have finished, in this browser only.</p>
+    </header>
+    <div class="ln-cols">
+      <nav class="ln-nav" aria-label="Tracks">
+        {TRACKS.map((t) => <a href={`#${t.id}`}><b>{t.title}</b><span data-count={t.id}>{t.lessons.length + 1} lessons</span></a>)}
       </nav>
-      <details class="page-intro" open>
-        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
-        <div class="intro-grid">
-          <div><h3>Looking at</h3><p>Five guided tracks — circuits, PCB, embedded, wireless, HDL. Each track below opens into lessons; every lesson is a live simulation, not just text.</p></div>
-          <div><h3>Play with</h3><p>Start with the Ohm’s-law dials right below, then open one track and run its first lesson. Tracks connect: circuit → PCB → controller → wireless → chip.</p></div>
-          <div><h3>Notice</h3><p>Nothing here is a video. You change real values and the simulation answers — including smoke when you push a part too far.</p></div>
-        </div>
-      </details>
-    </div>
+      <div class="ln-tracks">
+        {TRACKS.map((t) => (
+          <section class="ln-track" id={t.id} aria-labelledby={`${t.id}-h`}>
+            <h2 id={`${t.id}-h`}>{t.title}</h2>
+            <p class="ln-intro">{t.intro}</p>
 
-    <section class="block reveal" aria-label="Interactive Ohm law demo">
-      <div class="sec-head">
-        <span class="no">▶</span><h2 style="font-size:30px">Try it right here: Ohm’s law</h2>
-        <p>Drag the dials. The LED brightness and current follow V = I·R — the same solver that runs the Maker bench.</p>
-      </div>
-      <div class="ohm-demo">
-        <div class="ohm-led" id="ohm-led" aria-hidden="true"></div>
-        <div class="ohm-controls">
-          <label>Supply <b id="ohm-v-read">5.0 V</b>
-            <input id="ohm-v" data-info="Supply voltage: how hard the battery pushes. Raise it and more current flows through the LED, so it glows brighter — until too much current burns it." type="range" min="0" max="12" step="0.1" value="5" aria-label="Supply voltage" /></label>
-          <label>Resistor <b id="ohm-r-read">220 Ω</b>
-            <input id="ohm-r" data-info="Resistor value in ohms (Ω): how much it holds current back. Bigger resistor, dimmer LED, safer. This is why LEDs almost always need a series resistor." type="range" min="10" max="2000" step="10" value="220" aria-label="Resistance" /></label>
-          <p class="mono" id="ohm-out" aria-live="polite"></p>
-          <p class="note">LED forward drop ≈ 2.0 V. Above ~30 mA a real LED complains — in Maker, it smokes. <a href="/maker/">Build it there →</a></p>
-        </div>
-      </div>
-    </section>
+            <article class="ln-live" id={t.live.id}>
+              <div class="ln-stage">
+                {t.id === 'circuits' && <canvas id="led-canvas" role="img" aria-label="A battery, a resistor and an LED in a loop. Dots show the current."></canvas>}
+                {t.id === 'embedded' && (
+                  <Fragment>
+                    <textarea id="blink-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Sketch, editable" data-info="The program running on the simulated Uno. Edit anything. It restarts by itself a moment after you stop typing.">{SKETCH}</textarea>
+                    <canvas id="blink-canvas" role="img" aria-label="Each output pin as a light, with the last four seconds of its voltage"></canvas>
+                  </Fragment>
+                )}
+                {t.id === 'pcb' && <canvas id="track-canvas" role="img" aria-label="A copper track between a supply and a motor. It reddens as it heats."></canvas>}
+                {t.id === 'wireless' && <canvas id="qam-canvas" role="img" aria-label="Received symbols scattered around the points that were sent. Wrong ones are red."></canvas>}
+                {t.id === 'hdl' && <canvas id="divider-canvas" role="img" aria-label="A clock feeding three flip-flops in a row, each with a light on its output"></canvas>}
+              </div>
+              <div class="ln-side">
+                <h3>{t.live.title}</h3>
+                {t.id === 'circuits' && (
+                  <Fragment>
+                    <p>The LED keeps about 2 V for itself. The resistor gets the rest, and that voltage divided by its resistance is the current.</p>
+                    <label>Battery <output id="ohm-v-read"></output><input id="ohm-v" type="range" min="1.5" max="12" step="0.1" value="9" data-info="Battery voltage. More voltage pushes more current through the same resistor, so the LED gets brighter." /></label>
+                    <label>Resistor <output id="ohm-r-read"></output><input id="ohm-r" type="range" min="0" max="200" step="1" value="66" data-info="Resistor value. A larger resistor lets less current through, so the LED is dimmer and lasts longer." /></label>
+                    <p class="ln-out" id="ohm-out" aria-live="polite"></p>
+                  </Fragment>
+                )}
+                {t.id === 'embedded' && (
+                  <Fragment>
+                    <p>This sketch is running now. <code>loop()</code> repeats forever, and <code>delay()</code> waits that many thousandths of a second. Edit it and it restarts. Pins you add get their own light.</p>
+                    <p class="ln-out" id="blink-out" aria-live="polite"></p>
+                    <button type="button" class="ln-reset" id="blink-reset" data-info="Puts the original sketch back in the editor and runs it. Your edits on this page are lost.">Start over</button>
+                  </Fragment>
+                )}
+                {t.id === 'pcb' && (
+                  <Fragment>
+                    <p>Copper resists a little, and that turns current into heat. A wider track resists less and has more surface to cool it. This one is 100 mm long.</p>
+                    <label>Track width <output id="track-w-read"></output><input id="track-w" type="range" min="0.2" max="4" step="0.02" value="0.4" data-info="Width of the copper track in millimetres. The copper is 35 micrometres thick, the usual amount." /></label>
+                    <label>Current <output id="track-i-read"></output><input id="track-i" type="range" min="0.2" max="5" step="0.1" value="1" data-info="Current through the track. Heat grows with the square of it, so doubling it matters a lot." /></label>
+                    <p class="ln-out" id="track-out" aria-live="polite"></p>
+                    <p class="ln-note">Warming follows the IPC-2221 formula for an outer layer.</p>
+                  </Fragment>
+                )}
+                {t.id === 'wireless' && (
+                  <Fragment>
+                    <p>Every dot is one symbol. The sender aims at a point on the grid, noise knocks it off, and the receiver picks the nearest point. More points carry more bits but leave less room for error.</p>
+                    <div class="ln-field"><span id="qam-points">Points in the grid</span><div class="ln-seg" role="group" aria-labelledby="qam-points">
+                      {orders.map(([n, bits]) => <button type="button" data-order={n} aria-pressed={n === 16 ? 'true' : 'false'} data-info={`Uses a grid of ${n} points, so every symbol carries ${bits} bits. More points means faster but easier to misread.`}>{n}</button>)}
+                    </div></div>
+                    <label>Distance <output id="qam-d-read"></output><input id="qam-d" type="range" min="1" max="40" step="0.1" value="4" data-info="Distance from the router in open space. Each doubling costs 6 decibels of signal while the noise stays the same." /></label>
+                    <p class="ln-out" id="qam-out" aria-live="off"></p>
+                    <p class="ln-note">Open space, with 40 dB of signal above noise at one metre. Real rooms are worse.</p>
+                  </Fragment>
+                )}
+                {t.id === 'hdl' && (
+                  <Fragment>
+                    <p>A flip-flop changes only when its clock rises. Wire one to flip itself every time and it runs at half the speed. Put three in a row and you have a counter.</p>
+                    <label>Clock <output id="div-f-read"></output><input id="div-f" type="range" min="1" max="20" step="0.5" value="4" data-info="Speed of the clock going into the first flip-flop, in ticks per second. Each flip-flop halves it." /></label>
+                    <p class="ln-out" id="div-out" aria-live="off"></p>
+                    <p class="ln-note">An FPGA board’s clock is often 50 MHz. It takes 26 flip-flops in a row to bring that down to a blink you can see, about 0.75 a second.</p>
+                  </Fragment>
+                )}
+                <p class="ln-goal" data-goal={t.live.id} role="status"><b>Goal</b> <span>{t.live.goal}</span></p>
+                {(t.id === 'circuits' || t.id === 'hdl') && <a href={t.id === 'circuits' ? '/circuits/#led' : '/circuits/#counter'} data-carry={t.live.id}>Open this circuit in the grid</a>}
+                {t.id === 'embedded' && <a href="/maker/#example=blink">Build it on the breadboard</a>}
+                {t.id === 'pcb' && <a href="/pcb/#board">Draw tracks on a real layout</a>}
+                {t.id === 'wireless' && <a href="/wireless/#qam">See more of this experiment</a>}
+              </div>
+            </article>
 
-    <div style="margin-top:36px">
-    {tracks.map((track, ti) => (
-      <section id={track.id} style="scroll-margin-top:110px">
-        <details class="disclosure" open={ti === 0}>
-          <summary>
-            <span class="d-no" style={`color:${track.color}`}>{track.no}</span>
-            <span class="d-title">{track.title}</span>
-            <span class="d-blurb">{track.blurb}</span>
-            <span class="disclosure-count">{track.lessons.length} lessons</span>
-            <span class="d-chev" aria-hidden="true">▾</span>
-          </summary>
-          <div class="disclosure-body">
-            <div class="quiet-list">
-              {track.lessons.map(([title, body, href], i) => (
-                <a class="quiet-row" href={href}>
-                  <span class="q-no">{track.no}.{i + 1}</span>
-                  <div><h3>{title}</h3><p>{body}</p></div>
-                  <span class="q-meta"><b>Run it →</b></span>
-                </a>
+            <h3 class="ln-next">Then try</h3>
+            <ul class="ln-list">
+              {t.lessons.map((l) => (
+                <li>
+                  <input type="checkbox" data-lesson={l.id} aria-label={`Finished: ${l.title}`} data-info="Tick this when you have finished the lesson. The mark is kept in this browser and nowhere else." />
+                  <a href={l.href}><b>{l.title}</b><span class="ln-bench">{l.bench}</span><span class="ln-text">{l.text}</span></a>
+                </li>
               ))}
-            </div>
-          </div>
-        </details>
-      </section>
-    ))}
-    </div>
-
-    <section class="block reveal" style="padding-top:44px">
-      <div class="sec-head">
-        <span class="no">✎</span><h2 style="font-size:30px">Writing archive</h2>
-        <p>The original tutorials (2016–present) live in Read, URLs preserved, each with a Markdown twin for AI agents.</p>
+            </ul>
+          </section>
+        ))}
+        <p class="ln-end">That is {LESSON_COUNT} lessons. When you run out, open a bench and make something nobody has planned for you. Older tutorials are in <a href="/blog/">writing</a>.</p>
       </div>
-      <div class="cta"><a class="btn" href="/blog/">Read the archive →</a></div>
-    </section>
-    <div style="height:84px"></div>
+    </div>
   </main>
-  <style>
-    .ohm-demo{display:flex;gap:28px;flex-wrap:wrap;align-items:center;padding:24px;border-radius:18px;
-      border:1px solid rgba(45,212,191,.3);background:linear-gradient(160deg,rgba(20,36,50,.7),rgba(8,16,24,.85))}
-    .ohm-led{width:92px;height:92px;border-radius:50%;flex:none;
-      background:radial-gradient(circle at 38% 34%,#fecaca,#ef4444 55%,#7f1d1d);
-      box-shadow:0 0 44px rgba(239,68,68,.75);transition:box-shadow .12s,filter .12s}
-    .ohm-controls{flex:1;min-width:260px;display:grid;gap:14px}
-    .ohm-controls label{display:grid;gap:6px;color:var(--faint);font-size:14px}
-    .ohm-controls input[type=range]{width:100%;accent-color:#2dd4bf}
-    .ohm-controls .note{color:var(--faint);font-size:13.5px}
-    .ohm-controls .note a{color:#2dd4bf}
-    #ohm-out{color:#5eead4;font-size:15px}
-  </style>
   <script>
-    const v = document.getElementById('ohm-v') as HTMLInputElement;
-    const r = document.getElementById('ohm-r') as HTMLInputElement;
-    const led = document.getElementById('ohm-led') as HTMLElement;
-    const out = document.getElementById('ohm-out') as HTMLElement;
-    const paint = () => {
-      const V = Number(v.value), R = Number(r.value);
-      const I = Math.max(0, (V - 2.0) / R);
-      (document.getElementById('ohm-v-read') as HTMLElement).textContent = `${V.toFixed(1)} V`;
-      (document.getElementById('ohm-r-read') as HTMLElement).textContent = `${R} Ω`;
-      const glow = Math.min(1, I / 0.02);
-      led.style.filter = `brightness(${0.25 + glow * 1.15})`;
-      led.style.boxShadow = `0 0 ${10 + glow * 60}px rgba(239,68,68,${0.15 + glow * 0.75})`;
-      out.textContent = `I = (V − Vf) / R = (${V.toFixed(1)} − 2.0) / ${R} = ${(I * 1000).toFixed(1)} mA` +
-        (I > 0.03 ? '  ⚠ over 30 mA — this LED would burn in Maker' : I > 0.001 ? '  ✓ happy LED' : '  · below forward voltage, LED off');
-    };
-    v.addEventListener('input', paint); r.addEventListener('input', paint); paint();
+    import '../learn/page';
   </script>
 </BaseLayout>

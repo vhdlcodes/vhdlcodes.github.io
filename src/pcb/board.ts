@@ -246,3 +246,5 @@ export const STARTERS: { id: string; name: string; text: string; make: () => Boa
     part('R1', 'resistor', 40, 6, ['VCC', 'SCL'], '4.7 kΩ'), part('R2', 'resistor', 38, 29, ['VCC', 'SDA'], '4.7 kΩ'), part('J2', 'header4', 51, 18, ['VCC', 'GND', 'SCL', 'SDA'], 'Sensor', 1)]) },
   { id: 'empty', name: 'Empty board', text: 'Your own circuit. Add parts, then name the wire on each pin.', make: () => board(50, 32, [part('J1', 'header2', 6, 16, ['VCC', 'GND'], 'Power', 1)]) },
 ];
+/** Warming in °C of an outer track carrying this current: IPC-2221 solved for temperature. */
+export const trackRise = (amps: number, widthMm: number, thickMm = 0.035) => (amps / (0.048 * ((widthMm * thickMm) / 0.00064516) ** 0.725)) ** (1 / 0.44);
