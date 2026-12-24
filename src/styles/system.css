@@ -95,3 +95,4 @@ body.app footer.site,body.app #ai-toggle,body.app #ai-panel{display:none}
 .codeblock{border:1px solid #222b30;border-radius:12px;background:#0c1012;box-shadow:none;overflow:hidden}
 .codeblock-head{background:none;border-bottom:1px solid #222b30;color:#a3b0b6}
 .prose .codeblock pre,.prose pre{background:#0c1012!important}
+@media(max-width:640px){footer.site .foot{padding-left:16px;padding-right:16px}}

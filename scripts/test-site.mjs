@@ -182,7 +182,7 @@ await evaluate(`document.getElementById('ai-close').click()`);
 
 // 404
 await goto('/no-such-page/');
-check('404 page', await evaluate(`document.body.innerText.includes('Signal') && document.body.innerText.includes('not found')`));
+check('404 page', await evaluate(`document.body.innerText.includes('Page not found') && !!document.querySelector('.fd-links a')`));
 await shot('404-desktop');
 // Mobile pass
 await viewport(390, 844, true);

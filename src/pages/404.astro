@@ -1,27 +1,31 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/find.css';
 ---
 
-<BaseLayout
-  title="404 — signal not found · vhdlcodes"
-  description="That page is not on this bench. Head to the HDL Lab, Maker, Learn tracks, or search."
->
-  <main class="wrap">
-    <div class="page-head" style="text-align:center">
-      <p class="eyebrow">// 404 · floating node</p>
-      <h1>Signal<br /><span class="grad">not found.</span></h1>
-      <p class="lede" style="margin-inline:auto">
-        This node isn’t connected to anything — in hardware that means it
-        floats and reads noise. Let’s tie it to something real:
-      </p>
-      <div class="cta" style="justify-content:center">
-        <a class="btn solid" href="/lab/">Open the HDL Lab →</a>
-        <a class="btn" href="/maker/">Maker bench</a>
-        <a class="btn" href="/learn/">Learn tracks</a>
-        <a class="btn" href="/search/">Search</a>
+<BaseLayout title="Page not found | vhdlcodes" description="There is no page at this address. Try the HDL lab, the breadboard, the lessons or search.">
+  <main class="fd" data-pagefind-ignore="all">
+    <div class="fd-lost">
+      <div class="fd-top">
+        <h1>Page not found</h1>
+        <p>There is nothing at this address. The link may be old, or it may have a typing mistake in it.</p>
+        <nav class="fd-links" aria-label="Places to go">
+          <a href="/">Home</a>
+          <a href="/lab/">HDL lab</a>
+          <a href="/maker/">Breadboard</a>
+          <a href="/learn/">Lessons</a>
+          <a href="/search/">Search the site</a>
+        </nav>
       </div>
-      <p class="mono" style="margin-top:28px;color:var(--faint)">assign found = 1'bz; // high impedance</p>
+      <figure class="fd-fig">
+        <svg viewBox="0 0 520 220" role="img" aria-label="An AND gate. Its top input is wired; its bottom input is not connected to anything.">
+          <path d="M40 80H200M200 50v120h50a60 60 0 0 0 0-120zM310 110H470" />
+          <circle cx="34" cy="80" r="6" /><circle cx="476" cy="110" r="6" />
+          <path class="off" d="M110 140H200" />
+          <text x="40" y="60">your link</text><text class="dim" x="40" y="172">not connected</text>
+          <text class="dim" x="392" y="92">unknown</text>
+        </svg>
+      </figure>
     </div>
-    <div style="height:84px"></div>
   </main>
 </BaseLayout>

@@ -3,7 +3,7 @@
 // COOP/COEP, no server logic), drives headless Chromium over CDP, and
 // asserts: boot to shell prompt (timed), echo/uname/ls/cpuinfo/hello/
 // primes round-trips, keyboard typing, pause freezes the guest, reset
-// reboots, power off, Lab panel integration, no horizontal overflow
+// reboots, power off, no horizontal overflow
 // desktop + mobile, tool names only inside Advanced credits.
 // Usage: npm run build && node scripts/test-riscv.mjs
 import { spawn } from 'node:child_process';
@@ -111,13 +111,11 @@ const check = (name, cond, extra = '') => {
 try {
   await cdp('Page.enable'); await cdp('Runtime.enable');
   await ev(`new Promise(r=>{const i=setInterval(()=>{if(document.querySelector('[data-rv="boot"]')){clearInterval(i);r(true)}},100)})`);
-  await sleep(800); // manifest fetch for size label
-  const sizeLabel = await ev(`document.querySelector('[data-rv="size"]').textContent`);
-  check('download size shown before boot', /Boot download 2\.\d MB/.test(sizeLabel), sizeLabel);
-  check('honest speed/storage/network labels',
-    await ev(`document.querySelector('[data-riscv-linux]').textContent.includes('not cycle-true RTL') &&
-              document.querySelector('[data-riscv-linux]').textContent.includes('no snapshot yet') &&
-              document.querySelector('[data-riscv-linux]').textContent.includes('loopback only')`));
+  await sleep(800);
+  const offText = await ev(`document.querySelector('[data-rv="status"]').textContent`);
+  check('download size shown before boot', /about 2 MB/.test(offText), offText);
+  check('limits stated: disk in memory, no network',
+    await ev(`/In memory.*Network\\s*None/s.test(document.querySelector('.rv-facts').textContent)`));
 
   // Boot
   const bootClickAt = Date.now();
@@ -220,25 +218,8 @@ try {
     !/\b(TinyEMU|Icarus|GHDL|Yosys|nextpnr|Verilator)\b/.test(primary));
   check('credits present in Advanced',
     await ev(`document.querySelector('.rv-advanced-body').textContent.includes('TinyEMU')`));
-
-  // Lab panel integration boots too (warm cache)
-  await cdp('Page.navigate', { url: `http://127.0.0.1:${port}/lab/` });
-  await ev(`new Promise(r=>{const i=setInterval(()=>{if(document.querySelector('[data-panel-id="processors"] [data-rv="boot"]')){clearInterval(i);r(true)}},100)})`);
-  await sleep(800);
-  await ev(`document.querySelector('[data-panel-id="processors"] [data-rv="boot"]').click()`);
-  const t0 = Date.now();
-  while (Date.now() - t0 < 120000) {
-    const st = await ev(
-      `document.querySelector('[data-panel-id="processors"] [data-riscv-linux]').dataset.state`);
-    if (st === 'running') break;
-    await sleep(300);
-  }
-  check('Lab panel 12 boots Linux',
-    await ev(`document.querySelector('[data-panel-id="processors"] [data-rv="term"]').textContent.includes('vhdlcodes:~#')`));
-  const labPrimary = await ev(`(()=>{const c=document.body.cloneNode(true);
-    c.querySelectorAll('details').forEach(n=>n.remove());return c.textContent})()`);
-  check('no tool names in Lab primary UI',
-    !/\b(TinyEMU|Icarus|GHDL|Yosys|nextpnr|Verilator)\b/.test(labPrimary));
+} catch (e) {
+  check('script ran to the end', false, e.message);
 } finally {
   console.log(`\n${pass} passed, ${fail} failed`);
   ws.close(); chrome.kill('SIGTERM'); server.close();

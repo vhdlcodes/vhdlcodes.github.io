@@ -27,6 +27,7 @@
 .hm-lab,.hm-pcb{grid-column:span 7}.hm-maker,.hm-wireless{grid-column:span 5}
 .hm-pic{display:block;height:340px;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#0e1215}
 .hm-pic img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.hm-processors .hm-pic img{object-fit:contain}
 .hm-lab img{object-position:50% 0}.hm-maker img{object-position:42% 50%}
 .hm-bench:hover img{transform:scale(1.025)}.hm-bench:hover .hm-pic{border-color:var(--faint)}.hm-bench:hover h3{color:var(--teal)}
 .hm-bench h3{margin:16px 0 4px}.hm-bench p{max-width:56ch}

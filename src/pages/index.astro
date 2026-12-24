@@ -9,8 +9,8 @@ const benches = [
   { id: 'maker', href: '/maker/', w: 1280, h: 662, alt: 'A push button, resistor and LED on a breadboard, wired to an Uno', title: 'Breadboard', text: 'Plug parts into the holes, wire them to an Uno or ESP32, edit the sketch and press Run.' },
   { id: 'wireless', href: '/wireless/', w: 1012, h: 838, alt: 'Rings of radio waves leaving an antenna', title: 'Wireless', text: 'Pull an antenna longer and watch it fall out of tune. Steer a beam. Send bits through noise.' },
   { id: 'pcb', href: '/pcb/', w: 1280, h: 697, alt: 'A small circuit board with four routed tracks', title: 'PCB', text: 'Lay copper on two sides of a board while the rule checker looks over your shoulder.' },
-  { id: 'fpga', href: '/fpga/', w: 1280, h: 812, alt: 'The grid of logic cells inside an FPGA with one design placed', title: 'Inside an FPGA', text: 'Follow a design into lookup tables, then through the switches that join them.' },
-  { id: 'processors', href: '/processors/', w: 1280, h: 767, alt: 'A RISC-V core with the values of the current instruction', title: 'Processors', text: 'Step a RISC-V core one instruction at a time, or boot Linux in the tab.' },
+  { id: 'fpga', href: '/fpga/', w: 1280, h: 744, alt: 'A multiplier spread over the logic blocks of an FPGA, with the wires carrying a 1 lit', title: 'Inside an FPGA', text: 'Follow a design into lookup tables, then through the switches that join them.' },
+  { id: 'processors', href: '/processors/', w: 1280, h: 622, alt: 'A RISC-V datapath with the values of the current instruction on its wires', title: 'Processors', text: 'Step a RISC-V core one instruction at a time, or boot Linux in the tab.' },
 ];
 const BENCH: Record<string, string> = { lab: 'HDL lab', maker: 'Breadboard', fpga: 'FPGA', riscv: 'Processors' };
 const picks = ['pong', 'antenna-2g4', 'uart-echo', 'fm-radio-breadboard', 'camera-edge', 'burn-demo', 'clock-divider', 'robot-line']
@@ -22,7 +22,7 @@ const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort((a, 
   title="vhdlcodes: build circuits and chips in your browser"
   description="A workshop in a browser tab. Draw circuits, wire a breadboard, write VHDL and Verilog, tune antennas and lay out boards. Everything runs, and everything can be changed. By Prasad Pandit."
 >
-  <main class="home">
+  <main class="home" data-pagefind-ignore="all">
     <section class="hm-hero">
       <div class="hm-lead">
         <h1><span>Build it.</span> <span>Run it.</span> <span>Change it.</span></h1>

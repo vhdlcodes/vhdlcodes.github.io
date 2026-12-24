@@ -20,6 +20,10 @@ npm run test:maker   # circuit solver / Maker unit tests
 npm run test:ai      # AI panel logic tests
 npm run test:rf      # antenna/QAM/noise maths tests
 npm run test:catalog # examples/ catalog drift guard
+npm run test:fpga    # FPGA page: synthesis, placement, routing, timing
+npm run test:riscv   # RISC-V core and pipeline
+npm run test:protocols # protocol waveforms and decoders
+npm run test:correctness # published formulas and tables against the site
 npm run test:site    # headless site smoke + screenshots
 npm run test:qa      # full QA: all pages desktop+mobile, interactions, a11y
 npm run perf         # per-page initial KB (gzip) + lazy-pack assertions
@@ -42,8 +46,13 @@ deployable to GitHub Pages via `.github/workflows/deploy.yml`
   `vhdl/` (VHDL front end), `vga.ts` (monitor), `trace.ts` and
   `waveform.ts` (exact waveform), `pcb.ts` (board drawings),
   `boards.ts`, `examples.ts`.
-- `src/styles/` — Signal Lab design system (`global.css`) + Lab bench
-  styles (`lab.css`).
+- `src/fpga/` — the FPGA page: `synth.ts` (Verilog/VHDL to gates),
+  `chip.ts` (lookup tables, placement, routing, timing, simulation),
+  `view.ts` (drawing), `designs.ts`.
+- `src/riscv/` — the Processors page: `cpu.ts` (instructions and
+  pipeline), `datapath.ts`, `viewer.ts`.
+- `src/styles/` — Signal Lab design system (`global.css`, `system.css`) and one file
+  per page.
 - `examples/` — **the examples catalog**: one folder per Lab/Maker
   example (code files + `metadata.json`). Feeds the Lab picker,
   its searchable list, Home gallery, Learn, and llms.txt. See

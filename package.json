@@ -18,7 +18,7 @@
   "name": "vhdlcodes",
   "private": true,
   "scripts": {
-    "build": "node scripts/build-examples-index.mjs && astro build && pagefind --site dist",
+    "build": "node scripts/build-examples-index.mjs && astro build && pagefind --site dist --exclude-selectors \"#ai-toggle, #ai-panel\"",
     "build:astro": "astro build",
     "check": "astro check",
     "dev": "astro dev",
