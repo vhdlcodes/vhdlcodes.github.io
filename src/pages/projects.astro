@@ -1,200 +1,62 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/projects.css';
 
-interface Project {
-  id: string;
-  tag: string;
-  title: string;
-  body: string;
-  meta: string;
-  href: string;
-  stroke: string;
-  path: string;
-}
-
-const boardProjects: Project[] = [
-  {
-    id: 'hdl-lab',
-    tag: 'DE1 · Zybo · Arty · iCE40 · ECP5 · Gowin',
-    title: 'HDL Lab',
-    body: 'Write Verilog, SystemVerilog or VHDL and run it in the browser on virtual Altera, Xilinx, Lattice and Gowin boards. Switches, buttons, LEDs, seven-segment digits, a serial terminal and a VGA monitor all follow your pins, and the waveform viewer records every change.',
-    meta: 'RUNS IN YOUR BROWSER',
-    href: '/lab/',
-    stroke: '#2dd4bf',
-    path: 'M0 44 H40 V12 H80 V44 H120 V12 H160 V44 H200 V12 H240 V44 H300',
-  },
-  {
-    id: 'tbengy',
-    tag: 'Zybo · Zynq · Open Source',
-    title: 'tbengy',
-    body: 'Open simulation acceleration on Zynq: pushing testbench execution onto FPGA fabric while keeping debug and waveform visibility front and center — because acceleration you cannot debug is acceleration you cannot trust. Aligned to the Zybo board in the Lab.',
-    meta: 'OPEN',
-    href: 'https://github.com/prasadp4009',
-    stroke: '#f59e0b',
-    path: 'M0 30 Q37 2 75 30 T150 30 T225 30 T300 30',
-  },
-  {
-    id: 'protocol-emulation',
-    tag: 'DE1 · Zybo · RTL Protocols',
-    title: 'Protocol emulation',
-    body: 'A hardware protocol emulator with 13 proven interfaces in RTL — UART, SPI, I2C, 1-Wire, JTAG, SWD, PS/2, CAN, USB low-speed, WS2812, DMX512, MIDI, and LIN — verified with formal checks and cycle-exact co-simulation. Each module is catalogued under IPs & Protocols and becomes a virtual partner in the Lab.',
-    meta: '13 PROTOCOLS PROVEN',
-    href: '/ips/',
-    stroke: '#a78bfa',
-    path: 'M0 44 H90 V12 H150 V44 H210 V12 H300',
-  },
-  {
-    id: 'processors',
-    tag: 'Arty · Zybo · RISC-V · Linux',
-    title: 'Processors in the browser',
-    body: 'Showcasing what WASM makes possible: a RISC-V processor running on the website itself, Linux booting in the web simulator. Emulator path for usable speed, RTL-simulated core for cycle-true hardware showcase — labelled honestly, console in the Lab.',
-    meta: 'SHOWCASE · STAGED',
-    href: '/processors/',
-    stroke: '#f472b6',
-    path: 'M0 30 H50 V12 H110 V44 H170 V12 H230 V44 H300',
-  },
-  {
-    id: 'tutorials',
-    tag: 'DE1 · VHDL Tutorials',
-    title: 'vhdlcodes tutorials',
-    body: 'Hands-on VHDL examples since 2016 — clock dividers, seven-segment decoders, FPGA basics from first principles, originally written for the Altera DE1. Being rebuilt as runnable Lab exercises so every post can be simulated in place.',
-    meta: 'SINCE 2016',
-    href: '/blog/',
-    stroke: '#34d399',
-    path: 'M0 20 H70 V44 H140 V20 H210 V44 H300',
-  },
-  {
-    id: 'maker-bench',
-    tag: 'Breadboard · Arduino · ESP32 · Wireless',
-    title: 'Maker bench',
-    body: 'Virtual breadboard and grid playground with Uno/Giga/ESP32-class boards, an animated circuit solver with parasitics and burning parts, FM radio and beamforming built from components, robots, and pairing with your real hardware.',
-    meta: 'LIVE · 21 EXAMPLES',
-    href: '/maker/',
-    stroke: '#2dd4bf',
-    path: 'M0 30 H60 V12 H120 V44 H180 V12 H240 V44 H300',
-  },
-  {
-    id: 'pcb-studio',
-    tag: 'Layout · Routing · DRC',
-    title: 'PCB Design Studio',
-    body: 'Promote a breadboard circuit to a board: footprints, 45-degree routing, ground pour, vias, silkscreen, DRC lessons, stackup impedance and a Gerber-style layer viewer. Teaching-first, emulation-first.',
-    meta: 'LIVE · V1',
-    href: '/pcb/',
-    stroke: '#f59e0b',
-    path: 'M0 44 H70 L110 12 H190 L230 44 H300',
-  },
-  {
-    id: 'wireless-lab',
-    tag: 'Beamforming · Wi-Fi · Bluetooth',
-    title: 'Wireless Lab',
-    body: 'Radio you can see and steer: phased-array beamforming playground, FM/AM resonance, Wi-Fi sharing the air, Bluetooth LE GATT, and a build-your-own-protocol bench with BER measurement.',
-    meta: 'LIVE',
-    href: '/wireless/',
-    stroke: '#a78bfa',
-    path: 'M0 44 Q50 4 100 44 T200 44 T300 44',
-  },
-  {
-    id: 'learn-tracks',
-    tag: 'Circuits · PCB · Embedded · Wireless · HDL',
-    title: 'Learn tracks',
-    body: 'Five guided tracks where every lesson is a runnable simulation — circuit to PCB to controller to wireless to chip, one bench throughout.',
-    meta: 'LIVE · 5 TRACKS',
-    href: '/learn/',
-    stroke: '#38bdf8',
-    path: 'M0 44 L60 30 L120 36 L180 18 L240 24 L300 8',
-  },
-
-];
-
-const asicProjects: Project[] = [
-  {
-    id: 'rtl-to-gdsii',
-    tag: 'ASIC · Synthesis → Layout',
-    title: 'RTL → GDSII showcase',
-    body: 'Beyond FPGA: take a design from RTL through synthesis and visual floorplanning/place-and-route to a GDSII layout showcase — in the browser, as visualization rather than fabrication output. The Lab flow strip and GDS viewer panel are structured for these stages now; engines land phase by phase.',
-    meta: 'FLOW STRUCTURED · ENGINES PHASED',
-    href: '/ips/rtl-to-gdsii/',
-    stroke: '#38bdf8',
-    path: 'M0 44 H60 V28 H120 V12 H180 V28 H240 V44 H300',
-  },
-  {
-    id: 'simulation-acceleration',
-    tag: 'SoC · Performance Sign-off',
-    title: 'Simulation acceleration',
-    body: 'Day-job craft: simulation-acceleration methodology and NoC performance sign-off for large SoCs across multiple silicon generations, plus the tooling that keeps verification infrastructure honest. Written about here in general terms; details stay at work.',
-    meta: 'AT META',
-    href: '/about/',
-    stroke: '#f472b6',
-    path: 'M0 12 H75 V44 H150 V12 H225 V44 H300',
-  },
-];
-
-const sections = [
-  {
-    no: '01',
-    title: 'Board-aligned projects',
-    blurb: 'Built for the DE1, Zybo, Arty A7, iCE40, ECP5, and Gowin boards emulated in the Lab.',
-    projects: boardProjects,
-  },
-  {
-    no: '02',
-    title: 'Beyond FPGA — to GDSII',
-    blurb: 'ASIC flow and large-SoC verification: the other end of the bench.',
-    projects: asicProjects,
-  },
+const parts = [
+  { title: 'Circuit solver', href: '/circuits/', text: 'Works out every voltage and current thousands of times a second, with steps that shrink when something fast happens.' },
+  { title: 'Sketch engine', href: '/maker/', text: 'Compiles Arduino code by the rules of C++ for the chosen board, down to 16-bit integers on an Uno.' },
+  { title: 'VHDL front end', href: '/lab/?example=clock-divider', text: 'Checks VHDL and translates it to Verilog. Anything it cannot handle is refused, with the line.' },
+  { title: 'Verilog simulator', href: '/lab/', text: 'Icarus Verilog, by Stephen Williams, compiled to run in a browser. Every signal change is kept for the waveform.' },
+  { title: 'Board router', href: '/pcb/', text: 'Finds copper paths on two sides of a board that obey the same rules you have to.' },
+  { title: 'Linux on RISC-V', href: '/processors/#boot', text: 'TinyEMU, by Fabrice Bellard, with a small Linux system that starts in the page.' },
 ];
 ---
 
 <BaseLayout
-  title="Projects — vhdlcodes"
-  description="Projects by Prasad Pandit: an in-browser HDL lab emulating DE1/Zybo/iCE40/ECP5/Gowin boards, open simulation acceleration on Zynq, protocol emulation in RTL, VHDL tutorials, and an RTL-to-GDSII ASIC showcase."
+  title="Projects by Prasad Pandit | vhdlcodes"
+  description="Tarang, a chip that speaks any serial protocol you load into it. tbengy, a tool that writes UVM testbenches. And what this site is made of."
 >
-  <main class="wrap">
-    <div class="page-head">
-      <p class="eyebrow">// projects</p>
-      <h1>Built on<br /><span class="grad">the bench.</span></h1>
-      <p class="lede">
-        Board projects you can run in the browser, IP and protocol modules off the
-        shelf, and the road from RTL to GDSII.
-      </p>
-    </div>
-    <nav class="jump-nav" aria-label="Project sections">
-      {sections.map((section) => <a href={`#projects-${section.no}`}>{section.no} · {section.title}</a>)}
-    </nav>
-    <div style="margin-top:20px">
-    {sections.map((section, si) => (
-      <section id={`projects-${section.no}`} style="scroll-margin-top:110px">
-        <details class="disclosure" open={si === 0}>
-          <summary>
-            <span class="d-no">{section.no}</span>
-            <span class="d-title">{section.title}</span>
-            <span class="d-blurb">{section.blurb}</span>
-            <span class="disclosure-count">{section.projects.length} projects</span>
-            <span class="d-chev" aria-hidden="true">▾</span>
-          </summary>
-          <div class="disclosure-body">
-            <div class="quiet-list">
-              {section.projects.map((p) => (
-                <a class="quiet-row" id={p.id} href={p.href} style="scroll-margin-top:110px">
-                  <span class="q-no" style={`color:${p.stroke}`}>●</span>
-                  <div>
-                    <h3>{p.title}</h3>
-                    <p>{p.body}</p>
-                    <p class="q-tag">{p.tag}</p>
-                  </div>
-                  <span class="q-meta"><b>{p.meta}</b><br />Open →</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        </details>
-      </section>
-    ))}
-    </div>
-    <style>
-      .q-tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;
-        text-transform:uppercase;color:var(--amber);margin-top:8px}
-    </style>
-    <div style="height:84px"></div>
+  <main class="pj">
+    <header class="pj-top">
+      <h1>Projects</h1>
+      <p>Two things I build outside this site, and the parts the site itself is made of.</p>
+    </header>
+
+    <section class="pj-item" id="protocol-emulation">
+      <div>
+        <h2>Tarang</h2>
+        <p>A small chip that can speak any serial protocol, because the protocol is a program. Each instruction says exactly how many clock cycles it takes, so timing is part of the code. Load different firmware and the same pins speak UART, I2C, CAN or USB.</p>
+        <p>Beside it on the chip sits a separate recorder that watches the same pins and stamps every change with the time. The engine has no way to reach the recorder’s memory, so the recording can be trusted.</p>
+        <p>It is designed for Tiny Tapeout, which puts many small designs on one piece of silicon. The hardware is checked with formal proofs and compared with a software model cycle by cycle, and parts of it have run on an FPGA board.</p>
+        <p class="pj-links"><a href="https://github.com/prasadp4009/tt_um_pemu" rel="noopener">Source on GitHub</a> <a href="/ips/">See the protocols it speaks</a></p>
+      </div>
+      <figure class="pj-fig" aria-labelledby="pj-t">
+        <svg viewBox="0 0 520 330" role="img" aria-label="Firmware feeds a timed engine that drives eight pins. A recorder watches the same pins.">
+          <g class="box"><rect x="20" y="40" width="130" height="74" rx="8" /><rect x="205" y="40" width="150" height="74" rx="8" /><rect class="b" x="205" y="216" width="150" height="74" rx="8" /><rect class="b" x="20" y="216" width="130" height="74" rx="8" /></g>
+          <g class="pins">{Array.from({ length: 8 }, (_, i) => <rect x="452" y={43 + i * 31} width="30" height="17" rx="3" />)}</g>
+          <g class="wire"><path d="M150 77H199" /><path d="M355 77H404" /><path d="M404 51V268" />{Array.from({ length: 8 }, (_, i) => <path d={`M404 ${51.5 + i * 31}H452`} />)}</g>
+          <g class="wire b"><path d="M404 253H361" /><path d="M205 253H156" /></g>
+          <g class="text"><text x="85" y="82">Firmware</text><text x="280" y="82">Timed engine</text><text x="280" y="258">Recorder</text><text x="85" y="258">Trace</text><text x="467" y="314">8 pins</text></g>
+        </svg>
+      </figure>
+    </section>
+
+    <section class="pj-item" id="tbengy">
+      <div>
+        <h2>tbengy</h2>
+        <p>A testbench for a new module is mostly the same hundred lines again. tbengy writes them. Give it a module name and it creates a working SystemVerilog or UVM testbench, with the scripts to simulate it.</p>
+        <p>The same project can then be built for a Digilent FPGA board. It uses Xilinx Vivado, or the open-source F4PGA tools as an experiment.</p>
+        <p class="pj-links"><a href="https://github.com/prasadp4009/tbengy" rel="noopener">Source on GitHub</a></p>
+      </div>
+      <figure class="pj-fig pj-term"><pre><span>$</span> python3 tbengy.py <b>-m</b> my_design <b>-t</b> uvm</pre><figcaption>A UVM testbench for a module called my_design</figcaption></figure>
+    </section>
+
+    <section class="pj-parts">
+      <div>
+        <h2>What this site is made of</h2>
+        <p>It is a folder of plain files. There is no server doing the work, so everything you run here runs on your own machine.</p>
+      </div>
+      <ul>{parts.map((p) => <li><a href={p.href}><b>{p.title}</b>{p.text}</a></li>)}</ul>
+    </section>
   </main>
 </BaseLayout>

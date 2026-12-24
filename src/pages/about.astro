@@ -1,68 +1,42 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/writing.css';
 ---
 
 <BaseLayout
-  title="About — Prasad Pandit · vhdlcodes"
-  description="Prasad Pandit is a hardware verification and simulation-acceleration engineer working on large SoCs, FPGA emulation, and open tools."
+  title="About Prasad Pandit | vhdlcodes"
+  description="Prasad Pandit is a hardware verification engineer who works on simulation acceleration for large chips, and has written vhdlcodes since 2016."
 >
-  <main class="wrap-narrow">
-    <div class="page-head">
-      <p class="eyebrow">// about</p>
-      <h1>Verification engineer,<br /><span class="grad">tool builder.</span></h1>
-    </div>
+  <main class="wr">
+    <header class="wr-top"><h1>I make chips easier to test</h1></header>
     <article class="prose">
       <p>
-        I'm <strong>Prasad Pandit</strong>, a hardware verification engineer. My day job is
-        simulation acceleration: I lead a package in that space at Meta, working on
-        performance sign-off for large SoC interconnects across multiple silicon
-        generations — the unglamorous, essential work of proving a chip will perform
-        before it exists.
+        I'm Prasad Pandit, a hardware verification engineer. I lead a simulation acceleration
+        package at Meta. The job is to show that the connections inside a large chip will
+        be fast enough, long before the chip exists.
       </p>
       <p>
-        Before that, my career ran through pre-silicon design verification and FPGA-based
-        emulation and prototyping (ZeBu and Palladium class platforms), with UVM,
-        SystemVerilog assertions, and portable stimulus as everyday tools. Twelve-plus
-        years of that teaches you one lesson above all: <em>simulation speed is design
-        freedom</em>. The faster you can simulate, the more of the design space you can
-        actually explore.
+        Before that I worked on design verification, and on running unfinished chips on FPGAs and
+        on emulators such as ZeBu and Palladium. More than twelve years of it taught me one thing
+        above the rest: the faster you can simulate, the more ideas you can afford to try.
       </p>
       <p>
-        That belief drives my open work. <a href="/projects/#tbengy">tbengy</a> explores
-        open simulation acceleration on Zynq. My
-        <a href="/projects/#protocol-emulation">protocol emulation</a> work proves
-        real-world interfaces — UART, SPI, I2C, JTAG, CAN, USB, and more — in RTL.
-        And this site, <strong>vhdlcodes</strong>, is where it started in 2016: practical
-        VHDL tutorials for hobbyists, students, and engineers.
+        That is also why this site exists. It began in 2016 as VHDL tutorials for people with one
+        board and a lot of questions. Plenty of people who want to learn have no board at all, so now the
+        bench is on the page. You can build something, get it wrong, and find out why in a few
+        seconds.
       </p>
+      <h2>Where this is going</h2>
       <p>
-        The newest piece is the <a href="/lab/">HDL Lab</a>: a bench in your browser
-        where Verilog, SystemVerilog, and VHDL designs run on virtual DE1 and Zybo
-        boards — switches, LEDs, VGA, memory, protocols, waveforms and all. No installs,
-        no licence server, just a URL.
-      </p>
-      <h2>The mission</h2>
-      <p>
-        vhdlcodes is growing from tutorials into a teaching platform for the whole
-        stack — circuits, PCB design, embedded and IoT, wireless, and HDL chip
-        design — where everything simulates in the browser and every model is
-        labelled honestly. The long-term direction is chip-to-full-product,
-        quality-first, built in and for India: prove that world-class hardware
-        tools and products can be designed end-to-end by a small team with the
-        right bench. This site is that bench, open to anyone with a browser.
-      </p>
-      <p>
-        Explore it: the <a href="/lab/">HDL Lab</a>, the <a href="/maker/">Maker
-        bench</a>, the <a href="/pcb/">PCB Studio</a>, the
-        <a href="/wireless/">Wireless Lab</a>, and the
-        <a href="/learn/">guided tracks</a> that tie them together.
+        I want one place where a person can go from a battery and an LED to a chip of their own,
+        without buying anything first. It is for anyone, in India or elsewhere, with
+        a browser. Where a model is simplified, the page says so.
       </p>
       <h2>Elsewhere</h2>
-      <ul>
-        <li><a href="https://github.com/prasadp4009" rel="noopener">GitHub — prasadp4009</a></li>
-        <li><a href="/contact/">Contact</a></li>
-        <li><a href="/blog/">Writing archive</a></li>
-      </ul>
+      <p>
+        My code is on <a href="https://github.com/prasadp4009" rel="noopener">GitHub</a>, and two
+        projects are described under <a href="/projects/">Projects</a>. To write to me, see <a href="/contact/">Contact</a>.
+      </p>
     </article>
   </main>
 </BaseLayout>

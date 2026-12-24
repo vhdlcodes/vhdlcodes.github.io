@@ -1,0 +1,28 @@
+/* Projects: two builds told in full, then the parts of the site. */
+.pj{max-width:1240px;margin:0 auto;padding:0 28px 96px}
+.pj p{margin:0;color:var(--muted)}
+.pj a{color:var(--teal);text-decoration:none}
+.pj-top{padding:56px 0 48px}
+.pj-top h1{margin:0 0 16px;font-size:clamp(38px,4.6vw,60px);line-height:1.04;letter-spacing:-.03em}
+.pj-top p{font-size:18px;max-width:60ch}
+.pj-item{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:64px;align-items:center;padding:52px 0;border-top:1px solid var(--line);scroll-margin-top:56px}
+.pj h2{margin:0 0 16px;font-size:clamp(28px,3vw,38px);line-height:1.1;letter-spacing:-.022em}
+.pj-item p{margin-bottom:14px;max-width:58ch;font-size:16.5px;line-height:1.65}
+.pj-links{display:flex;flex-wrap:wrap;gap:8px 26px;padding-top:8px}
+.pj-links a:hover{text-decoration:underline;text-underline-offset:4px}
+.pj-fig{margin:0;padding:28px;border:1px solid #222b30;border-radius:14px;background:#0e1215}
+.pj-fig svg{display:block;width:100%;height:auto}
+.pj-fig .box rect{fill:#12181b;stroke:#2de0c4;stroke-width:1.5}.pj-fig .box .b{stroke:#ffc24d}
+.pj-fig .pins rect{fill:#cfd8db}
+.pj-fig .wire path{fill:none;stroke:#2de0c4;stroke-width:1.8}.pj-fig .wire.b path{stroke:#ffc24d}
+.pj-fig text{fill:#e3eaec;font:500 16px var(--sans);text-anchor:middle}
+.pj-term pre{margin:0;padding:18px 0 22px;overflow-x:auto;color:#e3eaec;font:15.5px/1.6 var(--mono)}
+.pj-term pre span{color:#84929a}.pj-term pre b{color:#2de0c4;font-weight:500}
+.pj-term figcaption{padding-top:14px;border-top:1px solid #222b30;color:#a3b0b6;font-size:14.5px}
+.pj-parts{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:56px;padding-top:52px;border-top:1px solid var(--line)}
+.pj-parts h2{font-size:clamp(25px,2.5vw,32px)}
+.pj-parts ul{display:grid;grid-template-columns:1fr 1fr;gap:28px 40px;margin:0;padding:0;list-style:none}
+.pj .pj-parts li a{display:block;color:var(--muted);line-height:1.55}
+.pj-parts b{display:block;color:var(--bright);font-size:17px;font-weight:550}.pj-parts a:hover b{color:var(--teal)}
+@media(max-width:980px){.pj-item,.pj-parts{grid-template-columns:minmax(0,1fr);gap:32px}}
+@media(max-width:640px){.pj{padding:0 16px 64px}.pj-top{padding:32px 0 28px}.pj-item{padding:36px 0}.pj-fig{padding:18px}.pj-parts ul{grid-template-columns:1fr;gap:20px}.pj-term pre{font-size:13px}}

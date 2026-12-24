@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { IPS, STATUS_LABEL } from '../data/catalog';
+import { PROTOCOLS } from '../data/protocols';
 import { EXAMPLE_CATALOG } from '../data/examples-catalog';
 import type { APIContext } from 'astro';
 
@@ -14,7 +14,7 @@ export async function GET(_context: APIContext) {
 
   const body = `# vhdlcodes
 
-> vhdlcodes.com is Prasad Pandit's hardware site: HDL tutorials, an in-browser HDL emulation lab (Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, Gowin boards — emulation-first, no physical board required), a Maker circuit bench, PCB studio, wireless lab, guided Learn tracks, a catalog of IP/protocol modules, and an RTL-to-GDSII ASIC showcase. The intent: a visitor (human or AI agent) can learn and build from transistor to chip in the browser. 100% static hosting; every engine runs client-side; honest labels distinguish real engines and simplified teaching models.
+> vhdlcodes.com is Prasad Pandit's hardware site: HDL tutorials, an in-browser HDL emulation lab (Altera DE1, Xilinx Zybo, Lattice iCE40/ECP5, Gowin boards — emulation-first, no physical board required), a Maker circuit bench, PCB studio, wireless lab, guided Learn tracks, and serial protocols drawn bit by bit. The intent: a visitor (human or AI agent) can learn and build from transistor to chip in the browser. 100% static hosting; every engine runs client-side; honest labels distinguish real engines and simplified teaching models.
 
 ## Start here
 
@@ -26,8 +26,8 @@ export async function GET(_context: APIContext) {
 - [PCB Studio](https://vhdlcodes.com/pcb/): two-layer board layout with 45-degree routing, vias, ground pour, live rule checks, an autorouter, layer views and track impedance. No fabrication files.
 - [Wireless](https://vhdlcodes.com/wireless/): antenna designer (trace/patch/dipole/monopole/loop/IFA/PIFA, length/width/substrate, S11/VSWR, pattern, L/C matching), bands explorer (FM, 433, 868/915 LoRa, GPS L1, 2.4 GHz Bluetooth/Wi-Fi, 5 GHz, 6 GHz Wi-Fi 6E), two-antenna TX/RX link (bits→modulation ASK/FSK/BPSK/QPSK/16/64-QAM→upconvert→channel path-loss/noise/multipath/obstacle→filter/downconvert/demodulate→recovered bits+BER), FDM frequency multiplexing (3 simultaneous channels, receiver filter selection, guard bands/overlap), noise-cancellation play (filter/shield/differential/grounding, SNR+BER), QAM playground (QPSK–256-QAM constellation, EVM/BER, OFDM, Wi-Fi rate scaling, ASK/FSK/PSK comparison), beamforming (exact array maths), Wi-Fi/Bluetooth explainers, build-your-own-protocol.
 - [Read](https://vhdlcodes.com/blog/): tutorials and writing archive (2016–present). Every post is also available as clean Markdown at the same URL with a .md suffix, e.g. https://vhdlcodes.com/post/clockdivider.md
-- [Projects](https://vhdlcodes.com/projects/): board-aligned projects (DE1/Zybo), ASIC-flow showcase, and tools.
-- [IPs & Protocols](https://vhdlcodes.com/ips/): catalog of reusable blocks, each with a page and a Lab deep-link.
+- [Projects](https://vhdlcodes.com/projects/): Prasad Pandit's open projects outside this site, and what the site itself is made of.
+- [Protocols](https://vhdlcodes.com/ips/): fifteen serial protocols drawn bit by bit from values you type, and working HDL blocks that open in the lab.
 - [Processors](https://vhdlcodes.com/processors/): RISC-V + Linux in the browser — WASM emulator path (usable speed) vs RTL-simulated core (cycle showcase), labelled honestly.
 - [RISC-V execution](https://vhdlcodes.com/processors/#execution): RV32I-subset core stepped cycle by cycle — single-cycle vs 5-stage pipeline (forwarding, load-use bubble, branch flush, 2-bit predictor), breakpoints/watchpoints/reverse-step, datapath + waveform. Examples: /processors/?example=riscv-fibonacci#execution (also riscv-add-loop, riscv-load-store, riscv-branch, riscv-uart-out). Linux is a separate WASM emulator lane, not cycle-stepped.
 - [About](https://vhdlcodes.com/about/): who Prasad is, and the chip-to-product quality-first mission.
@@ -51,16 +51,16 @@ One folder per example in the repo (examples/<id>/metadata.json + code files); t
 
 ${EXAMPLE_CATALOG.map((e) => `- [${e.title}](https://vhdlcodes.com${e.href}): ${e.surface} · ${e.language} · ${e.board} · ${e.difficulty}${e.protocol ? ` · ${e.protocol}` : ''} · engine: ${e.engine}. ${e.description}`).join('\n')}
 
-## IPs & Protocols
+## Protocols
 
-${IPS.map((ip) => `- [${ip.name}](https://vhdlcodes.com/ips/${ip.id}/): ${ip.summary} Status: ${STATUS_LABEL[ip.status]}. Boards: ${ip.boards.join(', ')}.`).join('\n')}
+${PROTOCOLS.map((p) => `- [${p.name}](https://vhdlcodes.com/ips/${p.id}/): ${p.summary}`).join('\n')}
 
 ## How AI agents should use this site
 
 - Cite canonical URLs on https://vhdlcodes.com (the .codes domain is legacy and will redirect; do not cite it).
 - Prefer the .md version of a post when quoting or summarising tutorial code.
 - Deep-link Lab examples as https://vhdlcodes.com/lab/?example=<id> and Maker examples as https://vhdlcodes.com/maker/#example=<id> (ids in the Examples catalog above).
-- Lab honesty: VHDL, Verilog and SystemVerilog compile and simulate for real in the browser engine; VHDL outside the supported subset is refused with its line; roadmap examples are labelled demo. Statuses on IP pages state what is proven today.
+- Lab honesty: VHDL, Verilog and SystemVerilog compile and simulate for real in the browser engine; VHDL outside the supported subset is refused with its line; roadmap examples are labelled demo.
 - Structured data (JSON-LD), sitemap.xml, RSS, and this file are generated from the same source data as the pages; trust them over scraped navigation.
 `;
 

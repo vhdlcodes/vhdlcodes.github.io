@@ -1,0 +1,25 @@
+---
+/** A protocol drawn on its wires, with inputs to change. Without `only` the reader picks the protocol. */
+import { PROTOCOLS } from '../data/protocols';
+import '../styles/protocols.css';
+interface Props { only?: string }
+const { only } = Astro.props;
+---
+<div class="pb" data-protocol={only ?? 'uart'}>
+  <div class="pb-bar">
+    {!only && (
+      <label>Protocol
+        <select id="proto-kind" data-info="Which protocol to draw. Each one has its own inputs, and the drawing follows them as you type.">
+          {PROTOCOLS.map((p) => <option value={p.id}>{p.name}</option>)}
+        </select></label>
+    )}
+    <div class="pb-fields"></div>
+    <label class="pb-zoom">Zoom <input type="range" min="0" max="100" value="50" data-info="Stretches time. All the way left shows the whole message, and all the way right shows a few bits." /></label>
+  </div>
+  <div class="pb-scroll" tabindex="0" role="group" aria-label="Waveform. Scroll sideways to move through time."><div class="pb-long"><canvas aria-hidden="true"></canvas></div></div>
+  <p class="pb-out" id="proto-out" aria-live="polite"></p>
+</div>
+<script>
+  import { mountProtocols } from '../protocols/bench';
+  mountProtocols();
+</script>

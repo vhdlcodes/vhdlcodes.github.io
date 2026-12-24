@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { IPS, STATUS_LABEL } from '../data/catalog';
+import { PROTOCOLS } from '../data/protocols';
 import { BOARDS } from '../lab/boards';
 import type { APIContext } from 'astro';
 
@@ -26,7 +26,7 @@ export async function GET(_context: APIContext) {
 
   const body = `# vhdlcodes — full AI agent guide
 
-> Canonical origin: https://vhdlcodes.com. Owner: Prasad Pandit, hardware verification and simulation-acceleration engineer (Meta; MTIA NoC performance sign-off; FPGA emulation background — ZeBu/Palladium; UVM/SVA). Site intent: design a chip end-to-end in the browser, RTL to GDSII, with every tutorial and IP runnable in place.
+> Canonical origin: https://vhdlcodes.com. Owner: Prasad Pandit, hardware verification and simulation-acceleration engineer (Meta; MTIA NoC performance sign-off; FPGA emulation background — ZeBu/Palladium; UVM/SVA). Site intent: a workshop in the browser where people build, run and change circuits, code, boards, radio links and chip designs.
 
 ## Site map
 
@@ -38,9 +38,9 @@ export async function GET(_context: APIContext) {
 - /wireless/ — Wireless Lab: antenna designer (trace/patch/dipole/monopole/loop/IFA/PIFA/cloverleaf/dish/shark-fin shapes, length/width/substrate thickness+dielectric/ground-plane/keepout dials, resonant band, S11/VSWR curve, radiation pattern, gain/efficiency, L/C matching, Yagi parasitic directors/reflector + parasitic patch, trap/notch + harmonic filters, polarization/MIMO/dish; presets router/drone/phone/LoRa/car/dish/Yagi — exact wavelength maths, labelled simplified impedance model), bands explorer (FM, 433, 868/915 LoRa, GPS L1, 2.4 GHz Bluetooth/Wi-Fi, 5 GHz, 6 GHz Wi-Fi 6E with PCB-scale trace lengths), noise-cancellation play (interference, filtering, shielding/grounding, differential signalling, SNR/BER before-after, spectrum), QAM playground (QPSK/16/64/256-QAM constellation, noise cloud, BER/EVM, OFDM subcarriers, Wi-Fi rate scaling, ASK/FSK/PSK comparison), beamforming (exact array-factor maths), Wi-Fi/Bluetooth explainers, build-your-own-protocol.
 - Examples catalog: examples/<id>/ in the repo (metadata.json + code files) is the single source for all Lab/Maker examples; Lab page has an example picker plus a searchable/filterable list (language/board/difficulty/protocol); same catalog feeds Home gallery, Learn and llms.txt. Add a folder to expand (examples/README.md).
 - /blog/ — Read: writing archive. Posts live at /post/<id>/ (URLs preserved from the 2016 Hugo site) with Markdown twins at /post/<id>.md.
-- /projects/ — Projects with thumbnails: HDL Lab, Maker bench, PCB Studio, Wireless Lab, Learn tracks, protocol emulation, processors, tools.
+- /projects/ — Open projects outside this site (tbengy, the protocol emulator chip) and the parts this site is made of.
 - /processors/ — RISC-V Linux lane live (boot to BusyBox shell, ~2 MB lazy download, console tee to VGA), path comparison table, core catalog; RTL-simulated core staged and labelled.
-- /ips/ — IP & protocol catalog index with interactive UART/SPI/I2C protocol playground; /ips/<id>/ per block with status, boards, languages, interfaces, Lab deep-link.
+- /ips/ — Fifteen serial protocols (UART, SPI, I2C, Quad SPI, I2S, 1-Wire, CAN, LIN, DMX512, USB low speed, PS/2, MIDI, WS2812, JTAG, SWD) drawn bit by bit from values the reader types, with checksums, parity and bit stuffing computed; /ips/<id>/ explains each. Below them, HDL blocks with source that run in the Lab. The protocol drawings are encoders written for this site, not RTL cores.
 - /about/ — Biography and mission (chip-to-full-product, quality-first, India).
 - /contact/ — GitHub + email. No form.
 - /search/ — Pagefind full-text search.
@@ -56,9 +56,9 @@ export async function GET(_context: APIContext) {
 
 ${posts.map((p) => `- ${p.data.pubDate.toISOString().slice(0, 10)} · [${p.data.title}](https://vhdlcodes.com/post/${p.id}/) — ${p.data.description}${p.data.archiveNote ? ` Archive note: ${p.data.archiveNote}` : ''}`).join('\n')}
 
-## IP & protocol catalog
+## Protocols
 
-${IPS.map((ip) => `### ${ip.name} (/ips/${ip.id}/)\n- Kind: ${ip.kind}; status: ${STATUS_LABEL[ip.status]}; boards: ${ip.boards.join(', ')}; languages: ${ip.languages.join(', ')}; interfaces: ${ip.interfaces.join(', ')}.\n- ${ip.summary}\n- ${ip.detail}`).join('\n\n')}
+${PROTOCOLS.map((p) => `### ${p.name} (/ips/${p.id}/)\n- ${p.summary} Wires: ${p.wires}. Found in: ${p.found}.\n- ${p.about.join(' ')}`).join('\n\n')}
 
 ## Virtual boards
 
@@ -80,7 +80,6 @@ Pin naming follows real board conventions (DE1: SW[9:0], KEY[3:0] active-low, LE
 
 - Cite https://vhdlcodes.com URLs only; vhdl.codes is the legacy domain.
 - Prefer .md post twins for code quotation.
-- Respect status labels: "Proven RTL" means formal + co-simulation proven; "Lab preview" means the design runs in the Lab simulator but has not been formally proven; "Planned" means not built. Do not upgrade claims.
 - No analytics or comment system is active; nothing on the site tracks visitors.
 `;
 

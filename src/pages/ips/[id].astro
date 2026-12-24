@@ -1,42 +1,26 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { IPS, STATUS_LABEL, type IpEntry } from '../../data/catalog';
+import ProtocolBench from '../../components/ProtocolBench.astro';
+import { PROTOCOLS, type Protocol } from '../../data/protocols';
 
 export function getStaticPaths() {
-  return IPS.map((ip) => ({ params: { id: ip.id }, props: { ip } }));
+  return PROTOCOLS.map((p, i) => ({ params: { id: p.id }, props: { p, next: PROTOCOLS[(i + 1) % PROTOCOLS.length] } }));
 }
-
-interface Props {
-  ip: IpEntry;
-}
-const { ip } = Astro.props;
-const labHref = ip.labExample ? `/lab/?example=${ip.labExample}` : '/lab/';
+interface Props { p: Protocol; next: Protocol }
+const { p, next } = Astro.props;
 ---
 
-<BaseLayout title={`${ip.name} — IPs & Protocols · vhdlcodes`} description={ip.summary}>
-  <main class="wrap-narrow">
-    <div class="page-head">
-      <p class="eyebrow">// {ip.kind} · {STATUS_LABEL[ip.status]}</p>
-      <h1 style="font-size:clamp(34px,5vw,58px)">{ip.name}</h1>
-      <p class="lede">{ip.summary}</p>
-      <div class="post-meta" style="margin-top:26px">
-        <span>Boards: {ip.boards.join(' · ')}</span>
-        <span>Languages: {ip.languages.join(' · ')}</span>
-        <span class="cat">{ip.interfaces.join('  ')}</span>
+<BaseLayout title={`${p.name}, drawn bit by bit | vhdlcodes`} description={`${p.summary} Change the values and see every bit of ${p.name} on its wires.`}>
+  <main class="pr">
+    <header class="pr-top"><h1>{p.name}</h1><p>{p.summary}</p></header>
+    <ProtocolBench only={p.id} />
+    <div class="pr-more">
+      <div>{p.about.map((t) => <p>{t}</p>)}{p.run && <p><a href={p.run.href}>{p.run.text}</a></p>}</div>
+      <div>
+        <dl class="pr-facts"><dt>Wires</dt><dd>{p.wires}</dd><dt>Found in</dt><dd>{p.found}</dd></dl>
+        <aside class="pr-try"><h2>Try this</h2><p>{p.tryThis}</p></aside>
       </div>
     </div>
-    <article class="prose">
-      <p>{ip.detail}</p>
-      <h2>Run it</h2>
-      <p>
-        {ip.labExample
-          ? 'This block has a Lab example. Open the bench, flip switches, and probe the waveform — the same code path the tutorials use.'
-          : 'This block joins the Lab as its virtual partner model lands. The bench already shows the protocol panel and decode strip it will plug into.'}
-      </p>
-    </article>
-    <p style="margin-bottom:84px">
-      <a class="btn solid" href={labHref}>Open in the HDL Lab →</a>
-      <a class="btn" href="/ips/" style="margin-left:12px">All IPs &amp; protocols</a>
-    </p>
+    <nav class="pr-foot" aria-label="More protocols"><a href="/ips/">All protocols</a><a href={`/ips/${next.id}/`}>Next: {next.name}</a></nav>
   </main>
 </BaseLayout>

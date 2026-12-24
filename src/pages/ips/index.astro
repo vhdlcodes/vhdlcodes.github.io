@@ -1,187 +1,39 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { IPS, STATUS_LABEL } from '../../data/catalog';
+import ProtocolBench from '../../components/ProtocolBench.astro';
+import { BLOCKS, GROUPS, PROTOCOLS } from '../../data/protocols';
+import { EXAMPLE_CATALOG } from '../../data/examples-catalog';
 
-const groups = [
-  { kind: 'protocol', title: 'Protocols', blurb: 'Interfaces proven in RTL, each becoming a virtual partner in the Lab.' },
-  { kind: 'module', title: 'Modules', blurb: 'Building blocks from the tutorials up.' },
-  { kind: 'peripheral', title: 'Peripherals', blurb: 'Displays, LEDs, and board devices you can drive from the browser.' },
-  { kind: 'memory', title: 'Memory', blurb: 'SRAM, DRAM, and flash — modelled, viewable, preloadable.' },
-  { kind: 'flow', title: 'ASIC Flow', blurb: 'Beyond FPGA: RTL to GDSII.' },
-] as const;
+const LANG: Record<string, string> = { vhdl: 'VHDL', verilog: 'Verilog', systemverilog: 'SystemVerilog' };
+const blocks = BLOCKS.map((b) => ({ ...b, ex: EXAMPLE_CATALOG.find((e) => e.id === b.example)! }));
 ---
 
 <BaseLayout
-  title="IPs & Protocols — vhdlcodes"
-  description="Catalog of IP cores, protocol modules, peripherals, and memory models for emulated DE1/Zybo/iCE40/ECP5/Gowin boards and ASIC flows — each runnable in the HDL Lab."
+  title="Serial protocols, drawn bit by bit | vhdlcodes"
+  description="Type a byte and see it on the wire in UART, SPI, I2C, CAN, USB, JTAG and nine more protocols. Then take working VHDL and Verilog blocks into the lab."
 >
-  <main class="wrap">
-    <div class="page-head">
-      <p class="eyebrow">// ips &amp; protocols</p>
-      <h1>Every block,<br /><span class="grad">runnable.</span></h1>
-      <p class="lede">
-        The catalog behind the Lab: protocol cores proven in RTL, tutorial modules, emulated boards from Altera, Xilinx, Lattice, and Gowin,
-        board peripherals, memory models, and the road to GDSII. Each entry links into
-        the bench where you can run it.
-      </p>
-      <nav class="jump-nav" aria-label="IP categories">
-        {groups.map((g) => <a href={`#ips-${g.kind}`}>{g.title}</a>)}
-      </nav>
-      <details class="page-intro" open>
-        <summary>What am I looking at?<span class="d-chev" aria-hidden="true">▾</span></summary>
-        <div class="intro-grid">
-          <div><h3>Looking at</h3><p>A shelf of reusable hardware blocks — protocols, modules, peripherals, memory — each one runnable in the Lab instead of just described.</p></div>
-          <div><h3>Play with</h3><p>Start with the protocol playground below: type a byte and see it travel on the wire. Then open a category and pick a block.</p></div>
-          <div><h3>Notice</h3><p>Status labels are honest: proven in RTL, running in the Lab, or staged. “Run in Lab” entries deep-link straight onto the bench.</p></div>
-        </div>
-      </details>
+  <main class="pr">
+    <header class="pr-top">
+      <h1>What the wires are saying</h1>
+      <p>Chips talk by raising and lowering a voltage in an agreed order. Pick a protocol, type a value, and read every bit of it.</p>
+    </header>
+    <ProtocolBench />
+
+    <div class="pr-groups">
+      {GROUPS.map((g) => (
+        <section class="pr-group">
+          <h2>{g}</h2>
+          <ul>{PROTOCOLS.filter((p) => p.group === g).map((p) => <li><a href={`/ips/${p.id}/`}><b>{p.name}</b>{p.summary}</a></li>)}</ul>
+        </section>
+      ))}
     </div>
 
-    <section class="block reveal" style="padding-top:44px" aria-label="Protocol playground">
-      <div class="sec-head">
-        <span class="no">▶</span><h2 style="font-size:30px">Protocol playground</h2>
-        <p>Type a byte, see it on the wire. UART, SPI and I2C framing — the same protocols proven in RTL below, decoded live.</p>
+    <section class="pr-blocks">
+      <div>
+        <h2>Blocks to take apart</h2>
+        <p>Working designs with their source. Each opens in the lab, where you can change it, build it and watch its signals.</p>
       </div>
-      <div class="proto-panel">
-        <div class="proto-controls">
-          <label>Protocol
-            <select id="proto-kind" data-info="Which serial protocol to draw. UART sends one wire, byte by byte; SPI uses a clock plus data; I2C shares two wires among many chips. Switch and compare the waveforms." aria-label="Protocol">
-              <option value="uart">UART 8N1</option>
-              <option value="spi">SPI mode 0</option>
-              <option value="i2c">I2C write</option>
-            </select></label>
-          <label>Byte (hex)
-            <input id="proto-byte" data-info="The byte (two hex digits, 00–FF) being sent. Change it and watch which bit cells flip on the wire — LSB-first for UART, MSB-first for SPI/I2C." type="text" value="A5" maxlength="2" aria-label="Byte in hex" /></label>
-          <label>Address (I2C, hex)
-            <input id="proto-addr" data-info="I2C address: which chip on the shared bus should listen. Only the chip with this address answers; the rest ignore the message." type="text" value="3C" maxlength="2" aria-label="I2C address in hex" /></label>
-        </div>
-        <canvas id="proto-canvas" width="980" height="240" aria-label="Protocol waveform"></canvas>
-        <p class="mono" id="proto-out" aria-live="polite"></p>
-      </div>
-      <style>
-        .proto-panel{padding:22px;border-radius:18px;border:1px solid rgba(45,212,191,.3);
-          background:linear-gradient(160deg,rgba(18,38,48,.7),rgba(8,14,24,.88))}
-        .proto-controls{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:14px}
-        .proto-controls label{display:grid;gap:6px;color:var(--faint);font-size:14px}
-        .proto-controls select,.proto-controls input{padding:9px 12px;border-radius:10px;
-          border:1px solid rgba(148,197,216,.4);background:#0a1620;color:#e6f4f8;font:inherit}
-        #proto-canvas{width:100%;height:auto;border-radius:12px;background:#04090e}
-        #proto-out{color:#5eead4;margin-top:12px;font-size:14px}
-      </style>
-      <script>
-        const kindEl = document.getElementById('proto-kind') as HTMLSelectElement;
-        const byteEl = document.getElementById('proto-byte') as HTMLInputElement;
-        const addrEl = document.getElementById('proto-addr') as HTMLInputElement;
-        const out = document.getElementById('proto-out') as HTMLElement;
-        const canvas = document.getElementById('proto-canvas') as HTMLCanvasElement;
-        const ctx = canvas.getContext('2d')!;
-        const hex = (el: HTMLInputElement, dflt: number) => {
-          const v = parseInt(el.value, 16);
-          return Number.isFinite(v) ? v & 0xff : dflt;
-        };
-        const draw = () => {
-          const kind = kindEl.value, byte = hex(byteEl, 0xa5), addr = hex(addrEl, 0x3c);
-          const bits = (v: number, n: number, msb: boolean) =>
-            Array.from({ length: n }, (_, i) => (v >> (msb ? n - 1 - i : i)) & 1);
-          let lanes: { name: string; cells: (number | string)[]; color: string }[] = [];
-          let note = '';
-          if (kind === 'uart') {
-            const cells = [1, 0, ...bits(byte, 8, false), 1, 1];
-            lanes = [{ name: 'TX', cells, color: '#2dd4bf' }];
-            note = `UART 8N1: idle high, start bit 0, 0x${byte.toString(16).toUpperCase().padStart(2,'0')} LSB-first (${bits(byte,8,false).join('')}), stop bit 1. At 115200 baud each cell is 8.68 µs.`;
-          } else if (kind === 'spi') {
-            const data = bits(byte, 8, true);
-            lanes = [
-              { name: 'CS', cells: [1, ...Array(8).fill(0), 1], color: '#f59e0b' },
-              { name: 'SCK', cells: [0, ...data.map(() => '⎍'), 0], color: '#38bdf8' },
-              { name: 'MOSI', cells: [0, ...data, 0], color: '#2dd4bf' },
-            ];
-            note = `SPI mode 0: CS low, 0x${byte.toString(16).toUpperCase().padStart(2,'0')} MSB-first (${data.join('')}), sampled on rising SCK edges.`;
-          } else {
-            const a = bits(addr & 0x7f, 7, true), data = bits(byte, 8, true);
-            lanes = [
-              { name: 'SCL', cells: [1, 'fall', ...Array(18).fill('scl'), 'rise', 1], color: '#38bdf8' },
-              { name: 'SDA', cells: [1, 0, ...a, 0, 0, ...data, 0, 0, 1], color: '#a78bfa' },
-            ];
-            note = `I2C write: START, address 0x${(addr & 0x7f).toString(16).toUpperCase()} + W, ACK, data 0x${byte.toString(16).toUpperCase().padStart(2,'0')}, ACK, STOP. SDA changes only while SCL is low.`;
-          }
-          const W = canvas.width, H = canvas.height;
-          ctx.fillStyle = '#04090e'; ctx.fillRect(0, 0, W, H);
-          const laneH = Math.min(64, (H - 30) / lanes.length);
-          lanes.forEach((lane, li) => {
-            const y0 = 24 + li * laneH, amp = laneH * 0.52;
-            const x0 = 84, cw = (W - x0 - 24) / lane.cells.length;
-            ctx.fillStyle = 'rgba(207,234,240,.9)'; ctx.font = 'bold 14px "IBM Plex Mono", monospace';
-            ctx.fillText(lane.name, 18, y0 + amp / 2 + 5);
-            ctx.strokeStyle = lane.color; ctx.lineWidth = 2.6;
-            ctx.shadowColor = lane.color; ctx.shadowBlur = 7;
-            ctx.beginPath();
-            lane.cells.forEach((cell, i) => {
-              const x = x0 + i * cw;
-              if (cell === 'fall' || cell === 'rise') { // START: SDA falls first; STOP: SCL rises first
-                const from = cell === 'fall' ? y0 : y0 + amp, to = cell === 'fall' ? y0 + amp : y0;
-                ctx.lineTo(x, from); ctx.lineTo(x + cw / 2, from); ctx.lineTo(x + cw / 2, to); ctx.lineTo(x + cw, to);
-              } else if (cell === 'scl') { // one pulse per bit, high only while SDA is steady
-                ctx.lineTo(x + cw * 0.3, y0 + amp); ctx.lineTo(x + cw * 0.3, y0);
-                ctx.lineTo(x + cw * 0.8, y0); ctx.lineTo(x + cw * 0.8, y0 + amp); ctx.lineTo(x + cw, y0 + amp);
-              } else if (cell === '⎍') {
-                ctx.moveTo(x, y0 + amp); ctx.lineTo(x + cw / 2, y0 + amp);
-                ctx.lineTo(x + cw / 2, y0); ctx.lineTo(x + cw, y0);
-              } else {
-                const y = cell === 1 ? y0 : y0 + amp;
-                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                ctx.lineTo(x + cw, y);
-              }
-            });
-            ctx.stroke(); ctx.shadowBlur = 0;
-            ctx.fillStyle = 'rgba(207,234,240,.75)'; ctx.font = '11px "IBM Plex Mono", monospace';
-            lane.cells.forEach((cell, i) => {
-              if (typeof cell === 'number') ctx.fillText(String(cell), x0 + i * cw + cw / 2 - 3, y0 + amp + 16);
-            });
-          });
-          out.textContent = note;
-        };
-        [kindEl, byteEl, addrEl].forEach((el) => el.addEventListener('input', draw));
-        draw();
-      </script>
+      <ul>{blocks.map((b) => <li><a href={b.ex.href}><b>{b.ex.title}</b><em>{LANG[b.ex.language] ?? b.ex.language}</em><span>{b.text}</span></a></li>)}</ul>
     </section>
-    <div style="margin-top:28px">
-    {groups.map((group, gi) => {
-      const entries = IPS.filter((ip) => ip.kind === group.kind);
-      if (entries.length === 0) return null;
-      return (
-        <section id={`ips-${group.kind}`} style="scroll-margin-top:110px">
-          <details class="disclosure" open={gi === 0}>
-            <summary>
-              <span class="d-title">{group.title}</span>
-              <span class="d-blurb">{group.blurb}</span>
-              <span class="disclosure-count">{entries.length} blocks</span>
-              <span class="d-chev" aria-hidden="true">▾</span>
-            </summary>
-            <div class="disclosure-body">
-              <div class="quiet-list">
-                {entries.map((ip, i) => (
-                  <a class="quiet-row" href={`/ips/${ip.id}/`}>
-                    <span class="q-no">{String(i + 1).padStart(2, '0')}</span>
-                    <div>
-                      <h3>{ip.name}</h3>
-                      <p>{ip.summary}</p>
-                      <p class="q-tag">{STATUS_LABEL[ip.status]} · {ip.boards.join(' / ')} · {ip.languages.join(' · ').toUpperCase()}</p>
-                    </div>
-                    <span class="q-meta"><b>{ip.labExample ? 'Run in Lab →' : 'Details →'}</b></span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          </details>
-        </section>
-      );
-    })}
-    </div>
-    <style>
-      .q-tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;
-        text-transform:uppercase;color:var(--amber);margin-top:8px}
-    </style>
-    <div style="height:84px"></div>
   </main>
 </BaseLayout>
