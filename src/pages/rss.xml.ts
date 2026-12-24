@@ -7,7 +7,7 @@ export async function GET(context: APIContext) {
     (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
   );
   return rss({
-    title: 'vhdlcodes — writing',
+    title: 'Writing on vhdlcodes',
     description:
       'VHDL and FPGA tutorials, verification notes, and simulation-acceleration writing by Prasad Pandit.',
     site: context.site ?? 'https://vhdlcodes.com',

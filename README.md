@@ -24,14 +24,15 @@ npm run test:fpga    # FPGA page: synthesis, placement, routing, timing
 npm run test:riscv   # RISC-V core and pipeline
 npm run test:protocols # protocol waveforms and decoders
 npm run test:correctness # published formulas and tables against the site
+npm run test:unit    # every test that needs no browser; also run before each deploy
 npm run test:site    # headless site smoke + screenshots
 npm run test:qa      # full QA: all pages desktop+mobile, interactions, a11y
 npm run perf         # per-page initial KB (gzip) + lazy-pack assertions
 ```
 
 Node 22+. Astro + MDX + sitemap + RSS + Pagefind. Static output only —
-deployable to GitHub Pages via `.github/workflows/deploy.yml`
-(prepared, not yet pushed; repository choice pending).
+published to GitHub Pages by `.github/workflows/deploy.yml`. The one-time
+setup is in `docs/launch.md`.
 
 ## Structure
 

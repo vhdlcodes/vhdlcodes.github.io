@@ -24,7 +24,7 @@ const {
 
 const site = Astro.site ?? new URL('https://vhdlcodes.com');
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, site);
-const ogImage = new URL('/og.svg', site);
+const ogImage = new URL('/og.png', site);
 const path = Astro.url.pathname;
 const menus = [
   { label: 'Benches', items: [
@@ -90,6 +90,7 @@ const jsonLd = {
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="alternate" type="application/rss+xml" title="vhdlcodes — writing" href="/rss.xml" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="vhdlcodes" />
@@ -97,6 +98,10 @@ const jsonLd = {
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="vhdlcodes: a workshop for circuits, code, chips and radio, in your browser" />
+    <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />

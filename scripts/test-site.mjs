@@ -184,6 +184,11 @@ await evaluate(`document.getElementById('ai-close').click()`);
 await goto('/no-such-page/');
 check('404 page', await evaluate(`document.body.innerText.includes('Page not found') && !!document.querySelector('.fd-links a')`));
 await shot('404-desktop');
+// Old addresses forward
+for (const [from, to] of [['/2010/08/vhdl-code-for-clock-divider.html', '/post/clockdivider/'], ['/2012/09/pong-game-in-vhdl.html', '/lab/?example=pong'], ['/categories/vhdl/', '/blog/']]) {
+  await goto(from); await sleep(1200);
+  check(`old address ${from} forwards`, (await evaluate(`location.pathname + location.search`)) === to);
+}
 // Mobile pass
 await viewport(390, 844, true);
 for (const [path, name] of pages) {
