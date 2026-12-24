@@ -4,6 +4,7 @@ void setup() {
   Serial.begin(115200);
   WiFi.mode(WIFI_STA);
   WiFi.begin("vhdlcodes-lab", "password");
+  while (WiFi.status() != WL_CONNECTED) delay(100);
   Serial.print("IP: ");
   Serial.println(WiFi.localIP());
 }

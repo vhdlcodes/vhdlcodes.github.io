@@ -255,6 +255,9 @@ check('lab', 'waveform panel lists signals', await evaluate(
   `!!document.getElementById('wave') && document.getElementById('wave-rows').querySelectorAll('.wave-rowhead').length >= 3`));
 await evaluate(`document.getElementById('btn-run').click()`); // pause
 await sleep(900);
+// Start afresh: a pause that lands on the 12 ms restart would make the step begin at zero.
+await evaluate(`document.getElementById('btn-reset').click()`);
+await sleep(900);
 const held = await evaluate(`(async () => {
   document.getElementById('step-size').value = '100';
   const a = __bench.simTimeNs();

@@ -15,6 +15,7 @@ npm install
 npm run dev          # local preview
 npm run build        # examples index + astro build + Pagefind into dist/
 npm run check        # astro check (must be 0/0/0)
+npm run test:sketch  # Arduino sketch engine: C++ rules, timing, messages
 npm run test:maker   # circuit solver / Maker unit tests
 npm run test:ai      # AI panel logic tests
 npm run test:rf      # antenna/QAM/noise maths tests

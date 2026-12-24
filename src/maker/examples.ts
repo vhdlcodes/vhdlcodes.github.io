@@ -2,7 +2,7 @@
  * Maker examples gallery + component catalog.
  *
  * Each example is a real circuit (components + nodes) plus a sketch for
- * the API-subset interpreter and a teach-me note. The same circuit
+ * the sketch engine and a teach-me note. The same circuit
  * loads on the breadboard canvas or the free grid canvas — positions
  * are in grid units, nodes are electrical.
  */
@@ -339,6 +339,7 @@ void setup() {
   Serial.begin(115200);
   WiFi.mode(WIFI_STA);
   WiFi.begin("vhdlcodes-lab", "password");
+  while (WiFi.status() != WL_CONNECTED) delay(100);
   Serial.print("IP: ");
   Serial.println(WiFi.localIP());
 }
@@ -414,6 +415,7 @@ void setup() {
   pinMode(2, OUTPUT);
   Serial.begin(115200);
   WiFi.begin("vhdlcodes-lab", "password");
+  while (WiFi.status() != WL_CONNECTED) delay(100);
   Serial.println(WiFi.localIP());
 }
 void loop() {
@@ -576,6 +578,7 @@ void setup() {
   digitalWrite(8, HIGH);
   Serial.println("wifi module enabled - scan in wireless panel");
   WiFi.begin("vhdlcodes-lab", "password");
+  while (WiFi.status() != WL_CONNECTED) delay(100);
   Serial.print("IP: ");
   Serial.println(WiFi.localIP());
 }
@@ -797,7 +800,7 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'inductor', name: 'Inductor / coil', status: 'working', note: 'Companion model; LC tanks ring.' },
   { type: 'button', name: 'Push buttons (momentary/latching/arcade)', status: 'working', note: 'Contact bounce in the solver.' },
   { type: 'switch', name: 'Toggle / slide / DIP / rotary switches', status: 'working', note: 'Sticky snap, keyboard + ARIA.' },
-  { type: 'pot', name: 'Potentiometer + knob', status: 'working', note: 'Drag to turn; ADC loading included.' },
+  { type: 'pot', name: 'Potentiometer + knob', status: 'working', note: 'Drag to turn; the voltage at its middle pin follows.' },
   { type: 'encoder', name: 'Rotary encoder', status: 'working', note: 'Quadrature contacts.' },
   { type: 'ldr', name: 'Photoresistor', status: 'working', note: 'Lux slider drives resistance.' },
   { type: 'npn', name: 'NPN transistor', status: 'working', note: 'Simplified Ebers–Moll, β, saturation.' },

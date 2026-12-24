@@ -34,7 +34,7 @@ const GROUNDING: Record<AiTarget, string> = {
   vhdl:
     'Target: VHDL for vhdlcodes. It is compiled and simulated in the browser. Use std_logic_1164 and numeric_std, entities and processes; no procedures, inout ports or file I/O. Ports are wired by name: CLOCK_50, SW, KEY (active-low), LEDR, HEX0.',
   arduino:
-    'Target: vhdlcodes Maker virtual Uno/Giga/ESP32-class board, Arduino API subset: setup/loop, pinMode, digitalWrite/Read, analogRead/Write (PWM), Serial.begin/println, delay, millis, tone, Servo. ' +
+    'Target: vhdlcodes Maker virtual Uno/Giga/ESP32-class board, Arduino API subset: setup/loop, pinMode, digitalWrite/Read, analogRead/Write (PWM), Serial, String, sprintf, delay, millis, tone, attachInterrupt, Servo, EEPROM, and WiFi and HTTPClient. C++ rules apply (int is 16 bits on Uno); structs, classes and pointers work; no templates, inheritance, long long or other libraries. ' +
     'Example: void setup(){pinMode(13,OUTPUT);} void loop(){digitalWrite(13,HIGH);delay(500);digitalWrite(13,LOW);delay(500);}',
   circuit:
     'Target: vhdlcodes Maker circuit JSON schema: {"components":[{"type":"resistor|led|capacitor|inductor|diode|button|switch|pot|buzzer|speaker|relay|motor|servo|antenna|wifi-module|ble-module","value":number,"label":string}],"wires":[{"from":"D13","to":"R1.1"}],"sketch":"arduino code"}. Values in SI units (ohms, farads, henries).',

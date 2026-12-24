@@ -8,6 +8,7 @@
  */
 import { Circuit, voltageColor, rgbCss, currentDot, resistorBands, BAND_HEX, bounceClosed, probeReading, type Comp, type SolveResult } from './circuit';
 import { Controller, BOARDS, boardPins, type BoardKind } from './controller';
+import { FUNCTIONS, OBJECTS } from './sketch/library';
 import { buildExamples, CATALOG, EXAMPLE_CATEGORIES, type Example, type UiComp } from './examples';
 import { RobotArena } from './robot';
 import {
@@ -135,6 +136,7 @@ function initWorker(): void {
       if (e.data.type === 'result') {
         workerBusy = false;
         acceptResult(e.data.result as SolveResult, e.data.simTime as number);
+        takeTurn();
       }
     };
     worker.onerror = () => {
@@ -151,6 +153,7 @@ function initWorker(): void {
 
 function acceptResult(result: SolveResult, simTime: number): void {
   state.result = result;
+  if (posted?.to === controller) controller.settled(posted.revision);
   state.simTime = simTime;
   sampleWave(simTime);
   for (const ev of result.events) {
@@ -174,10 +177,19 @@ function repairComp(id: string): void {
   renderInspector();
 }
 
+/** Which pin changes the solver has been told about. */
+let posted: { to: Controller; revision: number } | null = null;
+/** Sketch time the circuit has yet to be solved for, and real time neither has used, in seconds. */
+let owed = 0, waiting = 0;
+
 function stepSolver(simDt: number): void {
-  if (simDt <= 0) return;
+  owed += simDt;
   const stepDt = 0.0005;
-  const steps = Math.max(1, Math.min(48, Math.round(simDt / stepDt)));
+  if (worker && workerBusy) return;
+  const steps = Math.floor(owed / stepDt + 1e-6);
+  if (steps < 1) return;
+  owed = worker || fallbackCircuit ? Math.max(0, owed - steps * stepDt) : 0;
+  posted = { to: controller, revision: controller.revision };
   const spec = BOARDS[state.board];
   const pinParams: Record<string, Record<string, number | string | boolean>> = {};
   for (const pin of boardPins(spec)) {
@@ -200,7 +212,6 @@ function stepSolver(simDt: number): void {
     }
   }
   if (worker) {
-    if (workerBusy) return;
     workerBusy = true;
     worker.postMessage({ type: 'step', dt: stepDt, steps, pinParams, externals });
   } else if (fallbackCircuit) {
@@ -393,6 +404,7 @@ function loadExample(ex: Example): void {
   scrollToCircuit();
   $('code-editor') && (($('code-editor') as HTMLTextAreaElement).value = ex.code);
   highlightCode();
+  showNotes([]);
   $('teach').innerHTML = `${escapeHtml(ex.teach)}`;
   const catLabel = EXAMPLE_CATEGORIES.find((c) => c.id === ex.category)?.label ?? '';
   $('example-current').textContent = ex.title;
@@ -605,7 +617,7 @@ function refreshPinArt(): void {
     const pin = g.dataset.pin!;
     const st = controller.pins.get(pin);
     const glow = g.querySelector('.hdr-glow') as SVGCircleElement | null;
-    const high = !!st && st.mode === 'output' && st.level === 1;
+    const high = !!st && st.mode === 'output' && (st.average ?? st.level) > 0.02;
     const pwm = !!st && (st.mode === 'pwm' || st.mode === 'dac') && st.duty > 0.02;
     if (glow) {
       glow.setAttribute('fill', high ? '#fbbf24' : pwm ? '#38bdf8' : '#243140');
@@ -2725,19 +2737,59 @@ function renderControlStrip(): void {
 
 /* ---------------- code editor + serial ---------------- */
 
+const CODE_WORDS = new Set('void int float double bool boolean byte char long short unsigned signed word const static volatile struct class enum typedef public private for if else while do switch case default break continue return true false nullptr sizeof String auto uint8_t int8_t uint16_t int16_t uint32_t int32_t size_t PROGMEM'.split(' '));
+
 function highlightCode(): void {
   const editor = $('code-editor') as HTMLTextAreaElement;
   const pre = $('code-highlight');
-  const token = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|\b(void|int|float|double|bool|byte|char|long|unsigned|const|for|if|else|while|do|switch|case|break|return|true|false|String)\b|\b(pinMode|digitalWrite|digitalRead|analogWrite|analogRead|delay|millis|micros|tone|noTone|map|constrain|Serial|WiFi|Servo|attach|write|begin|print|println)\b|\b(\d+\.?\d*)\b/g;
+  const token = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(^[ \t]*#\w+)|\b([A-Za-z_]\w*)\b|\b(\d[\w.]*)/gm;
   let html = '', at = 0;
   for (const m of editor.value.matchAll(token)) {
-    const kind = ['com', 'str', 'kw', 'fn', 'num'][m.slice(1).findIndex((g) => g !== undefined)];
-    html += `${escapeHtml(editor.value.slice(at, m.index))}<span class="tok-${kind}">${escapeHtml(m[0])}</span>`; at = m.index + m[0].length;
+    const [all, com, str, pre, id] = m;
+    const kind = com ? 'com' : str ? 'str' : pre ? 'kw' : id ? (CODE_WORDS.has(id) ? 'kw' : Object.hasOwn(FUNCTIONS, id) || Object.hasOwn(OBJECTS, id) ? 'fn' : '') : 'num';
+    html += escapeHtml(editor.value.slice(at, m.index)) + (kind ? `<span class="tok-${kind}">${escapeHtml(all)}</span>` : escapeHtml(all)); at = m.index + all.length;
   }
   html += escapeHtml(editor.value.slice(at));
   pre.innerHTML = html + '\n';
-  pre.scrollTop = editor.scrollTop;
-  pre.scrollLeft = editor.scrollLeft;
+  followScroll();
+}
+/** Keep the coloured text and the marked line under the editor's own text. */
+function followScroll(): void {
+  const editor = $('code-editor'), pre = $('code-highlight'), mark = $('code-mark');
+  pre.scrollTop = editor.scrollTop; pre.scrollLeft = editor.scrollLeft;
+  mark.style.transform = `translateY(${(Number(mark.dataset.line) - 1) * parseFloat(getComputedStyle(editor).lineHeight) - editor.scrollTop}px)`;
+}
+
+interface CodeNote { line: number; text: string; bad: boolean }
+/** Messages about the sketch, under the editor. The first one's line is marked. */
+function showNotes(notes: CodeNote[]): void {
+  const box = $('code-notes'), mark = $('code-mark'), first = notes.find((n) => n.line);
+  box.hidden = !notes.length; mark.hidden = !first;
+  box.replaceChildren(...notes.map((n) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = n.bad ? 'bad' : ''; b.disabled = !n.line;
+    const where = document.createElement('span'); where.textContent = n.line ? `Line ${n.line}` : 'Sketch'; b.append(where, n.text);
+    b.addEventListener('click', () => { goToLine(n.line); ($('code-editor') as HTMLTextAreaElement).focus(); }); return b;
+  }));
+  if (first) { mark.dataset.line = String(first.line); mark.classList.toggle('bad', first.bad); goToLine(first.line); }
+}
+function goToLine(line: number): void {
+  const editor = $('code-editor') as HTMLTextAreaElement, lines = editor.value.split('\n'), start = lines.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0), high = parseFloat(getComputedStyle(editor).lineHeight);
+  editor.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0));
+  const y = (line - 1) * high; if (y < editor.scrollTop || y > editor.scrollTop + editor.clientHeight - 3 * high) editor.scrollTop = Math.max(0, y - editor.clientHeight / 3);
+  $('code-mark').dataset.line = String(line); followScroll();
+}
+/** Tab indents, Enter keeps the indent. Escape, then Tab, leaves the editor. */
+let leaveEditor = false;
+function editorKey(e: KeyboardEvent): void {
+  if (e.key === 'Escape') { leaveEditor = true; return; }
+  if ((e.key === 'Enter') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void toggleRun(); return; }
+  const editor = e.target as HTMLTextAreaElement, { selectionStart: a, selectionEnd: b, value } = editor;
+  // The only way to insert text that Undo can take back.
+  const page = document as unknown as { execCommand?(command: string, ui: boolean, text: string): boolean };
+  const put = (text: string) => { e.preventDefault(); if (!page.execCommand?.('insertText', false, text)) { editor.setRangeText(text, a, b, 'end'); editor.dispatchEvent(new Event('input')); } };
+  if (e.key === 'Tab' && !leaveEditor && !e.shiftKey && a === b) put('  ');
+  else if (e.key === 'Enter' && !e.isComposing) { const head = value.slice(value.lastIndexOf('\n', a - 1) + 1, a), pad = /^[ \t]*/.exec(head)![0]; put(`\n${pad}${/\{\s*$/.test(head) ? '  ' : ''}`); }
+  if (e.key !== 'Shift') leaveEditor = false;
 }
 
 function initSerial(): void {
@@ -2756,8 +2808,11 @@ function initSerial(): void {
     if (serialSession) {
       void serialSession.write(text);
       bus.write(`[→ real board] ${text}`);
-    } else {
+    } else if (controller.running) {
       bus.write(`[you] ${text}`);
+      controller.serialIn(text);
+    } else {
+      bus.write('[no sketch is running: press Run, then send]\n');
     }
   });
 }
@@ -3281,8 +3336,8 @@ function stepRobot(dt: number): void {
   } else if (state.running && state.example?.robot) {
     const left = controller.pins.get('D9');
     const right = controller.pins.get('D10');
-    robot.leftSpeed = (left?.duty ?? 0) * 130;
-    robot.rightSpeed = (right?.duty ?? 0) * 130;
+    robot.leftSpeed = (left?.average ?? left?.duty ?? 0) * 130;
+    robot.rightSpeed = (right?.average ?? right?.duty ?? 0) * 130;
   } else {
     robot.leftSpeed *= 0.9;
     robot.rightSpeed *= 0.9;
@@ -3291,6 +3346,16 @@ function stepRobot(dt: number): void {
 }
 
 /* ---------------- run loop ---------------- */
+
+/** Sketch and circuit move in short turns, each seeing what the other did. A turn starts when the solver has answered. */
+function takeTurn(): void {
+  while (state.running && !state.paused && waiting > 1e-4 && !(worker && workerBusy)) {
+    const dt = Math.min(waiting, Math.max(0.004, waiting / 4)); waiting -= dt;
+    controller.advance(dt * 1000);
+    if (controller.error) sketchFailed();
+    stepSolver(dt);
+  }
+}
 
 let lastFrame = performance.now();
 let frameMsAvg = 16;
@@ -3303,8 +3368,8 @@ function loop(now: number): void {
   const visible = !document.hidden;
   if (state.running && !state.paused && visible) {
     const simDt = Math.min(0.05, frameMs / 1000) * state.speed;
-    controller.advance(simDt * 1000);
-    stepSolver(simDt);
+    waiting = Math.min(0.1 * state.speed, waiting + simDt);
+    takeTurn();
     stepRobot(simDt);
     if (!scopeFrozen) {
       scopeHistory.push(nodeVoltage(state.probeNode));
@@ -3327,29 +3392,39 @@ function loop(now: number): void {
 
 const animTicks: ((now: number) => void)[] = [];
 
+function showRunning(on: boolean): void {
+  state.running = on;
+  $('run-btn').textContent = on ? 'Stop' : 'Run';
+  $('run-btn').classList.toggle('stop', on);
+}
+/** Stop the bench as it stands, so the pins can still be looked at, and point at the line. */
+function sketchFailed(): void {
+  showRunning(false);
+  showNotes([{ line: controller.errorLine, text: controller.error!.replace(/^Line \d+: /, ''), bad: true }]);
+  const box = $('code-notes').getBoundingClientRect(); // on a phone, Run is far from the sketch
+  if (box.top < 60 || box.bottom > innerHeight) $('code-notes').scrollIntoView({ block: 'center' });
+}
+
 async function toggleRun(): Promise<void> {
-  const btn = $('run-btn');
   if (state.running) {
-    state.running = false;
+    showRunning(false);
     controller.stop();
-    btn.textContent = 'Run';
-    btn.classList.remove('stop');
     bus.write('[stopped]\n');
     return;
   }
-  state.running = true;
   state.paused = false;
   $('pause-btn').setAttribute('aria-pressed', 'false');
-  btn.textContent = 'Stop';
-  btn.classList.add('stop');
+  $('pause-btn').textContent = 'Pause';
+  owed = waiting = 0;
   loadSolver();
   controller = makeController();
   const code = ($('code-editor') as HTMLTextAreaElement).value;
-  bus.write('[sketch running]\n');
+  controller.settled(0); // wait for the solver's first answer before the first read
   const err = await controller.run(code);
-  if (err && state.running) {
-    bus.write(`[error] ${err}\n`);
-  }
+  if (err) { bus.write(`[not started] ${err}\n`); sketchFailed(); return; }
+  showNotes(controller.warnings.map((w) => ({ ...w, bad: false })));
+  bus.write('[sketch running]\n');
+  showRunning(true);
 }
 
 /* ---------------- wireless lab ---------------- */
@@ -4537,8 +4612,9 @@ function init(): void {
     state.speed = Math.pow(2, v);
     $('speed-read').textContent = state.speed < 1 ? `${state.speed.toFixed(2)}× slow-mo` : `${state.speed.toFixed(1)}×`;
   });
-  $('code-editor').addEventListener('input', highlightCode);
-  $('code-editor').addEventListener('scroll', highlightCode);
+  $('code-editor').addEventListener('input', () => { highlightCode(); $('code-mark').hidden = true; });
+  $('code-editor').addEventListener('scroll', followScroll);
+  $('code-editor').addEventListener('keydown', editorKey);
   $('probe-select').addEventListener('change', () => {
     state.probeNode = ($('probe-select') as HTMLSelectElement).value;
     scopeHistory.length = 0;

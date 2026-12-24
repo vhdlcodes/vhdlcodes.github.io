@@ -7,7 +7,7 @@
  * Run: npm run test:maker   (tsc -> node)
  */
 import { Circuit, voltageColor, currentDot, bounceClosed, resistorBands, probeReading, thermistorResistance, timer555AstableHz, timer555MonostableS, logicEval, type Comp } from '../src/maker/circuit.js';
-import { Controller, preprocessSketch, BOARDS, boardPins } from '../src/maker/controller.js';
+import { Controller, BOARDS, boardPins } from '../src/maker/controller.js';
 import {
   lcResonanceHz, generateRadio, fftMagnitudesDb, peakBin, arrayFactor, beamPeakDeg,
   simulateCsma, analyseProtocol, crc16, virtualBleDevices, bleAdvertisement,
@@ -249,9 +249,6 @@ async function controllerTests(): Promise<void> {
     servo: () => undefined,
     tone: () => undefined,
   });
-  check('preprocess: void -> async function', preprocessSketch('void setup() {}').includes('async function setup'));
-  check('preprocess: delay -> await', preprocessSketch('delay(5);').includes('await __delay(5)'));
-  check('preprocess: typed decl -> let', preprocessSketch('int x = 3;').includes('let x = 3'));
   const runPromise = ctrl.run(`
     void setup() { pinMode(13, OUTPUT); Serial.begin(9600); }
     void loop() {

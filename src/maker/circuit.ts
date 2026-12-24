@@ -682,7 +682,7 @@ export class Circuit {
         const mode = String(p.mode ?? 'output');
         if (mode === 'input') return { volts: 0, rs: 1e7, limit: 0.05 };
         if (mode === 'input-pullup') return { volts: Number(p.vcc ?? 5), rs: 35000, limit: 0.05 };
-        if (mode === 'adc') return { volts: 0, rs: Number(p.adcR ?? 100000), limit: 0.05 };
+        if (mode === 'adc') return { volts: 0, rs: Number(p.adcR ?? 100e6), limit: 0.05 };
         if (mode === 'pwm') {
           const duty = clamp(Number(p.duty ?? 0), 0, 1);
           return { volts: duty * Number(p.vcc ?? 5), rs: Number(p.rs ?? 28), limit: Number(p.limit ?? 0.04) };

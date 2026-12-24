@@ -6,6 +6,7 @@ void setup() {
   digitalWrite(8, HIGH);
   Serial.println("wifi module enabled - scan in wireless panel");
   WiFi.begin("vhdlcodes-lab", "password");
+  while (WiFi.status() != WL_CONNECTED) delay(100);
   Serial.print("IP: ");
   Serial.println(WiFi.localIP());
 }

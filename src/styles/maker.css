@@ -109,6 +109,12 @@ html[data-theme="light"] .run-btn{color:#fff}
 .code-shell pre{color:#cfd8db;background:none;pointer-events:none}
 .code-shell textarea{background:none;color:transparent;caret-color:#fff;resize:none;outline-offset:-2px}
 .code-shell textarea::selection{background:rgba(45,224,196,.28)}
+.code-mark{position:absolute;left:0;right:0;top:14px;height:1.6em;font-size:13.5px;pointer-events:none;background:rgba(255,194,77,.12);box-shadow:inset 2px 0 #ffc24d}.code-mark.bad{background:rgba(255,107,107,.15);box-shadow:inset 2px 0 #ff6b6b}
+.code-shell{overflow:hidden}
+.code-notes{flex:none;max-height:148px;overflow-y:auto;border-top:1px solid var(--line)}.code-notes[hidden]{display:none}
+.code-notes button{display:flex;gap:12px;width:100%;padding:9px 16px;border:0;border-radius:0;background:none;color:var(--text);font:400 14px/1.45 var(--sans);text-align:left;cursor:pointer}.code-notes button:disabled{cursor:default;opacity:1}
+.code-notes button+button{border-top:1px solid var(--line)}.code-notes button:hover:not(:disabled){background:color-mix(in srgb,var(--text) 6%,transparent)}
+.code-notes span{flex:none;color:var(--amber);font-weight:550}.code-notes .bad span{color:#ff8a76}html[data-theme="light"] .code-notes .bad span{color:#b3341f}
 .tok-kw{color:#a896ff}.tok-num{color:#ffc24d}.tok-str{color:#9ad48a}.tok-com{color:#84929a}.tok-fn{color:#5cebd4}
 .mk-serial{flex:none;border-top:1px solid var(--line);padding:12px 16px 14px}
 .mk-serial-head{display:flex;justify-content:space-between;align-items:baseline}.mk-serial h2{font-size:14px;font-weight:550;color:var(--bright);margin:0;letter-spacing:0}

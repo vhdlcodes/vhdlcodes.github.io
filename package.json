@@ -24,6 +24,7 @@
     "dev": "astro dev",
     "preview": "astro preview",
     "test:maker": "tsc tests/maker-tests.ts src/maker/circuit.ts src/maker/controller.ts src/maker/wireless.ts src/maker/bridge.ts src/maker/robot.ts src/maker/examples.ts src/maker/art.ts src/maker/dials.ts src/maker/board.ts --outDir .maker-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .maker-test-build/tests/maker-tests.js",
+    "test:sketch": "tsc tests/sketch-tests.ts --outDir .sketch-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .sketch-test-build/tests/sketch-tests.js",
     "test:circuit": "tsc tests/circuit-tests.ts src/circuit/engine.ts src/circuit/model.ts --outDir .circuit-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .circuit-test-build/tests/circuit-tests.js",
     "test:ai": "tsc tests/ai-tests.ts src/ai/assistant.ts --outDir .ai-test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node .ai-test-build/tests/ai-tests.js",
     "test:site": "node scripts/test-site.mjs",

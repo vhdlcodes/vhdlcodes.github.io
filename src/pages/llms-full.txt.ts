@@ -71,7 +71,8 @@ Pin naming follows real board conventions (DE1: SW[9:0], KEY[3:0] active-low, LE
 - 100% static site (GitHub Pages): no backend, no accounts, no COOP/COEP dependence, single-threaded workers, self-hosted lazy packs with sizes shown and cached.
 - Real: Verilog/SystemVerilog simulation engine, RISC-V Linux boot, Maker circuit solver, array/resonance maths.
 - VHDL: the everyday subset of VHDL-2008 is checked, translated and simulated in the browser; anything outside it is refused with its line.
-- Simplified teaching models (labelled in UI): wireless radio behaviour, robot physics, controller API-subset interpreter, PCB studio preview.
+- Real: Arduino sketches follow the C++ rules of the chosen board (int is 16 bits on Uno and Nano, 32 on ESP32, Giga and Pico; wrapping, promotion, char sign, single-precision double on Uno). Structs, classes, pointers, references, interrupts, Serial, String, Servo, WiFi, HTTPClient and EEPROM work. Templates, inheritance, 64-bit integers and other libraries are refused with the line.
+- Simplified teaching models (labelled in UI): wireless radio behaviour, robot physics, time per instruction of the virtual boards, PCB studio preview.
 - Emulation-first: the site does not produce board-programming or fabrication outputs; the emulation/simulation is the product.
 - Machinery invisible: primary UI uses Build/Run/Step/Test; engine identity and licences live in Advanced/Credits and pack SOURCE files.
 

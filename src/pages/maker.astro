@@ -91,9 +91,11 @@ import '../styles/maker.css';
         </div>
         <div class="mk-pane" id="pane-sketch" role="tabpanel" aria-labelledby="tab-sketch">
           <div class="code-shell">
+            <div class="code-mark" id="code-mark" data-line="1" hidden></div>
             <pre id="code-highlight" aria-hidden="true"></pre>
             <textarea id="code-editor" spellcheck="false" aria-label="Arduino sketch editor"></textarea>
           </div>
+          <div class="code-notes" id="code-notes" role="status" hidden></div>
           <div class="mk-serial">
             <div class="mk-serial-head"><h2>Serial monitor</h2><span class="readout" id="serial-transport"></span></div>
             <div class="serial" id="serial" aria-live="polite"></div>
@@ -260,8 +262,8 @@ import '../styles/maker.css';
             manufacture checklist. Emulation-first, no fab promise. It is deliberately not in this wave.
           </div>
           <p class="note" style="margin-top:12px">
-            Hosting honesty: this page is 100% static (GitHub Pages class) — solver, interpreter, wireless
-            models and bridge all run client-side. No backend, no accounts, no cross-origin isolation tricks.
+            This page is static: the circuit solver, the sketch compiler, the wireless
+            models and the bridge all run in your browser. No backend, no accounts, no cross-origin isolation tricks.
             Real-hardware APIs need a secure context and your click; Safari/Firefox/iOS lack Web Bluetooth
             and Web Serial, and the bridge says so instead of failing silently.
           </p>

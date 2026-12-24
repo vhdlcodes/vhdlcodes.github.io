@@ -3,6 +3,7 @@ void setup() {
   pinMode(2, OUTPUT);
   Serial.begin(115200);
   WiFi.begin("vhdlcodes-lab", "password");
+  while (WiFi.status() != WL_CONNECTED) delay(100);
   Serial.println(WiFi.localIP());
 }
 void loop() {

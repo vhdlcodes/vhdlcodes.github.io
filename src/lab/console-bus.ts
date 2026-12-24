@@ -90,6 +90,7 @@ export class ConsoleBus {
       if (ch === '\n') this.newLine();
       else if (ch === '\r') this.carriageReturn();
       else if (ch === '\b') this.backspace();
+      else if (ch === '\t') do this.putChar(' '); while (this.cursor % 8);
       else if (ch >= ' ') this.putChar(ch);
       i++;
     }
